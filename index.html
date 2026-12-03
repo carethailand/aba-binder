@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- BUILD v2026-12-03-DA -->
+<!-- BUILD v2026-12-03-DB -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>CARE Client Binder v2026-12-03-DA</title>
+<title>CARE Client Binder v2026-12-03-DB</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -501,10 +501,11 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
 
 <script>
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-12-03-DA';
+const APP_VERSION='v2026-12-03-DB';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[
+  {version:'v2026-12-03-DB',date:'3 Dec 2026',added:'',improved:'School Shadow \u201cSave day\u201d / \u201cSave NET\u201d now wait for the database and say Saved \u2713 only when it is really saved (or say plainly that it was not, and keep your taps on the device). A day with no boxes tapped and no NET numbers is no longer saved as an empty day.',fixed:'School Shadow: End & Save now saves the daily grid and NET numbers even when you are on another tab (BIP, Notes, Lessons). It opens the School Shadow tab first, saves the boxes, waits until the database confirms, and only then ends the session. If the save does not go through, the session stays open and your taps stay on the device. A NET target with Correct but no Total is now pointed out before the session ends.'},
   {version:'v2026-12-03-DA',date:'3 Dec 2026',added:'',improved:'Printed reports now show notes the way the screen does: the label before the colon is bold and lines starting with a dash print as \u25b8 bullets. This covers supervisor notes, behavior notes, program, session, SD and target notes, School Shadow notes and BIP plan text.',fixed:''},
   {version:'v2026-11-25-CZ',date:'25 Nov 2026',added:'Breaks (sick / absent / holiday / other): when a session starts 7 or more days after the last one, a pop-up asks whether to mark a break. One break per client draws a dashed, labelled line on every graph (1:1 targets, first-trial strip, behavior plans, School Shadow, printed reports), for example Sick \u00b7 7 days, and the data line stops at the break like the paper graph. Anyone working on the case can add one; once it is added nobody else is asked. Client menu (\u22EF) \u2192 Breaks lists them, lets you add one for any date, and lets a supervisor or director delete one (asks first).',improved:'',fixed:''},
   {version:'v2026-11-25-CY',date:'25 Nov 2026',added:'',improved:'New look to match the Portal: headings use the same serif font and everything else uses the same clean font (Thai text too); cards, buttons and boxes have softer, rounder corners. Nothing about how the binder works has changed.',fixed:''},
@@ -1596,11 +1597,13 @@ function startSessionFromBar(){
   const _set2=(document.getElementById('ss-setting')||{}).value||'therapy';_ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:t,sessType:ty,setting:_set2,started:true});if(_set2==='shadow')selectedTab='schoolshadow';
   render();setTimeout(function(){_brkAfterStart(d);},50);
 }
-function confirmEndSession(){
+function confirmEndSession(_sw){
   var _es=getSessState();
   if((_es.setting||'therapy')==='shadow'){
-    try{_ssCaptureAll();}catch(e){}
-    saveSession();return;
+    // v-DB: the School Shadow boxes are read from the screen, so open the School Shadow tab first
+    // (render() puts back this device's unsaved taps), then save them and wait for the database to confirm.
+    if(selectedTab!=='schoolshadow'&&!_sw){setTab('schoolshadow');setTimeout(function(){confirmEndSession(true);},220);return;}
+    _ssEndAndSave();return;
   }
   // If not on the Session tab, switch to it first so entered data (draft) is in the DOM before saving
   if(selectedTab!=='session'){setTab('session');setTimeout(confirmEndSession,220);return;}
@@ -4118,7 +4121,7 @@ function _ssGet(){var c=_ssClient();if(!c.schoolShadow)c.schoolShadow={slots:[],
   if(s.timetable&&!s.slots){var tm={};var slots=[];var grid={};_SS_DAYS.forEach(function(d){grid[d]={};});_SS_DAYS.forEach(function(d){(s.timetable[d]||[]).forEach(function(p){var key=(p.time||'').trim();var sid;if(tm[key]){sid=tm[key];}else{sid=uid();tm[key]=sid;slots.push({id:sid,time:key});}grid[d][sid]=p.subject||'';});});s.slots=slots;s.grid=grid;delete s.timetable;}
   if(!s.slots)s.slots=[];if(!s.grid)s.grid={};_SS_DAYS.forEach(function(d){if(!s.grid[d])s.grid[d]={};});if(!s.targets)s.targets=[];if(!s.net)s.net=[];if(!s.log)s.log={};if(!s.netLog)s.netLog={};if(!s.notes)s.notes=[];
   return s;}
-function _ssSave(){sbSaveClient(_ssClient());}
+function _ssSave(){return sbSaveClient(_ssClient());} // v-DB: returns the save (true only when the database confirmed)
 function _ssTxMode(){var s=getSessState();return ['supervisor','director','admin'].includes(currentUser.role)&&!!(s&&s.started&&s.clientId===selectedClientId);} // v-CS: a supervisor running a session as therapist
 function _ssCanSetup(){return ['admin','supervisor','director'].includes(currentUser.role)&&!_coverSupLimited()&&!_ssTxMode();} // not while covering another supervisor's case, nor while acting as therapist
 function _ssActive(){var isSup=['supervisor','director'].includes(currentUser&&currentUser.role||'');var se=getSessState();if(isSup){var sv=getSupState();return (sv.started&&sv.clientId===selectedClientId)||(se.started&&se.clientId===selectedClientId);}return se.started&&se.clientId===selectedClientId;}
@@ -4201,19 +4204,58 @@ function _ssCanRecord(){
   return false;
 }
 function _ssCaptureAll(){
+  // v-DB: a day with no boxes tapped / no NET numbers is NOT written (it could replace a day already saved).
+  // Returns false when nothing was written, otherwise the save (a promise: true = database confirmed).
   if(!_ssCanRecord())return false;
   var ss=_ssGet();var changed=false;
-  if(document.getElementById('ss-grid')){var cells={};document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){if(b.dataset.v)cells[b.dataset.t+'_'+b.dataset.p]=b.dataset.v;});ss.log[_ssDate]={tx:currentUser.name,cells:cells,ts:new Date().toISOString()};changed=true;}
-  if(document.querySelector('.ssn-c')){var day={};(ss.net||[]).forEach(function(nt){var c=parseFloat((document.querySelector('.ssn-c[data-id="'+nt.id+'"]')||{}).value);var t=parseFloat((document.querySelector('.ssn-t[data-id="'+nt.id+'"]')||{}).value);if(t>0&&c>=0){if(c>t)c=t;day[nt.id]={c:c,t:t,pct:Math.round(c/t*100)};}});ss.netLog[_ssDate]={tx:currentUser.name,data:day,ts:new Date().toISOString()};changed=true;}
-  if(changed)_ssSave();
-  return changed;
+  if(document.getElementById('ss-grid')){var cells={};document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){if(b.dataset.v)cells[b.dataset.t+'_'+b.dataset.p]=b.dataset.v;});if(Object.keys(cells).length){ss.log[_ssDate]={tx:currentUser.name,cells:cells,ts:new Date().toISOString()};changed=true;}}
+  if(document.querySelector('.ssn-c')){var day={};(ss.net||[]).forEach(function(nt){var c=parseFloat((document.querySelector('.ssn-c[data-id="'+nt.id+'"]')||{}).value);var t=parseFloat((document.querySelector('.ssn-t[data-id="'+nt.id+'"]')||{}).value);if(t>0&&c>=0){if(c>t)c=t;day[nt.id]={c:c,t:t,pct:Math.round(c/t*100)};}});if(Object.keys(day).length){ss.netLog[_ssDate]={tx:currentUser.name,data:day,ts:new Date().toISOString()};changed=true;}}
+  if(changed)return _ssSave();
+  return false;
 }
-function _ssSaveAll(){
+// v-DB: a NET target with "Correct" typed but no "Total" (its % cannot be worked out)
+function _ssNetMissingTotal(){var miss=false;document.querySelectorAll('.ssn-c').forEach(function(cel){var id=cel.dataset.id;var cv=(cel.value||'').trim();var tEl=document.querySelector('.ssn-t[data-id="'+id+'"]');var tv=tEl?(''+tEl.value).trim():'';if(cv!==''&&(tv===''||parseFloat(tv)<=0))miss=true;});return miss;}
+// v-DB: this device's unsaved-taps copy is removed only after the database confirmed the save, and only if
+// nothing was tapped in the meantime (the copy still equals what was saved).
+function _ssDraftSnap(){var k=_ssDraftKey(),v=null;try{v=localStorage.getItem(k);}catch(e){}return {k:k,v:v};}
+function _ssClearDraftIfSaved(sn){try{if(!sn||sn.v===null)return;if(localStorage.getItem(sn.k)===sn.v)localStorage.removeItem(sn.k);}catch(e){}}
+// v-DB: End & Save in a School Shadow session (called on the School Shadow tab by confirmEndSession)
+var _ssEndBusy=false;
+async function _ssEndAndSave(){
+  if(_ssEndBusy)return;
+  if(document.querySelector('.ssn-c')&&_ssNetMissingTotal()){
+    modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">⚠️</div><h3 style="margin-bottom:8px">NET total missing</h3><p style="color:var(--muted);margin-bottom:16px">A NET target has <strong>Correct</strong> but no <strong>Total</strong>, so its % can’t be saved.<br>Add the Total (or clear the Correct box), then press End &amp; Save again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');
+    return;
+  }
+  _ssEndBusy=true;
+  try{
+    var sn=_ssDraftSnap();var p=false;
+    try{p=_ssCaptureAll();}catch(e){console.warn('school shadow capture',e);p=false;}
+    if(p){
+      showSaveStatus('saving','Saving School Shadow...');
+      var ok=false;try{ok=await p;}catch(e){ok=false;}
+      if(ok!==true){
+        // Not confirmed: keep the session open and keep the device copy, so nothing is lost.
+        modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">⚠️</div><h3 style="margin-bottom:8px">School Shadow not saved yet</h3><p style="color:var(--muted);margin-bottom:16px">The boxes could not be saved (connection).<br><strong>Your taps are still here on this device.</strong><br>Check the connection, then press End &amp; Save again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');
+        return;
+      }
+      _ssClearDraftIfSaved(sn);
+    }
+    await saveSession();
+  }finally{_ssEndBusy=false;}
+}
+async function _ssSaveAll(){
   if(!_ssCanRecord()){toast('Only therapists record school shadow data.');return;}
   if(!requireActiveSession())return;
-  var miss=false;document.querySelectorAll('.ssn-c').forEach(function(cel){var id=cel.dataset.id;var cv=(cel.value||'').trim();var tEl=document.querySelector('.ssn-t[data-id="'+id+'"]');var tv=tEl?(''+tEl.value).trim():'';if(cv!==''&&(tv===''||parseFloat(tv)<=0))miss=true;});
-  _ssCaptureAll();
-  if(miss){toast('Saved. Add “Total” for the NET target to record its %.','error');return;}
+  var miss=_ssNetMissingTotal();
+  var sn=_ssDraftSnap();
+  var p=_ssCaptureAll();
+  if(!p){toast(miss?'Add “Total” for the NET target to record its %.':'Nothing to save yet — tap a box or type a NET number first.','error');return;}
+  toast('Saving…');
+  var ok=false;try{ok=await p;}catch(e){ok=false;}
+  if(ok!==true){toast('⚠ Not saved — your taps are still on this device. Check the connection and press Save again.','error',6000);return;}
+  _ssClearDraftIfSaved(sn);
+  if(miss){toast('Saved. Add “Total” for the NET target to record its %.','error');render();return;}
   toast('Saved ✓');render();
 }
 function _ssAddNote(){if(!['admin','supervisor','director'].includes(currentUser.role)){toast('Only supervisors can add observation notes.');return;}var ss=_ssGet();var el=document.getElementById('ssn-note-in');var t=el?el.value.trim():'';if(!t){toast('Type a note first');return;}ss.notes.push({id:uid(),kind:_workKind(),date:_workDate(),author:currentUser.name,role:currentUser.role,text:t});_ssSave();_clearFieldDraft('ssn-note-in');render();}
