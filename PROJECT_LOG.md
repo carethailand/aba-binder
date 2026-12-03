@@ -9,7 +9,7 @@ Welcome 👋 — whether you're Songg picking this back up, or a new chat/tool (
 ---
 
 ## Current version
-**v2026-10-05-AM** — latest. Full history lives in the CHANGELOG inside `index.html` (search `const CHANGELOG`).
+**v2026-12-03-DA** — latest. Full history lives in the CHANGELOG inside `index.html` (search `const CHANGELOG`).
 
 > ⚠️ **Rollout reminder:** after any data-safety fix, every device must fully close and reopen the app (not just refresh) and show the new version number *before* re-entering data. A device left on an old cached version still runs the old code. Please make sure the whole team is on **v-AM** and re-enter any School Shadow setup that was lost, once everyone is updated.
 
@@ -54,6 +54,13 @@ From **October 6, 2026**, the "tasks on this computer" mode is being retired —
 ## INBOX (anything new lands here first)
 - 
 - **Print overlap/clinic notes for a chosen day** — let the user pick a date and print/export just that day's overlap (1:1) / clinic supervision notes.
+
+---
+
+## HOLIDAY LIST (improve during the Dec 2026 holiday, after the file split)
+_Added 27 Nov 2026 by Songg. Small changes only; aim to finish before the staff training on 4 Jan 2027 so staff learn the final look._
+- [ ] **General Notes: fixed-size box, newest on top, scrolls.** Today the lesson card's General Notes list oldest first and grow without limit (the Notes tab feed is already newest first but also has no fixed height). Plan: one fixed-height box with a scroll bar, newest note at the top, same look as the School Shadow notes box (`_ssScrollBox`). Lane: Sessions & Lessons (lesson card) + Behaviour & Breaks (Notes tab). ❓ Lesson card only, or the Notes tab too?
+- [x] **Printing: notes looked plain** (this turned out to be the "targets not shown" report). Printed notes now bold the label before the colon and show ▸ bullets, like the screen (v2026-12-03-DA: `_drParas` uses `_ssFmt`). Covers supervisor, behavior, program/session/SD/target, School Shadow notes and plain-text BIP plan parts. Lane: Reports & Supervision.
 
 ---
 
@@ -210,3 +217,13 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - [x] School Shadow rating targets built (v2026-11-23-CX), as agreed with Songg: a school target can be First trial or Rating (type and scale fixed once created; scale starts at 0 or 1, top number up to 5, a label for each number, a 0 needs a label). Recording is one tap-to-cycle box per period (blank, C, P, -, N/A; ratings: blank, numbers, N/A). Average rating shows in the daily row, School checklist, monthly overview, report summary and Day report. NET ratings are NOT built yet (NET records correct out of total; would reuse the same scale setup and average code as a separate step if wanted).
 - [x] New look to match the Portal, part 1 (v2026-11-25-CY): same web fonts (serif headings, clean body text, Thai versions) and softer rounded corners on cards, buttons and boxes. Colour themes and dark mode wait until after the file split (colours are written inline in hundreds of places).
 - [ ] Later, only if Songg asks: rating type for NET targets; a way to step backwards in a box (today you keep tapping round).
+
+## File split prep (27 Nov 2026, no app change)
+- Done: backup check (database is on the Free plan = no automatic daily backups; only Full Export files), local rollback tag `pre-split-v2026-11-25-CZ`, private fake-data test kit, split tool, release script, MODULES/FUNCTIONS drafts (kept outside the repo until split day). Split rehearsed on a copy: identical pieces, smoke test passed, "Please refresh" check works.
+- Next: Songg decides backup (Pro plan or regular Full Exports), makes a fresh Full Export, pushes the rollback tag, confirms feature freeze + split date; then the one-time "Binder · Split" chat.
+- Waiting on Songg: the four items above.
+
+## Reports & Supervision hand-off (3 Dec 2026)
+- Done: v2026-12-03-DA, printed notes formatted like the screen (bold "Label:", ▸ bullets); tested on the fake-data kit, smoke test passed.
+- Next: nothing open in this lane; holiday item 1 (General Notes box) belongs to Sessions & Lessons / Behaviour & Breaks.
+- Waiting on Songg: nothing for this change.

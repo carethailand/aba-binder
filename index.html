@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- BUILD v2026-11-25-CZ -->
+<!-- BUILD v2026-12-03-DA -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>CARE Client Binder v2026-11-25-CZ</title>
+<title>CARE Client Binder v2026-12-03-DA</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -501,10 +501,11 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
 
 <script>
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-11-25-CZ';
+const APP_VERSION='v2026-12-03-DA';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[
+  {version:'v2026-12-03-DA',date:'3 Dec 2026',added:'',improved:'Printed reports now show notes the way the screen does: the label before the colon is bold and lines starting with a dash print as \u25b8 bullets. This covers supervisor notes, behavior notes, program, session, SD and target notes, School Shadow notes and BIP plan text.',fixed:''},
   {version:'v2026-11-25-CZ',date:'25 Nov 2026',added:'Breaks (sick / absent / holiday / other): when a session starts 7 or more days after the last one, a pop-up asks whether to mark a break. One break per client draws a dashed, labelled line on every graph (1:1 targets, first-trial strip, behavior plans, School Shadow, printed reports), for example Sick \u00b7 7 days, and the data line stops at the break like the paper graph. Anyone working on the case can add one; once it is added nobody else is asked. Client menu (\u22EF) \u2192 Breaks lists them, lets you add one for any date, and lets a supervisor or director delete one (asks first).',improved:'',fixed:''},
   {version:'v2026-11-25-CY',date:'25 Nov 2026',added:'',improved:'New look to match the Portal: headings use the same serif font and everything else uses the same clean font (Thai text too); cards, buttons and boxes have softer, rounder corners. Nothing about how the binder works has changed.',fixed:''},
   {version:'v2026-11-23-CX',date:'23 Nov 2026',added:'School Shadow rating targets: when adding a school target, a supervisor can choose Rating. The scale starts at 0 or 1, the top number goes up to 5 (at most 5 numbers), and each number gets a label that shows under the daily grid. Therapists record a rating for each period; the daily average, School checklist, monthly overview, Day report and graphs show the average rating. 0 counts as a real rating; blank means not recorded; N/A is left out of the average. A target\u2019s type and scale are fixed once it is created (labels can still be edited).',improved:'School Shadow daily grid: every box is now one button \u2014 tap it and keep tapping to go round (blank, C, P, \u2212, N/A; for ratings: blank, the numbers, N/A). Bigger to tap and takes less space, especially on a phone. Saved data and percentages are unchanged.',fixed:''},
@@ -2692,7 +2693,8 @@ function _bipBlock(label,val){
     +'<div style="font-size:.72rem;font-weight:800;color:#1f8ec4;margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">'+label+'</div>'
     +bodyHtml+'</div>';
 }
-function _drParas(txt){return String(txt||'').split(/\n+/).filter(function(x){return x.trim();}).map(function(p){return '<p>'+esc(p)+'</p>';}).join('');}
+// Printed notes use the same look as the screen: bold "Label:", ▸ bullets (v-DA, shares _ssFmt)
+function _drParas(txt){return _ssFmt(txt);}
 function _drWho(n){return n?' <span style="color:#6b7280;font-size:.85em">— '+esc(n)+'</span>':'';}
 function _drUserName(id){var u=(DB.users||[]).find(function(x){return x.id===id;});return u?u.name:'';}
 function _drFmtD(d){if(!d)return'';var p=d.split('-');return parseInt(p[2])+'.'+parseInt(p[1])+'.'+p[0].slice(2);}
