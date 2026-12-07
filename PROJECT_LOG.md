@@ -2,14 +2,14 @@
 
 Welcome 👋 — whether you're Songg picking this back up, or a new chat/tool (including Claude Code) continuing the work: thank you for taking care of it.
 
-**What this is:** `index.html` — a single-file web app for ABA therapy data at CARE Learning Center. It's backed by Supabase and hosted on GitHub Pages at https://carethailand.github.io/aba-binder/. It holds **real clinical records for children**, so the golden rule of this project is simple: **keep the data safe, above everything else.** Features can wait; data cannot be lost.
+**What this is:** the CARE binder web app (since v2026-12-07-DE split into `index.html` + `css/app.css` + `js/` files; `MODULES.md` is the map) for ABA therapy data at CARE Learning Center. It's backed by Supabase and hosted on GitHub Pages at https://carethailand.github.io/aba-binder/. It holds **real clinical records for children**, so the golden rule of this project is simple: **keep the data safe, above everything else.** Features can wait; data cannot be lost.
 
-> **Starting a new chat or tool? Please read `SAFEGUARDS.md` and `index.html` first.** `SAFEGUARDS.md` explains the data-protection rules that must never be broken. Then tell me the ONE thing you want to work on.
+> **Starting a new chat or tool? Please read `MODULES.md` and `SAFEGUARDS.md` first, then only the files for your job (never whole big files).** `SAFEGUARDS.md` explains the data-protection rules that must never be broken. Then tell me the ONE thing you want to work on.
 
 ---
 
 ## Current version
-**v2026-12-07-DD** — latest. Full history lives in the CHANGELOG inside `index.html` (search `const CHANGELOG`).
+**v2026-12-07-DE** — latest (the file split). Full history lives in the CHANGELOG in `js/00-version-changelog.js` (search `const CHANGELOG`).
 
 > ⚠️ **Rollout reminder:** after any data-safety fix, every device must fully close and reopen the app (not just refresh) and show the new version number *before* re-entering data. A device left on an old cached version still runs the old code. Please make sure the whole team is on **v-AM** and re-enter any School Shadow setup that was lost, once everyone is updated.
 
@@ -235,3 +235,7 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - 7 Dec: Songg tried it on a real case; only the SD "Changes" list showed computer code. Fixed in v2026-12-07-DD (also DT step changes, step mastery records, Case Info services).
 - Waiting on Songg: push the rollback tag (re-cut at the current version); split go.
 
+## Split hand-off (7 Dec 2026)
+- Done: v2026-12-07-DE = the one-time file split (index.html + css/app.css + 23 js files, cut in the original order, glued copy byte-identical; nothing staff see changed). Kit: smoke PASS, full archive on the practice full-history child, "Please refresh" when a piece is missing. MODULES.md + FUNCTIONS.md now in the repo. Rollback if ever needed: `git revert` the DE split commit and push (puts the single file back; tag `pre-split-v2026-12-07-DD` marks it too).
+- Next: soak until the year-end archive; holiday list items as one small lane chat each (read MODULES.md first).
+- Waiting on Songg: nothing for the split once it is confirmed live.

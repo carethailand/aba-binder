@@ -1,0 +1,467 @@
+// ════════════════════════════════════════════════
+// LESSONS VIEW
+// ════════════════════════════════════════════════
+function renderLessonsView(){
+  const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const addBtn=['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-green btn-sm no-print" onclick="showAddLesson()">+ Add Lesson</button>':'';
+  const active=lessons.filter(l=>l.phase!=='maintenance'&&l.phase!=='hold'&&l.phase!=='archived');
+  active.sort(function(a,b){var sa=_isStarred(a.id)?0:1,sb=_isStarred(b.id)?0:1;return sa-sb||a.name.localeCompare(b.name);});
+  const maint=lessons.filter(l=>l.phase==='maintenance');
+  const held=lessons.filter(l=>l.phase==='hold');
+  const archived=lessons.filter(l=>l.phase==='archived');
+  const section=(title,color,items)=>items.length?'<div style="margin-bottom:6px"><div style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:'+color+';margin-bottom:8px;padding:4px 0;border-bottom:2px solid currentColor">'+title+' ('+items.length+')</div>'+items.map(renderLessonCard).join('')+'</div>':'';
+  const cards=(section('📖 Active',  '#1f8ec4',active)
+              +section('✅ Maintenance','#4fa14a',maint)
+              +section('⏸ On Hold','#c98a12',held)
+              +section('🗄 Archived','#6b7280',archived))
+              ||'<div class="empty-state">No lessons yet.</div>';
+
+  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><h2 style="flex:1">Lessons</h2>'+addBtn+'</div>'+cards+'<div id="modal-area"></div>';
+}
+
+function renderMasteredSection(lesson,sd,si,supView){
+  const mastered=sd.targets.filter(t=>t.status==='mastered');
+  if(!mastered.length)return '';
+  if(supView){
+    const rows=mastered.map(t=>{
+      const steps=t.teachingSteps||[];
+      const curStep=steps.length?'Step '+((t.dtStepIndex||0)+1)+': '+(steps[t.dtStepIndex||0]||'—'):'—';
+      const editBtn='<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">✏</button>'
+        +' <button class="btn btn-xs btn-outline no-print" style="font-size:.72rem" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'in_progress\')" title="Reopen">↩</button>';
+      const chartId='lch_'+lesson.id+'_'+sd.id+'_'+t.id;
+      return '<details class="mastered-target-detail" data-mdet="'+lesson.id+'|'+sd.id+'|'+t.id+'">'
+        +'<summary>'
+        +'<span style="font-weight:600">✅ '+esc(t.name)+'</span>'
+        +'<span style="color:var(--muted);font-size:.74rem;margin-left:6px">'+(t.introducedDate||'—')+' → '+(t.masteredDate||'—')+'</span>'
+        +'<span style="font-size:.74rem;background:#e2f0f7;color:#1a6f94;border-radius:4px;padding:1px 6px;margin-left:auto">'+esc(curStep)+'</span>'
+        +' '+editBtn
+        +'</summary>'
+        +(t.dataType!=='checklist'?'<div class="chart-wrap" id="wrap_'+chartId+'" style="height:140px"><canvas id="'+chartId+'" style="height:140px"></canvas></div>':'')
+        +'</details>';
+    }).join('');
+    return '<div class="mastered-section"><div class="mastered-section-header">✅ Mastered ('+mastered.length+')</div>'+rows+'</div>';
+  } else {
+    const _lastMc={};
+    DB.sessions.filter(function(s){return s.clientId===selectedClientId;}).sort(function(a,b){return b.date.localeCompare(a.date);}).forEach(function(s){
+      (s.lessonData||[]).forEach(function(ld){
+        if(ld.lessonId!==lesson.id)return;
+        (ld.targets||[]).forEach(function(t){
+          if(t.dataType==='maintenance'&&!_lastMc[t.targetId])_lastMc[t.targetId]={result:t.result,date:s.date};
+        });
+      });
+    });
+    const rows=mastered.map(function(t){
+      const last=_lastMc[t.id];
+      const lastBadge=last?'<span class="badge badge-'+(last.result==='+'?'green':last.result==='P'?'yellow':'red')+'" style="font-size:.7rem">'+last.result+' \u00b7 '+fmtDateShort(last.date)+'</span>':'<span class="badge badge-gray" style="font-size:.7rem">no probe yet</span>';
+      return '<div class="cl-row" style="align-items:center;gap:8px"><span style="flex:1;font-weight:500">'+esc(t.name)+'</span>'+lastBadge+'<div class="cpi-group"><button class="cpi-btn plus" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">+</button><button class="cpi-btn P" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">P</button><button class="cpi-btn minus" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">\u2212</button></div></div>';
+    }).join('');
+    return '<details class="mastered-drop" style="border:1px solid #cfe6c9;border-radius:8px;overflow:hidden;margin-top:8px;background:#fff"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;background:#eaf7e8;color:#2f6b2c;font-weight:600;font-size:.82rem;padding:8px 12px"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.8rem">▶</span>✅ Mastered ('+mastered.length+') <span style="font-weight:400;color:#3f8f3b;font-size:.72rem">— maintenance probe</span></summary><div style="padding:4px 4px 6px">'+rows+'</div></details>';
+  }
+}
+
+function renderHoldSection(lesson,sd,supView){
+  const held=sd.targets.filter(t=>t.status==='on_hold');
+  if(!held.length)return '';
+  if(supView){
+    const rows=held.map(t=>{
+      const eb='<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">✏</button>'
+        +' <button class="btn btn-xs btn-outline no-print" style="font-size:.72rem" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'in_progress\')" title="Resume">▶ Resume</button>';
+      return '<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #e6e9ee;font-size:.8rem">'
+        +'<span style="flex:1;font-weight:600">⏸ '+esc(t.name)+'</span>'
+        +'<span style="color:var(--muted);font-size:.74rem">'+(t.introducedDate||'—')+'</span>'
+        +' '+eb+'</div>';
+    }).join('');
+    return '<div class="mastered-section" style="border-color:#f0d98f;margin-top:8px">'
+      +'<div class="mastered-section-header" style="background:#fdf6e3;color:#8a6410">⏸ On Hold ('+held.length+')</div>'
+      +rows+'</div>';
+  } else {
+    const rows=held.map(t=>{
+      return '<tr><td><strong>'+esc(t.name)+'</strong></td><td style="color:var(--muted)">'+(t.introducedDate||'—')+'</td></tr>';
+    }).join('');
+    return '<div class="mastered-section" style="border-color:#f0d98f;margin-top:8px">'
+      +'<div class="mastered-section-header" style="background:#fdf6e3;color:#8a6410">⏸ On Hold ('+held.length+')</div>'
+      +'<table class="mastered-table"><thead><tr><th>Target</th><th>Introduced</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  }
+}
+
+function renderLessonCard(lesson){
+  const phase=lesson.phase;
+  const _lflag=lesson.sds.some(function(sd){return sd.targets.some(function(t){return t.status==='flagged';});});
+  const _lstar=_isStarred(lesson.id);const _canStar=['supervisor','director'].includes(currentUser.role);
+  const _starBtn=_canStar?('<button class="btn btn-xs no-print unlock-exempt" title="'+(_lstar?'Remove priority':'Mark as priority for TX')+'" style="background:none;border:none;font-size:1.15rem;line-height:1;cursor:pointer;padding:0 2px;color:'+(_lstar?'#e6a71f':'#c8cfd6')+'" onclick="event.stopPropagation();toggleStarLesson(\''+lesson.id+'\')">'+(_lstar?'★':'☆')+'</button>'):(_lstar?'<span style="font-size:1.1rem;color:#e6a71f;padding:0 2px">★</span>':'');
+  const phaseBannerHtml='<div class="phase-banner phase-'+phase+'">'+(phase==='acquisition'?'📖 ACQUISITION':phase==='dt'?'🔀 DT — '+(lesson.dtType||'').toUpperCase()+(lesson.dtStepIndex!=null?' | Step '+((lesson.dtStepIndex||0)+1)+': '+((lesson.dtType==='successive'?DT_SUCCESSIVE:DT_SIMULTANEOUS)[lesson.dtStepIndex||0]||''):''):phase==='archived'?'🗄 ARCHIVED':'✅ MAINTENANCE — '+esc(lesson.maintenanceSchedule||''))+'</div>';
+  const supNotesHtml=lesson.supNotes&&lesson.supNotes.length?lesson.supNotes.map((n,ni)=>'<div class="note-entry sup-note"><div class="note-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>'+n.date+'</span>'+_noteBtns('lsn',n,{lid:lesson.id,idx:ni})+'</div><div class="note-text" style="white-space:normal">'+formatNoteText(n.text)+'</div></div>').join(''):'<p style="font-size:.82rem;color:var(--muted)">No notes.</p>';
+
+
+  const sdsHtml=_orderedSDs(lesson.sds).map(function(_p){const sd=_sdSess(_p[0]),si=_p[1]; // Stimuli checklist targets live in the Stimuli Checklist tab
+    const tHtml=sd.targets.filter(t=>t.status!=='mastered'&&t.status!=='on_hold').map(t=>{
+      const isFlagged=t.status==='flagged';
+      const chartId='lch_'+lesson.id+'_'+sd.id+'_'+t.id;
+      const confirmBtns=isFlagged?(['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-green btn-xs no-print unlock-exempt" onclick="confirmMastery(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">✓ Mastered</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="rejectMastery(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">Keep active</button>':'<span style=\"font-size:.8rem;color:#c98a12\">⚑ Awaiting supervisor review</span>'):'';
+      const isTHold=t.status==='on_hold';
+      const isTMast=t.status==='mastered';
+      const editBtn=!['supervisor','director'].includes(currentUser.role)?''
+        :'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">✏</button>'
+        +(!isTMast&&!isTHold&&(t.teachingSteps&&t.teachingSteps.length)?'<button class="btn btn-xs no-print unlock-exempt" style="padding:2px 7px;background:#e2f0f7;color:#234b63;border:1px solid #93c5fd" onclick="showMeetCriteria(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">🎯 Meet Criteria</button>':'')
+        +(['supervisor','director'].includes(currentUser.role)&&!isTMast&&!isTHold
+          ?'<button class="btn btn-xs btn-green no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'mastered\')" title="Mark mastered">✓ Mastered</button>'
+          :(['supervisor','director'].includes(currentUser.role)&&isTMast?'<button class="btn btn-xs btn-outline no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'in_progress\')" title="Un-master">↩ Reopen</button>':'')
+        )
+        +(isTHold
+          ?'<button class="btn btn-xs btn-outline no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'in_progress\')" title="Resume">▶ Resume</button>'
+          :(!isTMast?'<button class="btn btn-xs no-print" style="padding:2px 7px;background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'on_hold\')" title="Put on hold">⏸ Hold</button>':'')
+        );
+      let chainInfo='';
+      if(t.dataType==='ta'){
+        const _cm=t.chainingMode||'total';
+        const _cmLabel=_cm==='forward'?'⬇ Forward':_cm==='backward'?'⬆ Backward':'↔ Total Task';
+        let _chainHeader='<span style="font-size:.77rem;background:#fbeecb;color:#8a6410;padding:2px 8px;border-radius:4px;font-weight:600">'+_cmLabel+'</span>';
+        if(_cm!=='total'){
+          const ci=getCurrentStepIndex(t);
+          const mCount=t.taSteps.filter((_,i)=>isStepMastered(t,i)).length;
+          _chainHeader+=' <span style="font-size:.77rem;color:var(--muted)">📍 Step '+(ci+1)+'/'+t.taSteps.length+' &nbsp;|&nbsp; ✓ '+mCount+' mastered</span>';
+        }
+        // Per-step history table — last 3 sessions oldest→newest
+        const _taSess=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>a.date.localeCompare(b.date));
+        const _taRecent=[];
+        _taSess.forEach(s=>{
+          s.lessonData&&s.lessonData.forEach(ld=>{
+            if(ld.lessonId!==lesson.id)return;
+            ld.targets&&ld.targets.forEach(te=>{
+              if(te.targetId!==t.id||!te.steps)return;
+              _taRecent.push({date:s.date,tx:s.txName?s.txName.split(' ')[0]:'',steps:te.steps});
+            });
+          });
+        });
+        const _taLast3=_taRecent.slice(-3);
+        let _stepTable='';
+        if(_taLast3.length&&t.taSteps&&t.taSteps.length){
+          const _hdrCols=_taLast3.map(s=>'<th style="text-align:center;font-size:.68rem;color:var(--muted);padding:2px 6px;white-space:nowrap">'+fmtDateShort(s.date)+'<br>'+s.tx+'</th>').join('');
+          const _rows=t.taSteps.map((step,si)=>{
+            const isMast=(t.stepMasteryRecords&&t.stepMasteryRecords[si]&&isStepMastered(t,si));
+            const _cols=_taLast3.map(sess=>{
+              const sr=sess.steps&&sess.steps[si];
+              const res=sr?sr.result:'';
+              const bg=res==='+'?'#e2f2df':res==='-'?'#fbe0da':res==='P'?'#fbeecb':'#eef1f4';
+              const col=res==='+'?'#4fa14a':res==='-'?'#d84a3a':res==='P'?'#b88a10':'#94a0ae';
+              const disp=res||'—';
+              return'<td style="text-align:center;padding:2px 6px;background:'+bg+';color:'+col+';font-weight:700;font-size:.78rem">'+disp+'</td>';
+            }).join('');
+            const stepBg=isMast?'#f0faed':'';
+            const stepCol=isMast?'#4fa14a':'inherit';
+            return'<tr style="background:'+stepBg+'"><td style="font-size:.75rem;padding:2px 8px;color:'+stepCol+'">'+(isMast?'✓ ':''+(si+1)+'. ')+esc(step)+'</td>'+_cols+'</tr>';
+          }).join('');
+          _stepTable='<div style="margin-top:6px;margin-bottom:8px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:6px;overflow:hidden"><thead><tr style="background:#f5f6f8"><th style="text-align:left;font-size:.72rem;padding:3px 8px;color:var(--muted)">Step</th>'+_hdrCols+'</tr></thead><tbody>'+_rows+'</tbody></table></div>';
+        }
+        chainInfo='<div style="margin-bottom:6px">'+_chainHeader+_stepTable+'</div>';
+      }
+      let ratingInfo='';
+      if(t.dataType==='tally'&&t.tallyGoal){ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Goal: '+t.tallyGoal+(t.tallyPeriod?' per '+t.tallyPeriod+' min':'')+'</p>';}
+      if(t.dataType==='rating'&&t.ratingScale){ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Scale: '+Object.entries(t.ratingScale.labels).map(([k,v])=>k+'='+v).join(' · ')+'</p>';}
+      return '<div class="target-block" style="margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><span style="flex:1;min-width:170px;font-weight:600;font-size:.87rem">'+esc(t.name)+'</span><span class="badge badge-'+(t.dataType==='ta'?'green':t.dataType==='rating'?'purple':t.dataType==='tally'?'orange':'blue')+'">'+dtLabel(t.dataType)+'</span>'+(t.teachingSteps&&t.teachingSteps.length?'<span class="badge" style="background:#e2f0f7;color:#1a6f94;font-size:.72rem" title="Current teaching step">📍 Step '+((t.dtStepIndex||0)+1)+': '+(t.teachingSteps[t.dtStepIndex||0]||'')+'</span>':'')+'<span class="target-status status-'+t.status+'">'+t.status.replace(/_/g,' ')+'</span>'+editBtn+'</div>'+chainInfo+ratingInfo+(t.note?'<div style="background:#fdf6e3;border-left:3px solid #e6a71f;padding:5px 10px;font-size:.8rem;color:#8a6410;border-radius:0 4px 4px 0;margin-bottom:6px">📌 '+esc(t.note)+'</div>':'')+(isFlagged?'<div class="mastery-flag">⚑ <strong>Criteria met!</strong> '+confirmBtns+'</div>':'')+(t.introducedDate?'<p style="font-size:.75rem;color:var(--muted)">Introduced: '+t.introducedDate+(t.masteredDate?' | Mastered: '+t.masteredDate:'')+'</p>':'')+_ftStrip(lesson,t,t.firstTrialData||[],'Data recorded',sd)
+      +(t.dataType!=='checklist'?'<div class="chart-wrap" id="wrap_lch_'+lesson.id+'_'+sd.id+'_'+t.id+'" style="height:140px"><canvas id="'+chartId+'" style="height:140px"></canvas></div>':'')+'</div>';
+    }).join('');
+    const mastHtml=renderMasteredSection(lesson,sd,si,true);
+    const holdHtml=renderHoldSection(lesson,sd,true);
+    const sdStyleBadge=sd.teachingStyle?'<span class="badge badge-gray" style="font-size:.7rem">'+esc(sd.teachingStyle)+'</span>':'';
+    const _sdFlag=sd.targets.some(function(t){return t.status==='flagged';});
+    const _isSup=['supervisor','director'].includes(currentUser.role);
+    const _sdNotes=sd.notes||[];
+    let sdNotesHtml='';
+    if(_sdNotes.length){
+      sdNotesHtml+=_sdNotes.slice().reverse().map(function(n,ni){
+        const _realIdx=_sdNotes.length-1-ni;
+        const _delBtn=_noteBtns('sd',n,{lid:lesson.id,sid:sd.id,idx:_realIdx});
+        return '<div style="margin-bottom:6px;padding:6px 10px;background:#fdf8ee;border-left:3px solid #e8c14e;border-radius:0 6px 6px 0">'
+          +'<div style="font-size:.7rem;color:#8a6410;font-weight:600;margin-bottom:3px;display:flex;justify-content:space-between">'
+          +'<span>'+esc(n.date)+(n.authorName?' &middot; '+esc(n.authorName.split(' ')[0]):'')+'</span>'+_delBtn
+          +'</div>'
+          +'<div style="font-size:.82rem;white-space:normal">'+formatNoteText(n.text)+'</div></div>';
+      }).join('');
+    }
+    if(_isSup){
+      sdNotesHtml+='<div style="display:flex;gap:6px;margin-top:4px">'
+        +'<textarea id="sdnadd_'+sd.id+'" rows="2" style="flex:1;font-size:.8rem;resize:vertical;min-height:34px;background:#fdf8ee;border:1px dashed #e8c14e;border-radius:6px;padding:5px 8px;color:#6e4e12" placeholder="Add SD note for TX..."></textarea>'
+        +'<button class="btn btn-sm no-print" style="align-self:flex-end;white-space:nowrap;background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="addSDNote(\''+lesson.id+'\',\''+sd.id+'\')">+ Add</button>'
+        +'</div>';
+    }
+    if(sdNotesHtml)sdNotesHtml='<div style="margin-bottom:10px">'+sdNotesHtml+'</div>';
+    return '<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdStyleBadge+(_sdFlag?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'')+(_isSup?'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();editSD(\''+lesson.id+'\',\''+sd.id+'\')">✏ SD</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();markSDChange(\''+lesson.id+'\',\''+sd.id+'\')" title="Mark a plan change on the graph">✎ Change</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();addTarget(\''+lesson.id+'\',\''+sd.id+'\')">+ Target</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'on_hold\')" title="Put all targets on hold">\u23F8 Hold SD</button> <button class="btn btn-xs btn-green no-print unlock-exempt" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'mastered\')" title="Mark all targets mastered">\u2713 Master SD</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbe0da;color:#a3392b;border:1px solid #e6b3aa" onclick="event.stopPropagation();deleteSD(\''+lesson.id+'\',\''+sd.id+'\')" title="Delete this SD">🗑</button>':'')+' </summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+sdNotesHtml+tHtml+holdHtml+mastHtml+'</div></details>';
+  }).join('');
+
+  // Status buttons (supervisor only)
+  const isActive=phase==='acquisition'||phase==='active'||phase==='dt';
+  const isMaint=phase==='maintenance';
+  const isHold=phase==='hold';
+  const isArchived=phase==='archived';
+  const statusBtns=['supervisor','director'].includes(currentUser.role)
+    ?'<button class="status-btn '+(isActive?'active-btn':'inactive')+'" onclick="event.stopPropagation();setLessonStatus(\''+lesson.id+'\',\'active\')" title="Show in Session tab">📖 Introduced</button>'
+     +'<button class="status-btn '+(isMaint?'maint-btn':'inactive')+'" onclick="event.stopPropagation();setLessonStatus(\''+lesson.id+'\',\'maintenance\')" title="Move to Maintenance">✅ Maintenance</button>'
+     +'<button class="status-btn '+(isHold?'hold-btn':'inactive')+'" onclick="event.stopPropagation();setLessonStatus(\''+lesson.id+'\',\'hold\')" title="Pause this lesson">⏸ Hold</button>'
+     +'<button class="status-btn '+(isArchived?'arch-btn':'inactive')+'" onclick="event.stopPropagation();setLessonStatus(\''+lesson.id+'\',\'archived\')" title="Retire — mastered, no more data">🗄 Archived</button>'
+     :'<span class="badge badge-'+(isActive?'blue':isMaint?'green':isArchived?'gray':'yellow')+'">'+(isActive?'Active':isMaint?'Maintenance':isArchived?'Archived':'On Hold')+'</span>';
+
+  const _reintroBtn=isMaint&&['supervisor','director'].includes(currentUser.role)
+    ?'<button class="btn btn-sm no-print" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e;font-weight:600" onclick="event.stopPropagation();showReintroduceModal(\''+lesson.id+'\')">&#x1F504; Reintroduce</button> '
+    :'';
+  const supBtns=['supervisor','director'].includes(currentUser.role)?_reintroBtn+'<button class="btn btn-outline btn-sm no-print" onclick="editLesson(\''+lesson.id+'\')">&#x270F; Edit</button> <button class="btn btn-outline btn-sm no-print" onclick="addLessonNote(\''+lesson.id+'\')">'+'+ Note</button> <button class="btn btn-outline btn-sm no-print" onclick="addNewSD(\''+lesson.id+'\')">'+'+ SD</button> <button class="btn btn-sm no-print" style="color:#a3392b;border:1px solid #e6b3aa;background:#fff" onclick="deleteLesson(\''+lesson.id+'\')" title="Delete lesson">🗑 Delete</button>':'';
+  return '<details class="lesson-card" data-lid="'+lesson.id+'" style="margin-bottom:12px'+(isHold?';opacity:.6':'')+'"><summary style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;list-style:none;user-select:none"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.85rem">▶</span>'+_starBtn+'<h3 style="flex:1;min-width:140px">'+esc(lesson.name)+'</h3>'+(_lflag?'<span class="badge badge-yellow" title="A target here met criteria — awaiting review">M</span>':'')+(['supervisor','director'].includes(currentUser.role)?'':('<span class="badge badge-gray">'+lesson.teachingStyle+'</span>'))+statusBtns+supBtns+'</summary><div class="lesson-body" style="padding:12px 14px">'+phaseBannerHtml+(lesson.purpose?'<p style="font-size:.82rem;color:var(--muted);font-style:italic;margin-bottom:8px">'+esc(lesson.purpose)+'</p>':'')+_lessonDriveHtml(lesson)+'<div class="section-title">General Notes</div>'+supNotesHtml+'<hr>'+sdsHtml+'</div></details>';
+}
+
+function _lessonDriveHtml(lesson){
+  var c=DB.clients.find(function(x){return x.id===selectedClientId;});
+  var url=(c.driveLinks||{})[lesson.id]||'';
+  var isSup=['supervisor','director'].includes(currentUser.role);
+  if(!url&&!isSup)return '';
+  var link=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:#1f8ec4;text-decoration:none;font-size:.8rem;white-space:nowrap">📎 Stimuli folder ↗</a>':'<span style="font-size:.78rem;color:var(--muted)">No stimuli link</span>';
+  var edit=isSup?' <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="setLessonDrive(\''+lesson.id+'\')">'+(url?'✏':'+ Link')+'</button>':'';
+  return '<div style="margin:0 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+link+edit+'</div>';
+}
+function setLessonDrive(lid){
+  if(!['supervisor','director'].includes(currentUser.role))return;
+  var c=DB.clients.find(function(x){return x.id===selectedClientId;});var cur=(c.driveLinks||{})[lid]||'';
+  modal('<h3 style="margin-bottom:8px">Stimuli folder link</h3><p style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Paste a Google Drive (or any) folder/file URL. It opens in a new tab — nothing is uploaded here.</p><label>URL<input id="dl-u" type="url" placeholder="https://drive.google.com/..." value="'+esc(cur)+'"></label><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" onclick="saveLessonDrive(\''+lid+'\')">Save</button>'+(cur?'<button class="btn" style="color:#a3392b;border:1px solid #e6b3aa;background:#fff" onclick="saveLessonDrive(\''+lid+'\',true)">Remove</button>':'')+'<button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>');
+}
+function saveLessonDrive(lid,remove){
+  var c=DB.clients.find(function(x){return x.id===selectedClientId;});if(!c.driveLinks)c.driveLinks={};
+  if(remove){delete c.driveLinks[lid];}
+  else{var u=((document.getElementById('dl-u')||{}).value||'').trim();if(u&&!/^https?:\/\//i.test(u)){toast('Link must start with http:// or https://');return;}if(u){c.driveLinks[lid]=u;}else{delete c.driveLinks[lid];}}
+  sbSaveClient(c);closeModal();render();
+}
+function _isStarred(lid){var c=DB.clients.find(function(x){return x.id===selectedClientId;});return !!(c.starred&&c.starred[lid]);}
+function toggleStarLesson(lid){
+  if(!['supervisor','director'].includes(currentUser.role))return;
+  var c=DB.clients.find(function(x){return x.id===selectedClientId;});if(!c.starred)c.starred={};
+  if(c.starred[lid]){delete c.starred[lid];}else{c.starred[lid]=true;}
+  sbSaveClient(c);render();
+}
+// ── NOTES: edit / delete everywhere (v-CV) ──
+// Notes are changed on the LATEST saved copy (re-read first), so another person's new note is never lost, and the screen changes only after the save worked.
+var _nreg=[],_nx=null;
+function _noteOwn(n){var u=currentUser;if(!u||!n)return false;return !!((n.authorId&&n.authorId===u.id)||(n.author&&(n.author===u.id||n.author===u.name))||(n.authorName&&n.authorName===u.name));}
+// supervisors/directors: any note on a case they can edit; therapists: their own notes; admin may also delete team notes (as before)
+function _noteCan(n,kind,action){
+  var r=currentUser&&currentUser.role;if(!r)return false;
+  if(kind==='comm'&&action==='del'&&r==='admin')return true;
+  if(['supervisor','director'].includes(r))return !_coverSupLimited()&&!isViewOnly();
+  if(['junior','senior','qcd'].includes(r))return !isViewOnly()&&_noteOwn(n);
+  return false;
+}
+function _nFind(list,r){
+  if(r.id){var i=list.findIndex(function(x){return x&&x.id===r.id;});if(i>=0)return i;}
+  var best=-1,bd=1e9;
+  list.forEach(function(x,k){if(x&&(x.date||'')===r.d&&((x.text||'').trim())===r.t){var dd=Math.abs(k-(r.idx==null?0:r.idx));if(dd<bd){bd=dd;best=k;}}});
+  return best;
+}
+function _noteList(r){
+  var c=DB.clients.find(function(x){return x.id===(r.ctx&&r.ctx.cid);})||{};
+  if(r.kind==='gen')return c.notes||[];
+  if(r.kind==='beh')return c.behaviorNotes||[];
+  if(r.kind==='comm')return c.commNotes||[];
+  var l=DB.lessons.find(function(x){return x.id===(r.ctx&&r.ctx.lid);});if(!l)return [];
+  if(r.kind==='lsn')return l.supNotes||[];
+  if(r.kind==='sd'){var sd=(l.sds||[]).find(function(x){return x.id===r.ctx.sid;});return sd?(sd.notes||[]):[];}
+  return [];
+}
+function _noteCur(r){var l=_noteList(r),i=_nFind(l,r);return i<0?null:(l[i].text||'');}
+function _noteBtns(kind,n,ctx){
+  var ce=_noteCan(n,kind,'edit'),cd=_noteCan(n,kind,'del');if(!ce&&!cd)return '';
+  ctx=ctx||{};if(!ctx.cid)ctx.cid=selectedClientId;
+  var i=_nreg.push({kind:kind,ctx:ctx,id:n.id||'',d:n.date||'',t:(n.text||'').trim(),idx:ctx.idx,own:{authorId:n.authorId,author:n.author,authorName:n.authorName}})-1;
+  return '<span class="note-btns no-print">'+(ce?'<button type="button" class="nb unlock-exempt" title="Edit note" onclick="_noteEdit('+i+')">✏</button>':'')+(cd?'<button type="button" class="nb nb-del unlock-exempt" title="Delete note" onclick="_noteDel('+i+')">🗑</button>':'')+'</span>';
+}
+function _noteEdit(i){
+  var r=_nreg[i];if(!r)return;var cur=_noteCur(r);
+  if(cur===null){toast('That note is no longer here.','error');render();return;}
+  _nx={r:r};
+  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:10px">Edit note</h3><textarea id="nx-t" rows="5" style="width:100%">'+esc(cur)+'</textarea><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="_noteSaveEdit()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+}
+async function _noteSaveEdit(){
+  var r=_nx&&_nx.r;if(!r)return;var el=document.getElementById('nx-t');var txt=el?el.value.trim():'';
+  if(!txt){toast("A note can't be empty. Use Delete to remove it.",'error');return;}
+  _noteDone(await _noteApply(r,'edit',txt),'Note updated ✓','save the change');
+}
+function _noteDel(i){
+  var r=_nreg[i];if(!r)return;var cur=_noteCur(r);
+  if(cur===null){toast('That note is no longer here.','error');render();return;}
+  _nx={r:r};
+  var shown=cur.length>300?cur.slice(0,300)+'…':cur;
+  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:8px">Delete this note?</h3><div style="background:#f5f6f8;border-radius:8px;padding:8px 10px;font-size:.85rem;max-height:30vh;overflow-y:auto;white-space:pre-wrap">'+esc(shown)+'</div><p style="font-size:.82rem;color:var(--muted);margin:10px 0 0">This can\'t be undone.</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-danger" onclick="_noteDoDel()">Delete</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+}
+async function _noteDoDel(){var r=_nx&&_nx.r;if(!r)return;_noteDone(await _noteApply(r,'del'),'Note deleted ✓','delete the note');}
+function _noteDone(res,okMsg,what){
+  if(res==='ok'){closeModal();toast(okMsg);render();return;}
+  if(res==='gone'){closeModal();toast('That note was already changed or removed. The list has been refreshed.','error',6000);render();return;}
+  if(res==='denied'){closeModal();toast("You can't change this note.",'error');return;}
+  toast('⚠ Could not '+what+'. Nothing was changed — please check your connection and try again.','error',6000);
+}
+async function _noteApply(r,mode,newText){
+  if(!_noteCan(r.own||{},r.kind,mode==='del'?'del':'edit'))return 'denied';
+  var fn=function(list){var i=_nFind(list,r);if(i<0)return false;
+    if(mode==='del')list.splice(i,1);
+    else{list[i].text=newText;list[i].editedBy=currentUser.name;list[i].editedDate=_todayLocal();}
+    return true;};
+  if(r.kind==='gen'||r.kind==='beh'||r.kind==='comm')return await _clientListEdit(r.ctx.cid,{gen:'notes',beh:'behaviorNotes',comm:'commNotes'}[r.kind],fn);
+  return await _lessonNoteEdit(r,fn);
+}
+async function _clientListEdit(cid,key,fn){
+  var c=DB.clients.find(function(x){return x.id===cid;});if(!c)return 'gone';
+  try{
+    var rows=await sbFetch('clients','GET',null,'select=*&id=eq.'+encodeURIComponent(cid));
+    if(!Array.isArray(rows)||rows.length!==1)return 'fail';
+    var srv=rowToClient(rows[0]);
+    var list=JSON.parse(JSON.stringify(srv[key]||[]));
+    if(fn(list)===false){c[key]=list;return 'gone';}
+    var old=c[key];c[key]=list;
+    var res=await sbSaveClient(c);
+    if(res===null){c[key]=old;return 'fail';}
+    return 'ok';
+  }catch(e){return 'fail';}
+}
+async function _lessonNoteEdit(r,fn){
+  var l=DB.lessons.find(function(x){return x.id===r.ctx.lid;});if(!l)return 'gone';
+  var adopt=function(srv){var k=DB.lessons.findIndex(function(x){return x.id===srv.id;});if(k>=0)DB.lessons[k]=srv;_recBaseline['lessons:'+srv.id]=JSON.stringify(lessonToRow(srv));};
+  try{
+    // save any unsaved local change first, so nothing is lost when we continue from the saved copy
+    if(_recBaseline['lessons:'+l.id]!==JSON.stringify(lessonToRow(l))){var f=await sbSaveLesson(l);if(f===null)return 'fail';}
+    var rows=await sbFetch('lessons','GET',null,'select=*&id=eq.'+encodeURIComponent(l.id));
+    if(!Array.isArray(rows)||rows.length!==1)return 'fail';
+    var srv=rowToLesson(rows[0]),list;
+    if(r.kind==='lsn'){if(!srv.supNotes)srv.supNotes=[];list=srv.supNotes;}
+    else{var sd=(srv.sds||[]).find(function(x){return x.id===r.ctx.sid;});if(!sd)return 'gone';if(!sd.notes)sd.notes=[];list=sd.notes;}
+    if(fn(list)===false){adopt(srv);return 'gone';}
+    var res=await sbSaveLesson(srv);if(res===null)return 'fail';
+    adopt(srv);return 'ok';
+  }catch(e){return 'fail';}
+}
+// School Shadow observation notes: edit (delete already exists and asks first)
+function _ssNoteEdit(id){
+  if(!_ssCanSetup())return;var ss=_ssGet();var n=(ss.notes||[]).find(function(x){return x.id===id;});if(!n)return;
+  _nx={ss:id};
+  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:10px">Edit note</h3><textarea id="nx-t" rows="5" style="width:100%">'+esc(n.text||'')+'</textarea><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="_ssNoteSaveEdit()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+}
+function _ssNoteSaveEdit(){
+  if(!_ssCanSetup())return;var id=_nx&&_nx.ss;var ss=_ssGet();var n=(ss.notes||[]).find(function(x){return x.id===id;});if(!n){closeModal();return;}
+  var el=document.getElementById('nx-t');var txt=el?el.value.trim():'';if(!txt){toast("A note can't be empty. Use Delete to remove it.",'error');return;}
+  n.text=txt;n.editedBy=currentUser.name;n.editedDate=_todayLocal();_ssSave();closeModal();toast('Note updated ✓');render();
+}
+function addBehaviorNote(){
+  if(!['supervisor','director'].includes(currentUser.role)){toast('Only supervisors can add behavior notes.');return;}
+  var el=document.getElementById('beh-note-in');var txt=el?el.value.trim():'';if(!txt){toast('Type a note first');return;}
+  var c=DB.clients.find(function(x){return x.id===selectedClientId;});if(!c.behaviorNotes)c.behaviorNotes=[];
+  c.behaviorNotes.push({id:uid(),kind:_workKind(),date:_workDate(),authorId:currentUser.id,authorName:currentUser.name,text:txt});
+  sbSaveClient(c);_clearFieldDraft('beh-note-in');render();
+}
+function _behaviorNotesCard(){
+  var c=DB.clients.find(function(x){return x.id===selectedClientId;});
+  var isSup=['supervisor','director'].includes(currentUser.role);
+  var notes=(c.behaviorNotes||[]).slice().sort(function(a,b){return b.date.localeCompare(a.date);});
+  var list=notes.length?notes.map(function(nn){return '<div style="border-left:3px solid #d84a3a;background:#fdf1ef;border-radius:0 6px 6px 0;padding:6px 10px;margin-bottom:6px"><div style="font-size:.72rem;color:#8a3a2e;font-weight:600;margin-bottom:2px">'+esc(nn.date)+' · '+esc((nn.authorName||'').split(' ')[0])+' '+_noteBtns('beh',nn,{cid:c.id})+'</div><div style="font-size:.83rem;line-height:1.5">'+formatNoteText(nn.text)+'</div></div>';}).join(''):'<p style="font-size:.8rem;color:var(--muted);margin:0">No behavior notes yet.</p>';
+  var addBox=isSup?'<div style="margin-top:8px;display:flex;gap:6px;align-items:flex-start"><textarea id="beh-note-in" rows="2" placeholder="Unexpected behavior a sup noticed — no formal BIP needed..." style="flex:1;font-size:.83rem"></textarea><button class="btn btn-sm btn-primary no-print" onclick="addBehaviorNote()">Add</button></div>':'';
+  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:1.05rem">🗒 Behavior Notes</h2><span style="font-size:.74rem;color:var(--muted)">informal · '+(isSup?'you can add':'read only')+'</span></div><p style="font-size:.76rem;color:var(--muted);margin:0 0 8px">For unexpected behavior worth noting that doesn’t need a full BIP. Visible to the whole team.</p>'+list+addBox+'</div>';
+}
+function renderHeldLessonReadOnly(lesson){
+  var body='';
+  _orderedSDs(lesson.sds).forEach(function(_p){var sd=_p[0],si=_p[1];
+    var tg=sd.targets.map(function(t){return '<div style="font-size:.8rem;margin:2px 0"><span class="target-status status-'+t.status+'" style="font-size:.7rem">'+t.status.replace(/_/g,' ')+'</span> '+esc(t.name)+(t.note?' <span style="color:#8a6410">— 📌 '+esc(t.note)+'</span>':'')+'</div>';}).join('');
+    body+='<div style="margin-bottom:8px"><div style="font-weight:600;font-size:.83rem;color:#234b63">SD'+(si+1)+': '+esc(sd.sd)+'</div><div style="font-size:.8rem;color:#374151;margin:2px 0"><strong>R:</strong> '+esc(sd.response)+'</div>'+tg+'</div>';
+  });
+  return '<details class="lesson-card" style="margin-bottom:8px;opacity:.9"><summary style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 13px;list-style:none"><span style="font-size:1rem">▶</span><h3 style="flex:1;margin:0;font-size:1rem">'+esc(lesson.name)+'</h3><span class="badge" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e">⏸ ON HOLD</span></summary><div style="padding:10px 14px"><p style="font-size:.78rem;color:var(--muted);margin-bottom:8px">Paused — review only, no data recorded.</p>'+_lessonDriveHtml(lesson)+body+'</div></details>';
+}
+function fmtDateShort(d){
+  // d = 'YYYY-MM-DD' → '06.06.26'
+  if(!d)return'';
+  const parts=d.split('-');if(parts.length<3)return d;
+  return parts[2]+'.'+parts[1]+'.'+parts[0].slice(2);
+}
+function _makeModPlugin(pid,lines){
+  return {id:pid,afterDraw:function(chart){
+    if(!lines||!lines.length)return;
+    const c2=chart.ctx,xA=chart.scales.x,yA=chart.scales.y;
+    lines.forEach(function(pl){
+      if(pl.idx>=xA.ticks.length)return;
+      const x=xA.getPixelForTick(pl.idx);
+      c2.save();
+      c2.strokeStyle='#8b5cf6';c2.lineWidth=2;c2.setLineDash([2,3]);
+      c2.beginPath();c2.moveTo(x,yA.top);c2.lineTo(x,yA.bottom);c2.stroke();
+      c2.setLineDash([]);
+      c2.font='bold 8px sans-serif';
+      const tag=pl.label?('✎ '+pl.label):'✎ Plan edited';const tw=c2.measureText(tag).width+8;
+      c2.fillStyle='#8b5cf6';
+      c2.beginPath();c2.rect(x-tw/2,yA.top-1,tw,13);c2.fill();
+      c2.fillStyle='#fff';c2.textAlign='center';
+      c2.fillText(tag,x,yA.top+8);
+      c2.restore();
+    });
+  }};
+}
+function drawLessonChart(lesson,sd,target){
+  if(target.dataType==='checklist')return; // no graph for First Trial targets
+  const chartId='lch_'+lesson.id+'_'+sd.id+'_'+target.id;
+  const wrapEl=document.getElementById('wrap_'+chartId);
+  const canvas=document.getElementById(chartId);
+  if(!canvas){if(wrapEl)wrapEl.innerHTML='<p style="font-size:.78rem;color:var(--muted);padding:8px 0">No data yet.</p>';return;}
+  // Set explicit pixel dimensions — walk up DOM to find a visible ancestor (details may be collapsed)
+  let _w=0;let _el=wrapEl;while(_el&&_w<10){_w=_el.offsetWidth;_el=_el.parentElement;}
+  canvas.width=_w||document.getElementById('app').offsetWidth||400;
+  canvas.height=140;
+  const existing=Chart.getChart(canvas);if(existing)existing.destroy();
+  const sessions=DB.sessions.filter(s=>s.clientId===selectedClientId&&(!graphMonth||s.date.slice(0,7)===graphMonth)).sort((a,b)=>a.date.localeCompare(b.date));
+  const labels=[],vals=[],sessionDates=[];
+  sessions.forEach(s=>{s.lessonData&&s.lessonData.forEach(ld=>{if(ld.lessonId!==lesson.id)return;ld.targets&&ld.targets.forEach(t=>{if(t.targetId!==target.id)return;if(t.na)return;
+const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(target.dataType==='tally'?t.count/(s.sessTime||4):t.count):null));if(v!=null){labels.push(fmtDateShort(s.date)+'\n'+(s.txName||'').split(' ')[0]);sessionDates.push(s.date);vals.push(target.dataType==='rating'?t.rating:v);}});});});
+  if(!labels.length){if(wrapEl)wrapEl.innerHTML='<p style="font-size:.78rem;color:var(--muted);padding:8px 0">📊 No session data yet for this target.</p>';return;}
+  if(wrapEl)wrapEl.style.border='1px solid #1f8ec4';
+  const isRating=target.dataType==='rating';
+  const isTally=target.dataType==='tally';
+  const maxY=isRating?((target.ratingScale&&target.ratingScale.max||5)+0.5):isTally?Math.max(10,...(vals.length?vals:[10]))*1.2:108;
+  const masteryLine=isRating?(target.ratingScale&&target.ratingScale.max||5):isTally?(target.tallyGoal||null):lesson.masteryRule.pct||80;
+  // Phase change lines: find indices where dtStepChanges happened
+  const stepChanges=(target.dtStepChanges||[]).filter(c=>c.date);
+  const phaseLines=stepChanges.map(c=>{
+    if(sessionDates.length===0)return null;
+    const steps=target.teachingSteps||[];
+    const _lbl='Step '+(c.to+1)+': '+(steps[c.to]||'');
+    // All-time view: pin by stored session count (disambiguates same-date sessions)
+    if(c.sessionCount!=null&&!graphMonth){
+      return{idx:Math.min(c.sessionCount,sessionDates.length-1),label:_lbl};
+    }
+    // Month view (or legacy change without count): place by date within the visible points
+    const afterIdx=sessionDates.findIndex(d=>d>=c.date);
+    if(afterIdx<0)return null;                          // change is newer than all visible sessions
+    if(afterIdx===0&&sessionDates[0]!==c.date)return null; // change predates this window
+    return{idx:afterIdx,label:_lbl};
+  }).filter(Boolean);
+  const sdModLines=((sd&&sd.modHistory)||[]).map(function(m){
+    if(!m.date||!sessionDates.length)return null;
+    const _ai=sessionDates.findIndex(function(d){return d>=m.date;});
+    return _ai>=0?{idx:_ai,label:m.label}:null;
+  }).filter(Boolean).filter(function(v,i,a){return a.findIndex(function(x){return x.idx===v.idx;})===i;});
+  const sdModPlugin=_makeModPlugin('sdMod',sdModLines);
+  // Custom plugin: draw vertical phase change lines + labels
+  const phaseLinePlugin={id:'phaseLines',afterDraw(chart){
+    const ctx2=chart.ctx,xAxis=chart.scales.x,yAxis=chart.scales.y;
+    phaseLines.forEach(pl=>{
+      if(pl.idx>=xAxis.ticks.length)return;
+      const x=xAxis.getPixelForTick(pl.idx);
+      ctx2.save();
+      ctx2.strokeStyle='#e6a71f';ctx2.lineWidth=2;ctx2.setLineDash([5,3]);
+      ctx2.beginPath();ctx2.moveTo(x,yAxis.top);ctx2.lineTo(x,yAxis.bottom);ctx2.stroke();
+      ctx2.setLineDash([]);
+      ctx2.font='bold 8px sans-serif';
+      const tag=pl.label.length>16?pl.label.slice(0,15)+'…':pl.label;
+      const tw=ctx2.measureText(tag).width+8;
+      const tx=x-tw/2,ty=yAxis.bottom+16;
+      ctx2.fillStyle='#e6a71f';
+      ctx2.beginPath();ctx2.rect(tx,ty,tw,14);ctx2.fill();
+      ctx2.fillStyle='#6e4e12';ctx2.textAlign='center';
+      ctx2.fillText(tag,x,ty+10);
+      ctx2.restore();
+    });
+  }};
+  new Chart(canvas,{type:'line',data:{labels,datasets:[
+    {label:'Score',data:vals,borderColor:'#1f8ec4',backgroundColor:'rgba(41,171,226,.1)',tension:0,fill:true,pointRadius:5,pointHoverRadius:7,segment:_brkSegment(_brkChartLines(sessionDates))},
+    {label:'Mastery '+masteryLine+(isRating?'':isTally?'/hr':'%'),data:labels.map(()=>masteryLine),borderColor:'#4fa14a',borderDash:[4,4],pointRadius:0,borderWidth:1.5,fill:false}
+  ]},plugins:[phaseLinePlugin,sdModPlugin,_makeClientBreakPlugin('clBrk',_brkChartLines(sessionDates))],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},plugins:{legend:{display:false},tooltip:{callbacks:{title:ctx=>ctx[0].label.replace('\n',' — '),label:ctx=>isRating?'Rating: '+ctx.parsed.y:isTally?(Math.round(ctx.parsed.y*10)/10)+'/hr':ctx.parsed.y+'% correct'}}},scales:{y:{beginAtZero:true,min:0,max:maxY,ticks:{stepSize:isRating?1:isTally?undefined:20,callback:v=>isRating?v:isTally?(Math.round(v*10)/10)+'/hr':v+'%'},title:{display:true,text:isRating?'Rating':isTally?'Rate (/hr)':'% Correct',font:{size:10}}},x:{ticks:{font:{size:9},maxRotation:45,minRotation:30},title:{display:false}}}}});
+}
+

@@ -1,0 +1,478 @@
+// ── Session draft: save/restore in-progress form data when switching tabs ──
+const SESS_DRAFT_KEY='sess_draft_v1';
+const BIP_DRAFT_KEY='bip_draft_v1';
+
+function getBIPDraft(){try{return JSON.parse(localStorage.getItem(BIP_DRAFT_KEY))||{};}catch(e){return{};}}
+function saveBIPDraft(entry){
+  const draft=getBIPDraft();
+  if(!draft.pending)draft.pending=[];
+  draft.pending.push(entry);
+  try{localStorage.setItem(BIP_DRAFT_KEY,JSON.stringify(draft));}catch(e){console.warn('BIP draft save failed',e);}
+}
+function clearBIPDraft(clientId,date){
+  const draft=getBIPDraft();
+  if(!draft.pending){localStorage.removeItem(BIP_DRAFT_KEY);return;}
+  draft.pending=draft.pending.filter(function(e){return!(e.clientId===clientId&&e.date===date);});
+  if(!draft.pending.length)localStorage.removeItem(BIP_DRAFT_KEY);
+  else localStorage.setItem(BIP_DRAFT_KEY,JSON.stringify(draft));
+}
+function getPendingBIPLogs(clientId,date){
+  const draft=getBIPDraft();
+  return(draft.pending||[]).filter(function(e){return e.clientId===clientId&&e.date===date;});
+}
+
+// ── Save status indicator ──
+function showSaveStatus(state,msg){
+  let el=document.getElementById('save-status-badge');
+  if(!el){
+    el=document.createElement('div');
+    el.id='save-status-badge';
+    el.style.cssText='position:fixed;top:66px;left:50%;transform:translateX(-50%);padding:12px 26px;border-radius:26px;font-size:1.05rem;font-weight:700;z-index:9999;transition:opacity .35s;cursor:default;box-shadow:0 6px 20px rgba(0,0,0,.22);white-space:nowrap;text-align:center';
+    document.body.appendChild(el);
+  }
+  if(state==='saving'){
+    el.style.background='#c98a12';el.style.color='#fff';
+    el.textContent='⟳ Saving…';el.style.opacity='1';
+  } else if(state==='saved'){
+    el.style.background='#4fa14a';el.style.color='#fff';
+    el.textContent='✓ '+(msg||'Saved');el.style.opacity='1';
+    setTimeout(function(){el.style.opacity='0';},5000);
+  } else if(state==='pending'){
+    el.style.background='#c98a12';el.style.color='#fff';
+    el.textContent='⚠ '+(msg||'Unsaved logs — will sync at End Session');el.style.opacity='1';
+  } else if(state==='error'){
+    el.style.background='#d84a3a';el.style.color='#fff';
+    el.textContent='✕ '+(msg||'Save failed — check connection');el.style.opacity='1';
+  } else {
+    el.style.opacity='0';
+  }
+}
+
+function showUnsavedBanner(msg){
+  let b=document.getElementById('unsaved-banner');
+  if(!b){
+    b=document.createElement('div');
+    b.id='unsaved-banner';
+    b.style.cssText='position:fixed;top:0;left:0;right:0;background:#e11d2e;color:#fff;z-index:10000;padding:16px 20px;display:flex;align-items:center;justify-content:center;gap:16px;font-weight:800;font-size:1.15rem;letter-spacing:.01em;box-shadow:0 4px 18px rgba(0,0,0,.35);text-align:center;flex-wrap:wrap;animation:unsavedPulse 1.3s ease-in-out infinite';
+    document.body.appendChild(b);
+  }
+  b.innerHTML='<span style="font-size:1.35rem">\u26A0</span><span>NOT SAVED \u2014 '+(msg||'your session data has not saved yet')+'</span><button onclick="retrySaveSession()" style="background:#fff;color:#c0221f;border:none;padding:11px 26px;border-radius:10px;font-weight:800;font-size:1.05rem;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)">Save again</button>';
+  b.style.display='flex';
+}
+function hideUnsavedBanner(){const b=document.getElementById('unsaved-banner');if(b)b.remove();}
+function retrySaveSession(){
+  if(currentView==='client'&&selectedTab==='session'){saveSession();}
+  else{toast('Go back to the session screen, then press End & Save.','error',4000);}
+}
+function saveSessionDraft(){
+  if(!selectedClientId)return;
+  if(!_clientLoaded[selectedClientId])return; // client still loading — the session form isn't on screen
+  const draft={clientId:selectedClientId,inputs:{},buttons:{},checkboxes:{}};
+
+  // text inputs + number inputs
+  document.querySelectorAll('#tab-content input[type=text],#tab-content input[type=number]').forEach(el=>{
+    if(el.id)draft.inputs[el.id]=el.value;
+  });
+  // textareas (session notes, parent note)
+  document.querySelectorAll('#tab-content textarea').forEach(el=>{
+    if(el.id)draft.inputs[el.id]=el.value;
+  });
+  // selected CPI/FT/rating buttons (have .sel or .ft-sel or .rating-sel)
+  document.querySelectorAll('#tab-content button.sel,#tab-content button.ft-sel,#tab-content button.rating-sel').forEach(el=>{
+    const key=(el.dataset.id||'')+'__'+(el.dataset.val||el.textContent.trim());
+    draft.buttons[key]=true;
+  });
+  // N/A checkboxes
+  document.querySelectorAll('#tab-content input[type=checkbox]').forEach(el=>{
+    if(el.id)draft.checkboxes[el.id]=el.checked;
+  });
+  // open/closed <details> (expanded lessons)
+  const opens=[];
+  document.querySelectorAll('#tab-content details').forEach(el=>{
+    if(el.open&&el.querySelector('summary'))opens.push(el.querySelector('h3,summary')&&(el.querySelector('h3')||el.querySelector('summary')).textContent.trim());
+  });
+  draft.openDetails=opens;
+
+  try{localStorage.setItem(SESS_DRAFT_KEY,JSON.stringify(draft));var _dts=document.getElementById('draft-ts');if(_dts){var _n=new Date(),_p=function(x){return(x<10?'0':'')+x;};_dts.textContent='\u2713 Draft saved '+_p(_n.getHours())+':'+_p(_n.getMinutes())+':'+_p(_n.getSeconds());_dts.style.color='#4fa14a';}}catch(e){console.warn('Draft save failed',e);}
+}
+
+function restoreSessionDraft(){
+  if(!selectedClientId)return;
+  let draft;
+  try{const raw=localStorage.getItem(SESS_DRAFT_KEY);if(!raw)return;draft=JSON.parse(raw);}catch(e){return;}
+  if(!draft||draft.clientId!==selectedClientId)return;
+
+  // inputs / textareas
+  Object.keys(draft.inputs||{}).forEach(id=>{
+    const el=document.getElementById(id);
+    if(el&&el.value!==draft.inputs[id])el.value=draft.inputs[id];
+  });
+  // restore selected buttons
+  Object.keys(draft.buttons||{}).forEach(key=>{
+    const parts=key.split('__');const dataId=parts[0];const dataVal=parts.slice(1).join('__');
+    // try data-val match
+    let btn=document.querySelector('button[data-id="'+dataId+'"][data-val="'+dataVal+'"]');
+    if(!btn){
+      // fallback: match by text content for CPI buttons
+      document.querySelectorAll('button[data-id="'+dataId+'"]').forEach(b=>{if(b.textContent.trim()===dataVal)btn=b;});
+    }
+    if(btn){
+      if(btn.classList.contains('ft-btn'))btn.classList.add('ft-sel');
+      else if(btn.dataset.id&&btn.dataset.id.startsWith('rt_'))btn.classList.add('rating-sel');
+      else btn.classList.add('sel');
+      btn.style.background='var(--primary)';btn.style.color='#fff';
+    }
+  });
+  // checkboxes
+  Object.keys(draft.checkboxes||{}).forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)el.checked=draft.checkboxes[id];
+  });
+  // re-open details
+  if(draft.openDetails&&draft.openDetails.length){
+    document.querySelectorAll('#tab-content details').forEach(el=>{
+      const h=el.querySelector('h3')||el.querySelector('summary');
+      if(h&&draft.openDetails.includes(h.textContent.trim()))el.open=true;
+    });
+  }
+  // recalculate any % labels
+  document.querySelectorAll('[id^="cor_"],[id^="tot_"]').forEach(el=>{
+    const id=el.id.replace(/^(cor_|tot_)/,'');
+    calcPct(id);
+  });
+}
+
+function clearSessionDraft(){
+  localStorage.removeItem(SESS_DRAFT_KEY);
+}
+
+async function saveSession(){
+  const ssEl=document.getElementById('ss-date');
+  const stEl=document.getElementById('ss-time');
+  const ss3=getSessState();
+  const date=(ssEl&&ssEl.value)||ss3.date||_todayLocal();
+  const sessTime=stEl?parseFloat(stEl.value)||4:(ss3.sessTime||4);
+  const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId);
+  const lessonData=[];
+
+  lessons.forEach(lesson=>{
+    const ld={lessonId:lesson.id,lessonName:lesson.name,targets:[]};
+    const lnote=(document.getElementById('lnote_'+lesson.id)||{}).value||'';
+    ld.note=lnote;
+
+    if(lesson.phase==='acquisition'){
+      lesson.sds.forEach(sd=>{
+        sd.targets.filter(t=>t.status!=='mastered'&&!_isStimT(t)).forEach(target=>{
+          const id=lesson.id+'_'+sd.id+'_'+target.id;
+          const entry={targetId:target.id,targetName:target.name,sdId:sd.id,dataType:target.dataType};
+
+          if(target.dataType==='percent'){
+            const corEl=document.getElementById('cor_'+id);
+            const totEl=document.getElementById('tot_'+id);
+            // Only record if Tx explicitly typed in the correct field (non-empty)
+            const corTyped=corEl&&corEl.value.trim()!=='';
+            if(corTyped){
+              const tot=parseInt((totEl||{}).value)||target.trialCount;
+              const cor=Math.min(parseInt(corEl.value)||0,tot);
+              entry.correct=cor;entry.total=tot;entry.pct=Math.round(cor/tot*100);
+            } else {entry._skipped=true;}
+          } else if(target.dataType==='rating'){
+            const sel=document.querySelector('.cpi-btn[data-id="rt_'+id+'"].rating-sel');
+            if(sel){entry.rating=parseInt(sel.dataset.val);entry.pct=Math.round((entry.rating-1)/((target.ratingScale&&target.ratingScale.max||5)-1)*100);}
+            else {entry._skipped=true;}
+          } else if(target.dataType==='ta'){
+            const mode=target.chainingMode||'total';
+            const teachIdx=getCurrentStepIndex(target);
+            entry.chainingMode=mode;entry.teachIdx=teachIdx;
+            entry.steps=target.taSteps.map((s,i)=>{
+              const isMastered=isStepMastered(target,i);
+              if(isMastered)return{step:s,stepIdx:i,mastered:true};
+              const sel=document.querySelector('.cpi-btn[data-id="ta_'+id+'_'+i+'"].sel');
+              const res=sel?(sel.classList.contains('plus')?'+':sel.classList.contains('minus')?'-':'P'):'';
+              return{step:s,stepIdx:i,result:res,isTeaching:mode!=='total'&&i===teachIdx};
+            });
+            // percent = C steps / total — only record if at least one step was scored
+            const cCount=entry.steps.filter(x=>x.result==='+').length;
+            const anyScored=entry.steps.some(x=>x.result!=='');
+            if(anyScored&&target.taSteps.length>0)entry.pct=Math.round(cCount/target.taSteps.length*100);
+            else entry._skipped=true;
+            // update chaining records
+            if(mode!=='total'&&teachIdx>=0){
+              const teachRes=entry.steps[teachIdx]&&entry.steps[teachIdx].result;
+              if(teachRes==='+'){
+                if(!target.stepMasteryRecords)target.stepMasteryRecords={};
+                if(!target.stepMasteryRecords[teachIdx])target.stepMasteryRecords[teachIdx]=[];
+                target.stepMasteryRecords[teachIdx].push({txId:currentUser.id,date,result:'+'});
+                if(isStepMastered(target,teachIdx)){
+                  const allDone=target.taSteps.every((_,i)=>isStepMastered(target,i));
+                  if(allDone&&!_keepActiveHold(target))target.status='flagged';
+                }
+              }
+            }
+          } else if(target.dataType==='tally'){
+            const tallyEl=document.getElementById('tally_'+id);
+            const tallyRaw=tallyEl?tallyEl.value.trim():'';
+            const tallyVal=tallyRaw!==''?parseInt(tallyRaw):NaN;
+            if(!isNaN(tallyVal)){entry.count=tallyVal;entry.pct=null;}
+            else{entry._skipped=true;}
+          } else if(target.dataType==='checklist'){
+            // checklist = First Trial only — mark as skipped until FT button is selected
+            entry._skipped=true; // will be unset below if FT is selected
+          }
+          // First Trial result (percent + checklist)
+          const ftSelBtn=document.querySelector('.ft-btn[data-id="ft_'+id+'"].ft-sel');
+          if(ftSelBtn){
+            entry.firstTrial=ftSelBtn.dataset.val;
+            if(target.dataType==='checklist')entry._skipped=false; // FT is the only data needed
+          }
+
+          if(!entry._skipped){
+            ld.targets.push(entry);
+            // check mastery for percent/rating
+            if(entry.pct!=null)checkMastery(lesson,target,date,entry.pct);
+          }
+        });
+        // maintenance checklist
+        sd.targets.filter(t=>t.status==='mastered'&&!_isStimT(t)).forEach(target=>{
+          const sel=document.querySelector('.cpi-btn[data-id="mc_'+lesson.id+'_'+target.id+'"].sel');
+          if(sel)ld.targets.push({targetId:target.id,targetName:target.name,sdId:sd.id,dataType:'maintenance',result:sel.classList.contains('plus')?'+':sel.classList.contains('minus')?'-':'P'});
+        });
+      });
+    } else if(lesson.phase==='dt'){
+      const dtId='dt_'+lesson.id;
+      const ftSel=document.querySelector('.cpi-btn[data-id="dtft_'+dtId+'"].sel');
+      const cor=parseInt((document.getElementById('dtcor_'+dtId)||{}).value)||0;
+      const tot=parseInt((document.getElementById('dttot_'+dtId)||{}).value)||0;
+      const pct=tot>0?Math.round(cor/tot*100):null;
+      const ftResult=ftSel?(ftSel.classList.contains('plus')?'+':'-'):null;
+      if(ftResult||pct!=null){
+        ld.dtData={stepIndex:lesson.dtStepIndex,stepName:(lesson.dtType==='successive'?DT_SUCCESSIVE:DT_SIMULTANEOUS)[lesson.dtStepIndex||0],firstTrial:ftResult,correct:cor,total:tot,pct};
+        // check DT step advancement: 80% first trial unprompted x2 consecutive x2 Tx
+        checkDTStepAdvance(lesson,date,ftResult,pct);
+      }
+    }
+
+    // Stimuli Checklist marks (kept in a local draft while on the Stimuli tab) go into this session record
+    // Guarded: a problem with stimulus marks must never stop the rest of the session from saving
+    let _stm=null;try{_stm=_stimForLesson(lesson.id,date,ss3.date);}catch(e){console.warn('stimuli skipped',e);}
+    if(_stm)ld.stim=_stm;
+    if(ld.targets.length||ld.dtData||ld.stim)lessonData.push(ld);
+  });
+
+  const txNotes=((document.getElementById('tx-sess-notes')||document.getElementById('ss-sess-notes')||{}).value)||(getSessState()._ssNote||'')||'';
+  const ss_save=getSessState();
+  // Save parent note to sessState so it persists until End Session
+  const _pnEl=document.getElementById('parent-note-input');
+  if(_pnEl)updateSessState('parentNote',_pnEl.value.trim());
+  const _pnVal=(document.getElementById('parent-note-input')||{}).value||ss_save.parentNote||'';
+  // Systemic empty-save guard: never silently save a session with no real data (catches wrong-tab/lost-draft/accidental ends and rating ghosts)
+  var _hasRealData=lessonData.some(function(ld){
+    if(ld.dtData)return true;
+    try{if(_stimHasMarks(ld.stim))return true;}catch(e){}
+    return (ld.targets||[]).some(function(t){return (t.dataType!=='maintenance'&&(t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null))||(t.dataType==='maintenance'&&t.result!=null);});
+  });
+  if(!_hasRealData&&(ss_save.setting||'therapy')!=='shadow'){
+    if(!confirm('\u26A0 This session has NO data recorded yet.\n\nSave it empty anyway?\n\nTap Cancel to go back and enter data — nothing you typed will be lost.'))return;
+  }
+  const newSess={id:uid(),clientId:selectedClientId,date,txId:currentUser.id,txName:currentUser.name,sessTime,sessType:ss_save.sessType||'overlap',setting:ss_save.setting||'therapy',parentNote:_pnVal,notes:txNotes,lessonData};
+  // Save to Supabase FIRST — only commit to local state if it succeeds
+  toast('Saving session…');
+  showSaveStatus('saving','Saving session...');
+  let _sessCommitted=false;
+  try{
+    const saveResult=await sbSaveSession(sessionToRow(newSess));
+    if(saveResult===null){
+      showSaveStatus('error','Session save failed — check connection');
+      toast('⚠ Session save failed — check your connection and try again','error',6000);
+      showUnsavedBanner('press \u201CSave again\u201D to retry \u2014 your data is still here');
+      // Do NOT clear state — TX can retry by pressing End Session again
+      return;
+    }
+    // Supabase confirmed save — now commit to local state
+    DB.sessions.push(newSess);_sessCommitted=true;
+    hideUnsavedBanner();
+    // Persist first trial results onto target.firstTrialData[]
+    lessonData.forEach(function(ld){
+      const lesson2=DB.lessons.find(function(l){return l.id===ld.lessonId;});
+      if(!lesson2)return;
+      (ld.targets||[]).forEach(function(te){
+        if(te.na||!te.firstTrial)return;
+        lesson2.sds.forEach(function(sd2){
+          const tgt=sd2.targets.find(function(t){return t.id===te.targetId;});
+          if(!tgt)return;
+          if(!tgt.firstTrialData)tgt.firstTrialData=[];
+          tgt.firstTrialData.push({date:date,result:te.firstTrial,txId:currentUser.id,txName:currentUser.name});
+          if(tgt.dataType==='checklist')checkFirstTrialCriteria(lesson2,tgt);
+        });
+      });
+    });
+    // Change 1: auto-introduce not_started targets when TX records any data
+    lessonData.forEach(function(ld){
+      const _lesson=DB.lessons.find(function(l){return l.id===ld.lessonId;});
+      if(!_lesson)return;
+      (ld.targets||[]).forEach(function(te){
+        if(te.na)return;
+        _lesson.sds.forEach(function(sd2){
+          const tgt=sd2.targets.find(function(t){return t.id===te.targetId;});
+          if(!tgt||tgt.status!=='not_started')return;
+          tgt.status='in_progress';
+          if(!tgt.introducedDate)tgt.introducedDate=date;
+        });
+      });
+    });
+    clearSessState();
+    clearSessionDraft();
+    try{_stimDraftClear(newSess.clientId);}catch(e){}
+    _stopSessAutoSave();
+    // Flush lesson/bip changes (mastery updates, first trial data, etc)
+    await flushSave();
+
+    // Retry any pending BIP logs that failed to save during session
+    const _pendingBIP=getPendingBIPLogs(newSess.clientId,newSess.date);
+    if(_pendingBIP.length){
+      showSaveStatus('saving','Syncing '+_pendingBIP.length+' pending BIP log(s)...');
+      let _failCount=0;
+      for(const _pe of _pendingBIP){
+        const _r=await sbUpsert('behaviors',{id:_pe.id,client_id:_pe.clientId,bip_id:_pe.bipId,date:_pe.date,func:_pe.function,count:_pe.count!=null?_pe.count:null,duration:_pe.duration!=null?_pe.duration:null,avg_duration:_pe.avgDuration!=null?_pe.avgDuration:null,rate:_pe.rate!=null?_pe.rate:null,notes:JSON.stringify({text:_pe.notes||'',setting:_pe.setting||'therapy'}),tx_id:_pe.txId||null,tx_name:_pe.txName||null});
+        if(_r!==null){clearBIPDraft(_pe.clientId,_pe.date);}
+        else{_failCount++;}
+      }
+      if(_failCount>0){showSaveStatus('error',_failCount+' BIP log(s) still failed — check connection');}
+      else{showSaveStatus('saved','All BIP logs synced ✓');}
+    } else {
+      showSaveStatus('saved','Session saved ✓');
+    }
+
+    toast('Session saved ✓');
+    selectedTab='checklist';render();
+  }catch(e){
+    console.error('saveSession error',e);
+    toast('⚠ Could not save this session. Your entries are still on screen — please check your connection and press save again.','error',8000);
+    if(_sessCommitted)DB.sessions.pop();
+  }
+}
+
+function checkMastery(lesson,target,date,pct){
+  if(target.status==='mastered'||target.status==='flagged'||_keepActiveHold(target))return;
+  const rule=lesson.masteryRule||{pct:80,sessions:3,therapists:2};
+  const scores=[];
+  DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,rule.sessions*3).forEach(s=>{
+    s.lessonData&&s.lessonData.forEach(ld=>{
+      if(ld.lessonId!==lesson.id)return;
+      ld.targets&&ld.targets.forEach(t=>{if(t.targetId===target.id&&t.pct!=null)scores.push({pct:t.pct,txId:s.txId,date:s.date});});
+    });
+  });
+  scores.unshift({pct,txId:currentUser.id,date});
+  if(scores.length>=rule.sessions){
+    const recent=scores.slice(0,rule.sessions);
+    if(recent.every(x=>x.pct>=rule.pct)&&new Set(recent.map(x=>x.txId)).size>=rule.therapists){
+      target.status='flagged';
+      // Auto-advance: activate next not_started target in same SD
+      const sd=lesson.sds.find(sd=>sd.targets.some(t=>t.id===target.id));
+      if(sd){
+        const idx=sd.targets.findIndex(t=>t.id===target.id);
+        const next=sd.targets.slice(idx+1).find(t=>t.status==='not_started');
+        if(next){next.status='in_progress';next.introducedDate=date;toast('✅ '+target.name+' mastered → '+next.name+' now active',4000);}
+        else{toast('✅ '+target.name+' mastered! All targets in this SD complete.',3000);}
+      }
+      saveData();
+    }
+  }
+}
+
+function _backtrackFirstTrial(){
+  if(!selectedClientId||(typeof isViewOnly==='function'&&isViewOnly()))return 0;
+  var changed=0;
+  (DB.lessons||[]).filter(function(l){return l.clientId===selectedClientId;}).forEach(function(lesson){
+    (lesson.sds||[]).forEach(function(sd){
+      (sd.targets||[]).forEach(function(t){
+        if(t.dataType!=='checklist'||t.status==='mastered'||t.status==='flagged'||_keepActiveHold(t))return;
+        var e=_ftStepEval(lesson,t);
+        if(e.met&&e.isLast){t.status='flagged';changed++;}
+      });
+    });
+  });
+  if(changed)saveData();
+  return changed;
+}
+
+function _ftStepStart(target){
+  const cur=target.dtStepIndex||0;
+  const ch=(target.dtStepChanges||[]).filter(function(c){return c.to===cur&&c.date;});
+  return ch.length?ch[ch.length-1].date:'';
+}
+function _ftStepEval(lesson,target){
+  const rule=lesson.masteryRule||{sessions:3,therapists:2};
+  const steps=target.teachingSteps||[];
+  const cur=target.dtStepIndex||0;
+  const start=_ftStepStart(target);
+  const hist=(target.firstTrialData||[]).filter(function(f){
+    if(start&&!(f.date>=start))return false;
+    var n=normFT(f.result);return n==='C'||n==='P'||n==='I';
+  });
+  var streak=0;for(var i=hist.length-1;i>=0;i--){if(normFT(hist[i].result)==='C')streak++;else break;}
+  const recent=hist.slice(-rule.sessions);
+  const txCount=new Set(recent.map(function(f){return f.txId;})).size;
+  const met=hist.length>=rule.sessions&&recent.every(function(f){return normFT(f.result)==='C';})&&txCount>=rule.therapists;
+  const isLast=steps.length<=1||cur>=steps.length-1;
+  return {rule:rule,steps:steps,cur:cur,streak:streak,txCount:txCount,met:met,isLast:isLast};
+}
+function checkFirstTrialCriteria(lesson,target){
+  if(!target||target.dataType!=='checklist')return;
+  if(target.status==='mastered'||target.status==='flagged'||_keepActiveHold(target))return;
+  const e=_ftStepEval(lesson,target);
+  if(!e.met||!e.isLast)return;
+  target.status='flagged';
+  const sd=lesson.sds.find(function(x){return x.targets.some(function(t){return t.id===target.id;});});
+  if(sd){
+    const idx=sd.targets.findIndex(function(t){return t.id===target.id;});
+    const next=sd.targets.slice(idx+1).find(function(t){return t.status==='not_started';});
+    const today=_workDate();
+    if(next){next.status='in_progress';next.introducedDate=today;toast('✅ '+target.name+' met criteria (all steps) → '+next.name+' now active',4000);}
+    else{toast('✅ '+target.name+' met criteria — all steps complete!',3000);}
+  }
+  saveData();
+}
+
+function _ftCriteriaProgress(lesson,target){
+  if(!target||target.dataType!=='checklist'||target.status==='mastered')return '';
+  const e=_ftStepEval(lesson,target);
+  if(target.status==='flagged'){
+    return '<div style="margin-top:8px;font-size:.75rem;color:#8a6410;background:#fbeecb;border-radius:6px;padding:5px 9px">⚑ Criteria met (all steps) — ready to master</div>';
+  }
+  if(e.met&&!e.isLast){
+    return '<div style="margin-top:8px;font-size:.75rem;color:#234b63;background:#e2f0f7;border-radius:6px;padding:5px 9px">⚑ Step '+(e.cur+1)+' criteria met — ready to advance to Step '+(e.cur+2)+' (tap 🎯 Meet Criteria)</div>';
+  }
+  const remain=Math.max(e.rule.sessions-e.streak,0);
+  const stepLbl=(e.steps.length>1)?(' · Step '+(e.cur+1)):'';
+  return '<div style="margin-top:8px;font-size:.75rem;color:var(--muted)">Toward criteria: <strong style="color:#3a5a2c">'+e.streak+'</strong> / '+e.rule.sessions+' independent in a row'+(remain>0?' — '+remain+' more':'')+' · needs '+e.rule.therapists+' therapist'+(e.rule.therapists>1?'s':'')+stepLbl+'</div>';
+}
+
+function checkDTStepAdvance(lesson,date,ftResult,pct){
+  const stepIdx=lesson.dtStepIndex||0;
+  const rule=lesson.masteryRule||{pct:80,sessions:2,therapists:2};
+  if(!lesson.dtStepRecords)lesson.dtStepRecords={};
+  if(!lesson.dtStepRecords[stepIdx])lesson.dtStepRecords[stepIdx]=[];
+  if(ftResult==='+'&&pct!=null&&pct>=rule.pct){
+    lesson.dtStepRecords[stepIdx].push({txId:currentUser.id,date,pct});
+    const relevant=lesson.dtStepRecords[stepIdx];
+    // check 2 consecutive sessions x 2 Tx
+    if(relevant.length>=2){
+      const last2=relevant.slice(-2);
+      const uniqueTx=new Set(last2.map(x=>x.txId)).size;
+      if(last2.every(x=>x.pct>=rule.pct)&&uniqueTx>=2){
+        const dtSteps=lesson.dtType==='successive'?DT_SUCCESSIVE:DT_SIMULTANEOUS;
+        if(stepIdx<dtSteps.length-1){
+          lesson.dtStepIndex=stepIdx+1;
+          toast('🎉 DT step advanced to: '+dtSteps[stepIdx+1],4000);
+        } else {
+          _logPhase(lesson,lesson.phase,'maintenance');lesson.phase='maintenance';
+          lesson.maintenanceSchedule='once a week';
+          toast('🎉 All DT steps complete! Moved to Maintenance.',4000);
+        }
+      }
+    }
+  }
+  saveData();
+}
+

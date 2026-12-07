@@ -1,0 +1,90 @@
+# MODULES - map of the binder files
+
+The binder was split into these files on 7 Dec 2026 (v2026-12-07-DE). The code was cut in its original order and
+not rewritten: gluing the files back together gives exactly the old single file. Rollback point: git tag
+`pre-split-v2026-12-07-DD` (the last single-file version). No client or staff information in this file (the repo is public).
+
+**Every chat reads this first, then `SAFEGUARDS.md`, then only the files for its lane.**
+To find a function: search `FUNCTIONS.md` (function -> file, in the repo), then read about 40 lines around it. Never read a whole file.
+
+## How the files fit together
+
+- `index.html` is only the page shell, the stylesheet link and the list of script files.
+- The script files load **in number order** as plain scripts (no modules). They all share one global space, so a
+  function in any file can be called from any other file and from buttons (`onclick="..."`).
+- **Load order rule:** code that runs immediately when a file loads may only use things from the same or an EARLIER
+  file. Functions called later (after a click, after the page has loaded) can live in any file.
+  Checked 27 Nov 2026 and again on split day (7 Dec 2026): all start-up code is safe (it waits for the page to load or is wrapped in try/catch).
+- Every file link carries the version (`js/10-data-layer.js?v=v2026-...`) so a phone never mixes old and new pieces.
+- After the last file, a small check in `index.html` confirms every piece loaded (one name per file); if not, staff see
+  "Please refresh", the app's start-up is stopped (nothing loads or saves behind the message) and the console lists the missing names.
+  If you add a new file, add it to the script list AND to this check (the split tool `test-kit/split.py` shows how).
+- A section's header comment opens its own file. Two old headers stayed where they were: "Report builder" (with `_mmmD`)
+  at the end of 30, and an out-of-date "SESSION ENTRY" banner at the end of 60 (School Shadow starts right after it).
+- Never rename or move a function to another file as part of a feature job. Moving code is its own job.
+
+## The files
+
+| File | Holds | Lane | Care |
+|---|---|---|---|
+| `css/app.css` | All colours, fonts, corners, phone layout, session banner (`sb` block) | Look & Feel | |
+| `js/00-version-changelog.js` | `STORE_KEY`, `APP_VERSION`, CHANGELOG list (only data, no functions) | every release | |
+| `js/05-housekeeping.js` | Update button + 5-min check, daily sign-out, `_isBusy`, typed-note drafts (`_FD_INFO`, `_restoreFieldDrafts`, `_fdSweep`), logout warning, `_todayLocal` | Data & Safety | HIGH |
+| `js/10-data-layer.js` | Database address, `_sbAuth`, `sbFetch`/`sbUpsert`/`_sbDel`, row converters, **`sbSaveClient`, `_mergeClientRow`, `_mergeField`, `_ssIsEmptyish`, `flushSave`**, save baselines, per-client loading, start-up load | Data & Safety | HIGHEST |
+| `js/15-archive-export.js` | Full archive: `runArchive`, `_arcCollect` (fresh reads, no file if any read fails), `buildOfflineArchiveHTML`, the self-contained viewer `_arcViewer`, Keep/Remove (`_arcAfter`, `_arcDelAsk`, `_arcDelete`), `restoreArchive` (not wired to a button), **Full Export** (`exportDB`) | Data & Safety | HIGH |
+| `js/20-state-sessions.js` | `DB` object, session start / end / edit / delete, `_workDate`, `_workKind`, session drafts | Sessions & Lessons | HIGH |
+| `js/30-supervision.js` | Supervision visits, supervisor "as therapist" start; ends with the small date helper `_mmmD` used by reports | Reports & Supervision | |
+| `js/32-breaks.js` | Sick / absent / holiday line (`_brkList`, `_brkAdd`, `_brkDel`, 7-day prompt) | Behaviour & Breaks | |
+| `js/40-reports-print.js` | Day report, Finish & Preview, printing, `_svgChart` (all printed graphs) | Reports & Supervision | |
+| `js/50-login-shell.js` | Login, resume, `enterApp`, `render`, `selectClient`, `doLogout`, top bar | People & Access | HIGH |
+| `js/52-cover-days.js` | Cover days (`_coverMode`, `_cvCanManage`, cover calendar, admin Cover tab helpers) | People & Access | |
+| `js/55-client-list-view.js` | Client list, client page header, `isViewOnly`, `requireActiveSession` | People & Access | |
+| `js/60-stimuli-router.js` | Stimuli checklist (local drafts), tab switching | Sessions & Lessons | |
+| `js/70-school-shadow.js` | School Shadow: setup, grid, ratings, NET, notes, **`_mergeSS` / `_ssMergeMap`** (used by the data layer), `_ssCanRecord` | School Shadow | HIGH |
+| `js/72-school-info.js` | School info tab | School Shadow | |
+| `js/80-session-entry.js` | Session entry screens per target type | Sessions & Lessons | |
+| `js/82-save-mastery.js` | `saveSession`, mastery / criteria rules | Sessions & Lessons | HIGH |
+| `js/85-lessons-view.js` | Lessons list and cards, graphs on screen, **notes edit/delete (`_noteApply`, `_clientListEdit`, `_lessonNoteEdit`)** | Sessions & Lessons | HIGH |
+| `js/86-lesson-actions.js` | Add / edit / delete lessons, SDs, targets | Sessions & Lessons | |
+| `js/87-maint-checklist.js` | Maintenance and program checklist | Sessions & Lessons | |
+| `js/90-behavior.js` | Behaviour plans (BIP), `logBIP`, rate / hours watched | Behaviour & Breaks | |
+| `js/92-abc-notes-report.js` | ABC, notes tab, report tab | Behaviour & Breaks | |
+| `js/95-admin.js` | Admin page, Staff & Access (`_asPatchUser`, `_acSave`), storage bar | People & Access | HIGH |
+| `js/99-helpers.js` | Small shared helpers: `esc`, `uid`, `modal`, `toast` ... (used by almost every file) | any (ask first) | |
+
+HIGH / HIGHEST = touches saving, merging, drafts, login or access. Follow SAFEGUARDS.md, test the save path in the
+test kit, and never change these as a side effect of another job.
+
+## Things that live in a surprising place
+
+- School Shadow merging (`_mergeSS`, `_ssMergeMap`) is in **70-school-shadow** but is called by the data layer's
+  `_mergeClientRow`. Changing it is a Data & Safety job too. Breaks also merge through `_ssMergeMap`.
+- Notes edit/delete for ALL note types lives in **85-lessons-view**.
+- `_todayLocal` (Thailand date) is in **05-housekeeping**; `_workDate` / `_workKind` are in **20-state-sessions**.
+- `render()` (redraws the screen) is in **50-login-shell**.
+- The offline archive page and print pages are built from text inside **15** and **40**; the `<style>` and
+  `<script>` you see there belong to those generated pages, not to the binder.
+
+## What to test, by file
+
+| If you changed | Test in the test kit (`await KIT.smoke()` first, then) |
+|---|---|
+| 05, 10, 15 | Save a note, a session and a BIP; simulate a failure (`KIT.failNext('clients',5)`) and check nothing is written; logout warning; Full Export |
+| 20, 80, 82 | Start, record, End & Save a 1:1 session; edit last session; mastery after 3 sessions |
+| 30, 40 | Supervision visit; Day report and Finish & Preview print preview |
+| 32, 90, 92 | Add/delete a break and see it on graphs; log BIP (therapist and visit with hours) |
+| 50, 52, 55, 95 | Log in as each role (`director@kit.test`, `supervisor@kit.test`, `senior@kit.test`, `junior@kit.test`, `qcd@kit.test`, `admin@kit.test`); view-only rules; cover day |
+| 60, 85, 86, 87 | Stimuli taps then End & Save; add/edit/delete lesson and target; notes edit/delete |
+| 70, 72 | School Shadow grid incl. rating targets; supervisor + therapist editing the same case (merge) |
+| css | Phone width and desktop screenshots of client list, client page, session banner |
+
+## Release checklist (every chat)
+
+1. `test-kit/build.sh` then `await KIT.smoke()` in the test copy: must say `PASS: true`.
+2. `python3 -I test-kit/release.py bump <letters>` (private kit next to the repo) bumps the version everywhere (BUILD comment,
+   title, `APP_VERSION` in 00, every file link, SAFEGUARDS) and checks they match and every file parses.
+3. Add the CHANGELOG entry (plain words, no real case details).
+4. Commit and push (outside session hours for risky changes); check the live site shows the new BUILD, the js files load,
+   and the publish run passed (if deploy-pages fails, wait a few minutes and push an empty "Re-run publish" commit).
+   Re-generate `FUNCTIONS.md` if functions were added, renamed or moved.
+5. Three lines in PROJECT_LOG: what changed, what is next, anything waiting on Songg.

@@ -1,0 +1,272 @@
+// ── CLIENT LIST ──
+function renderClientList(){
+  const visibleClients=currentUser&&['junior','senior'].includes(currentUser.role)
+    ?DB.clients.filter(c=>(currentUser.assignedClients||[]).includes(c.id)||!!_coverMode(c.id))
+    :DB.clients;
+  if(currentUser&&['junior','senior'].includes(currentUser.role)&&visibleClients.length===0){
+    return '<div style="padding:40px;text-align:center"><h2 style="color:var(--muted);font-size:1.1rem">No clients assigned yet.</h2><p style="color:var(--muted);margin-top:8px">Ask your supervisor to assign you to a client in Admin settings.</p></div>';
+  }
+
+  // v-CU: one tidy row per case, grouped, with a search box
+  function clRow(c){
+    var flags=countFlags(c.id),lastD=_clientLastDate(c.id);
+    var last=lastD?_clRel(lastD):(_clientLastKnown(c.id)?'No sessions':'');
+    var q=(c.name+' '+(c.diagnosis||'')).toLowerCase();
+    var hide=_clQuery&&q.indexOf(_clQuery.trim().toLowerCase())<0;
+    return '<div class="cl-row" data-q="'+esc(q)+'"'+(hide?' style="display:none"':'')+' onclick="selectClient(\''+c.id+'\')"><span class="cl-nm">'+esc(c.name)+'</span>'+_coverTag(c.id)+'<span class="cl-dx">'+esc(c.diagnosis||'')+'</span>'+(flags?'<span class="cl-chip cl-fl" title="'+flags+' flagged target'+(flags>1?'s':'')+'">⛑ '+flags+' flag'+(flags>1?'s':'')+'</span>':'')+'<span class="cl-ls">'+esc(last)+'</span></div>';
+  }
+  function clGroup(label,cs){
+    var rows=cs.slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(clRow).join('');
+    var any=cs.some(function(c){var q=(c.name+' '+(c.diagnosis||'')).toLowerCase();return !_clQuery||q.indexOf(_clQuery.trim().toLowerCase())>=0;});
+    return '<div class="cl-group"'+(any?'':' style="display:none"')+'><div class="cl-gh"><span>'+esc(label)+'</span><span>'+cs.length+'</span></div><div class="cl-list">'+rows+'</div></div>';
+  }
+
+  const addBtn=['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-primary btn-sm no-print" onclick="showAddClient()">+ Add Client</button>':'';
+  const header='<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><h2 style="flex:1;font-size:1.3rem">Clients</h2>'+addBtn+'</div>'
+    +'<input type="search" id="cl-q" class="cl-search unlock-exempt" placeholder="Search a case" value="'+esc(_clQuery)+'" oninput="_clFilter(this.value)" autocomplete="off">';
+
+  // TX roles: one list (only their assigned / covered cases)
+  if(currentUser&&['junior','senior'].includes(currentUser.role)){
+    return header+'<div class="cl-wrap">'+clGroup('Your clients',visibleClients)+'</div><div id="cl-none" class="cl-none" style="display:none">No case matches.</div><div id="modal-area"></div>';
+  }
+
+  // Supervisor/director/admin: group by assigned supervisor
+  const supUsers=(DB.users||[]).filter(function(u){return['supervisor','director'].includes(u.role);});
+  const supMap={};
+  supUsers.forEach(function(u){supMap[u.id]=u.name;});
+
+  const UNASSIGNED='__unassigned__';
+  const groups={};
+  visibleClients.forEach(function(c){
+    const sid=c.supervisor||UNASSIGNED;
+    if(!groups[sid])groups[sid]=[];
+    groups[sid].push(c);
+  });
+
+  // Sort: supervisors A-Z, Unassigned last
+  const supIds=Object.keys(groups).filter(function(k){return k!==UNASSIGNED;}).sort(function(a,b){
+    return (supMap[a]||'').localeCompare(supMap[b]||'');
+  });
+  if(groups[UNASSIGNED])supIds.push(UNASSIGNED);
+
+  let html=header+'<div class="cl-wrap">';
+  supIds.forEach(function(sid){
+    const label=sid===UNASSIGNED?'Unassigned':(supMap[sid]||'Unknown Supervisor');
+    html+=clGroup(label,groups[sid]);
+  });
+  html+='</div><div id="cl-none" class="cl-none" style="display:none">No case matches.</div><div id="modal-area"></div>';
+  return html;
+}
+var _clQuery='';
+function _clRel(d){if(!d)return '';var t=_todayLocal();if(d===t)return 'Today';if(d===_cvAdd(t,-1))return 'Yesterday';var n=Math.round((new Date(t+'T00:00')-new Date(d+'T00:00'))/864e5);if(n>=0&&n<=6)return n+' days ago';return _cvFmt(d)+(d.slice(0,4)!==t.slice(0,4)?' '+d.slice(0,4):'');}
+function _clFilter(v){
+  _clQuery=v||'';var q=_clQuery.trim().toLowerCase(),shown=0;
+  document.querySelectorAll('.cl-group').forEach(function(g){var n=0;g.querySelectorAll('.cl-row').forEach(function(r){var ok=!q||(r.getAttribute('data-q')||'').indexOf(q)>=0;r.style.display=ok?'':'none';if(ok)n++;});g.style.display=n?'':'none';shown+=n;});
+  var m=document.getElementById('cl-none');if(m)m.style.display=shown?'none':'block';
+}
+function countFlags(cid){return DB.lessons.filter(l=>l.clientId===cid).reduce((s,l)=>s+l.sds.reduce((s2,sd)=>s2+sd.targets.filter(t=>t.status==='flagged').length,0),0);}
+function showAddClient(){modal('<h3 style="margin-bottom:14px">Add Client</h3><label>Name<input id="nc-n" type="text"></label><label style="margin-top:10px">DOB<input id="nc-d" type="date"></label><label style="margin-top:10px">Diagnosis<input id="nc-dx" type="text" value="ASD"></label><div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-primary" onclick="addNewClient()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>');}
+function addNewClient(){const name=document.getElementById('nc-n').value.trim();if(!name)return;const nc={id:uid(),name,dob:document.getElementById('nc-d').value,diagnosis:document.getElementById('nc-dx').value,supervisor:currentUser.id,notes:[],reinforcers:[]};DB.clients.push(nc);sbSaveClient(nc);render();}
+
+// ── CLIENT VIEW ──
+function _fmtWhen(ts){
+  if(!ts)return '';
+  if((''+ts).indexOf('T')<0)return fmtDateShort(ts);
+  var d=new Date(ts);if(isNaN(d.getTime()))return ts;
+  var sameDay=d.toDateString()===new Date().toDateString();
+  var hh=('0'+d.getHours()).slice(-2),mm=('0'+d.getMinutes()).slice(-2);
+  return (sameDay?'today':fmtDateShort((''+ts).slice(0,10)))+' '+hh+':'+mm;
+}
+// v-CU: the client page "⋯" menu holds the rare actions
+function _chMenuHtml(c){
+  var items=[],r=currentUser&&currentUser.role;
+  if(['director','admin'].includes(r))items.push('<button type="button" onclick="_chPopClose();_chSupModal(\''+c.id+'\')">Change supervisor…</button>');
+  if(_cvCanManage(c)){var n=(DB.cover||[]).filter(function(x){return x.clientId===c.id&&x.date>=_todayLocal();}).length;items.push('<button type="button" onclick="_chPopClose();_cvOpen(\''+c.id+'\')">Give cover…'+(n?' <span class="ch-n">'+n+' day'+(n>1?'s':'')+'</span>':'')+'</button>');}
+  if(['supervisor','director','admin'].includes(r))items.push('<button type="button" onclick="_chPopClose();showArchiveModal()">Archive old data…</button>');
+  var _nb=_brkList(c.id).length;items.push('<button type="button" onclick="_chPopClose();_brkOpen()">Breaks…'+(_nb?' <span class="ch-n">'+_nb+'</span>':'')+'</button>');
+  if(!items.length)return '';
+  return '<div class="ch-menu-wrap no-print unlock-exempt"><button type="button" class="btn btn-outline btn-sm unlock-exempt ch-menu" aria-label="More actions" title="More actions" onclick="_chPopToggle(event)">⋯</button><div id="ch-pop" class="ch-pop" style="display:none">'+items.join('')+'</div></div>';
+}
+function _chPopToggle(e){e.stopPropagation();var p=document.getElementById('ch-pop');if(p)p.style.display=p.style.display==='none'?'block':'none';}
+function _chPopClose(){var p=document.getElementById('ch-pop');if(p)p.style.display='none';}
+document.addEventListener('click',function(){_chPopClose();});
+function _chSupModal(cid){
+  if(!['director','admin'].includes(currentUser.role)){toast('Only a director or admin can reassign a case.');return;}
+  var c=DB.clients.find(function(x){return x.id===cid;});if(!c)return;
+  var sups=(DB.users||[]).filter(function(u){return ['supervisor','director'].includes(u.role)&&u.active!==false;}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'');});
+  var opts='<option value="">Unassigned</option>'+sups.map(function(u){return '<option value="'+u.id+'"'+((c.supervisor||'')===u.id?' selected':'')+'>'+esc(u.name)+'</option>';}).join('');
+  modal('<h3 style="margin-bottom:8px">Change supervisor</h3><p style="font-size:.85rem;color:var(--muted);margin-bottom:10px">Case: <strong>'+esc(c.name)+'</strong></p><select id="chs-sel" style="width:100%;margin-bottom:14px">'+opts+'</select><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="_reassignSup(\''+c.id+'\',document.getElementById(\'chs-sel\').value);closeModal()">Save</button></div>');
+}
+function _supReassignHtml(c){try{if(!['director','admin'].includes(currentUser.role))return '';var sups=(DB.users||[]).filter(function(u){return ['supervisor','director'].includes(u.role)&&u.active!==false;}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'');});var opts='<option value="">Unassigned</option>'+sups.map(function(u){return '<option value="'+u.id+'"'+((c.supervisor||'')===u.id?' selected':'')+'>'+esc(u.name)+'</option>';}).join('');return '<span class="no-print unlock-exempt" style="display:inline-flex;align-items:center;gap:4px;font-size:.72rem;color:var(--muted)"><span>Sup:</span><select title="Assign case supervisor" onchange="_reassignSup(\''+c.id+'\',this.value)" style="font-size:.76rem;padding:2px 6px;border:1px solid var(--border);border-radius:6px;max-width:150px">'+opts+'</select></span>';}catch(e){return '';}}
+function _reassignSup(clientId,supId){if(!['director','admin'].includes(currentUser.role)){toast('Only a director or admin can reassign a case.');return;}var c=DB.clients.find(function(x){return x.id===clientId;});if(!c)return;c.supervisor=supId||'';sbSaveClient(c);toast('Case supervisor updated \u2713');render();}
+function renderClientView(){
+  const c=DB.clients.find(x=>x.id===selectedClientId);if(!c)return'';
+  if(!_clientLoaded[selectedClientId]){if(!_clientLoading[selectedClientId]&&!_clientLoadErr[selectedClientId]){var _lc=selectedClientId;setTimeout(function(){_ensureClientLoaded(_lc);},0);}return _clientLoadingHtml();}
+  const flags=countFlags(selectedClientId);
+  const flagBanner=flags?'<div class="alert alert-warn no-print">⚑ <strong>'+flags+' target'+(flags>1?'s':'')+' flagged for mastery review</strong> — check Lessons tab.</div>':'';
+  const isSup=['supervisor','director'].includes(currentUser.role);
+  const _supSessMode=isSup&&getSessState().started&&getSessState().clientId===selectedClientId;
+  const isQCD=currentUser.role==='qcd';
+  const txTabs=[
+    {id:'schoolinfo',l:'🗂 Case Info'},
+    {id:'checklist',l:'☑ Checklist'},
+    {id:'notes',l:'💬 Sup Notes'},
+    {id:'commlog',l:'🗨 Team Notes'},
+    {id:'abc',l:'ABC'},
+    {id:'behavior',l:'🔔 Behavior'},
+    {id:'session',l:'📝 Session'},
+    {id:'maintenance',l:'🔁 Maintenance'},
+    {id:'schoolshadow',l:'🏫 School Shadow'}
+  ];
+  const supTabs=[
+    {id:'schoolinfo',l:'🗂 Case Info'},
+    {id:'checklist',l:'☑ Checklist'},
+    {id:'notes',l:'💬 Sup Notes'},
+    {id:'commlog',l:'🗨 Team Notes'},
+    {id:'abc',l:'ABC'},
+    {id:'behavior',l:'🔔 Behavior'},
+    {id:'lessons',l:'📋 Program Edit'+(flags?' ⚑':'')},
+    {id:'maintenance',l:'🔁 Maintenance'},
+    {id:'report',l:'📄 Report'},
+    {id:'schoolshadow',l:'🏫 School Shadow'}
+  ];
+  let tabs=(isSup&&!_supSessMode)?supTabs:txTabs;
+  var _actSess=getSessState();
+  if(['junior','senior','qcd'].includes(currentUser.role)&&_actSess.started&&_actSess.clientId===selectedClientId&&_actSess.setting==='shadow'){tabs=tabs.filter(function(t){return t.id!=='session';});if(selectedTab==='session')selectedTab='schoolshadow';}
+  if(isSup&&!_supSessMode&&selectedTab==='session')selectedTab='checklist';
+  if((!isSup||_supSessMode)&&(selectedTab==='lessons'||selectedTab==='report'))selectedTab='checklist';
+  if(_stimHasAny()){var _stI=tabs.findIndex(function(t){return t.id==='lessons';});if(_stI<0)_stI=tabs.findIndex(function(t){return t.id==='session';});if(_stI<0)_stI=tabs.findIndex(function(t){return t.id==='behavior';});tabs=tabs.slice(0,_stI+1).concat([{id:'stimuli',l:'🏷 Stimuli Checklist'}],tabs.slice(_stI+1));}
+  else if(selectedTab==='stimuli')selectedTab='checklist';
+  const tabHtml=tabs.map(t=>'<button class="tab unlock-exempt '+(selectedTab===t.id?'active':'')+'" onclick="setTab(\''+t.id+'\')">' +t.l+'</button>').join('');
+  // Session sticky bar — TX only, always visible (red=idle, green=active)
+  let stickyBar='';
+  if((!isSup||_supSessMode)&&!isViewOnly()){
+    const ss0=getSessState();
+    if(!ss0.clientId||ss0.clientId!==selectedClientId){setSessState({clientId:selectedClientId,date:_todayLocal(),sessTime:4,started:false,sessType:'individual'});}
+    const ss=getSessState();
+    const _ssSetting=ss.setting||'therapy';
+    const sessTypeOpts='<option value="individual">1:1 Therapy</option>';
+    if(!ss.started){
+      const _lastSess=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date))[0];
+      const _isTxRole=['junior','senior','qcd'].includes(currentUser&&currentUser.role);
+      const _lastSessBtns=(_lastSess&&_isTxRole)?
+        '<button style="background:#4f46e5;color:#fff;border:none;padding:6px 14px;border-radius:7px;font-weight:700;font-size:.83rem;cursor:pointer;margin-left:4px" onclick="editLastSession()" title="Edit the most recent session data">✏ Edit Last</button>'
+        
+        :'';
+      stickyBar='<div id="sess-sticky" class="sb sb-idle sb-tx">'
+        +'<div class="sb-cell sb-st"><small>NOT STARTED</small><b><span class="sb-nm">'+esc(c.name)+'</span></b></div>'
+        +'<label class="sb-cell"><small>Date</small><input type="date" id="ss-date" value="'+ss.date+'" onchange="updateSessState(\'date\',this.value)"></label>'
+        +'<label class="sb-cell"><small>Hours</small><input type="number" id="ss-time" value="'+(ss.sessTime||4)+'" step=".5" min=".5" max="12" onchange="updateSessState(\'sessTime\',parseFloat(this.value)||2)"></label>'
+        +'<div class="sb-sw" role="group" aria-label="Session type">'
+          +'<button type="button" class="'+(_ssSetting!=='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'therapy\');render()">1:1</button>'
+          +'<button type="button" class="'+(_ssSetting==='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'shadow\');render()">Shadow</button>'
+        +'</div>'
+        +'<select id="ss-setting" onchange="updateSessState(\'setting\',this.value)" style="display:none"><option value="therapy"'+(_ssSetting!=='shadow'?' selected':'')+'>🧩 1:1 Therapy</option><option value="shadow"'+(_ssSetting==='shadow'?' selected':'')+'>🏫 School Shadow</option></select>'
+        +'<button class="sb-btn sb-go" onclick="startSessionFromBar()">▶ Start session</button>'
+        +'</div>';
+    } else {
+      const _ssSettingActive=ss.setting||'therapy';
+      const sessTypeLabel=_ssSettingActive==='shadow'?'School Shadow':'1:1 Therapy';
+      const settingBadge=_ssSettingActive==='shadow'?'<span style="background:#fbeecb;color:#8a6410;border-radius:4px;padding:1px 8px;font-size:.75rem;font-weight:700">🏫 School Shadow</span>':'<span style="background:#e2f0f7;color:#234b63;border-radius:4px;padding:1px 8px;font-size:.75rem;font-weight:700">🧩 1:1</span>';
+      stickyBar='<div id="sess-sticky" class="sb sb-active sb-tx">'
+        +'<div class="sb-cell sb-st"><small>IN PROGRESS<span class="sb-sm"> · '+(_ssSettingActive==='shadow'?'SHADOW':'1:1')+'</span></small><b><span class="sb-nm">'+esc(c.name)+'</span>'+(_ssSettingActive==='shadow'?'<span class="sb-badge">🏫 School Shadow</span>':'<span class="sb-badge b11">🧩 1:1</span>')+'</b></div>'
+        +'<label class="sb-cell sb-hide-ph"><small>Date</small><input type="date" id="ss-date" value="'+ss.date+'" onchange="updateSessState(\'date\',this.value)"></label>'
+        +'<label class="sb-cell sb-hide-ph"><small>Hours</small><input type="number" id="ss-time" value="'+(ss.sessTime||4)+'" step=".5" min=".5" max="12" onchange="updateSessState(\'sessTime\',parseFloat(this.value)||2)"></label>'
+        +'<button class="sb-btn sb-end" onclick="confirmEndSession()">End &amp; Save</button>'
+        +'<button class="sb-btn sb-out" onclick="confirmDiscard()" title="Discard this session"><span class="sb-t">Discard</span><span class="sb-x">✕</span></button>'
+        +'</div>';
+    }
+  }
+  // Supervision sticky bar — SUP only
+  let supBar='';
+  if(isSup&&!_supSessMode){
+    const sv=getSupState();
+    if(!sv.clientId||sv.clientId!==selectedClientId){setSupState({clientId:selectedClientId,date:_todayLocal(),supType:'overlap',setting:'therapy',started:false});}
+    const sv2=getSupState();
+    const _supTypeLabels={overlap:'1:1 Overlap',clinic:'Clinic',school:'School Observation'};
+    const supTypeOpts=['overlap','clinic','school'].map(v=>'<option value="'+v+'"'+(sv2.supType===v?' selected':'')+'>'+_supTypeLabels[v]+'</option>').join('');
+    const _svSetting=sv2.setting||'therapy';
+    if(!sv2.started){
+      supBar='<div id="sess-sticky" class="sb sb-idle sb-sup">'
+        +'<div class="sb-cell sb-st"><small>NOT STARTED</small><b><span class="sb-nm">'+esc(c.name)+'</span></b></div>'
+        +'<label class="sb-cell"><small>Date</small><input type="date" id="sv-date" value="'+sv2.date+'" onchange="updateSupState(\'date\',this.value)"></label>'
+        +'<div class="sb-panel"><span class="sb-pt">Supervise</span><div class="sb-two">'
+          +'<label class="sb-cell"><small>Type</small><select id="sv-type" onchange="updateSupState(\'supType\',this.value);updateSupState(\'setting\',this.value===\'school\'?\'school\':\'therapy\')">'+supTypeOpts+'</select></label>'
+          +'<button class="sb-btn sb-go unlock-exempt" onclick="startSupervision()">▶ Start supervision</button>'
+        +'</div></div>'
+        +'<div class="sb-panel"><span class="sb-pt">Cover as therapist</span><div class="sb-two">'
+          +'<div class="sb-sw unlock-exempt" role="group" aria-label="Session type"><button type="button" class="unlock-exempt'+(_supSessSetting!=='shadow'?' on':'')+'" onclick="_supSessSetting=\'therapy\';render()">1:1</button><button type="button" class="unlock-exempt'+(_supSessSetting==='shadow'?' on':'')+'" onclick="_supSessSetting=\'shadow\';render()">Shadow</button></div>'
+          +'<button class="sb-btn sb-cov unlock-exempt" onclick="startSessionAsSup()">▶ Start session</button>'
+        +'</div></div>'
+        +'</div>';
+    } else {
+      const supTypeLabel=({overlap:'1:1 Overlap',clinic:'Clinic',school:'School Observation'})[sv2.supType||'overlap']||'1:1 Overlap';
+      const _svSettingActive=sv2.setting||'therapy';
+      const supSettingBadge='';
+      supBar='<div id="sess-sticky" class="sb sb-active sb-sup">'
+        +'<div class="sb-cell sb-st"><small><span class="sb-lg">SUPERVISION IN PROGRESS</span><span class="sb-sm">SUPERVISING · '+(({overlap:'1:1',clinic:'CLINIC',school:'SCHOOL'})[sv2.supType||'overlap']||'1:1')+'</span></small><b><span class="sb-nm">'+esc(c.name)+'</span><span class="sb-badge b11">'+supTypeLabel+'</span></b></div>'
+        +'<div class="sb-cell sb-hide-ph"><small>Date</small><b>'+_cvFmt(sv2.date)+' '+sv2.date.slice(0,4)+'</b></div>'
+        +'<button class="sb-btn sb-cov unlock-exempt" onclick="finishSupervision()"><span class="sb-lg">📄 Finish &amp; Preview</span><span class="sb-sm">📄 Finish</span></button>'
+        +'<button class="sb-btn sb-out unlock-exempt" onclick="cancelSupervision()" title="Cancel this supervision visit"><span class="sb-t">Cancel</span><span class="sb-x">✕</span></button>'
+        +'</div>';
+    }
+    stickyBar=supBar;
+  }
+  // TX notification badge
+  const txNotif=(c.supNotif&&!isSup)?'<div class="alert" style="background:#eef6fb;border:1p'+'x solid #b8dcef;color:#1a6f94;margin-bottom:8px;display:flex;align-items:center;gap:10px">🔔 <strong>Supervisor updated this client on '+esc(c.supNotif.date)+'</strong> ('+esc(c.supNotif.supType)+') — '+c.supNotif.count+' change'+(c.supNotif.count!==1?'s':'')+' made. <button class="btn btn-xs btn-outline no-print" style="margin-left:auto" onclick="dismissSupNotif()">Dismiss</button></div>':'';
+  const _lsSess=DB.sessions.filter(function(s){return s.clientId===selectedClientId;}).slice().sort(function(a,b){return (''+(b.createdAt||b.date)).localeCompare(''+(a.createdAt||a.date));})[0];
+  const _lsInfo=_lsSess?'<span style="font-size:.72rem;color:var(--muted);white-space:nowrap" title="Most recent session recorded">🕒 '+_fmtWhen(_lsSess.createdAt||_lsSess.date)+(_lsSess.txName?' · '+esc(_lsSess.txName.split(' ')[0]):'')+'</span>':'';
+  var _supU=(DB.users||[]).find(function(u){return u.id===c.supervisor;});
+  var _chInfo=esc(_supU?_supU.name:'No supervisor')+(_lsSess?' \u00b7 last session '+_fmtWhen(_lsSess.createdAt||_lsSess.date)+(_lsSess.txName?', '+esc(_lsSess.txName.split(' ')[0]):''):' \u00b7 no sessions yet');
+  return stickyBar+'<div class="client-head2"><h2>'+esc(c.name)+'</h2><span class="badge badge-gray">'+esc(c.diagnosis)+'</span><span style="flex:1"></span>'+_chMenuHtml(c)+'</div><div class="ch-info">'+_chInfo+'</div>'+(_workDate()!==_todayLocal()?'<div class="alert alert-warn no-print" style="margin-bottom:10px">\uD83D\uDCC5 Recording for <strong>'+_drFmtD(_workDate())+'</strong> (not today) \u2014 everything you save in this visit is dated <strong>'+_drFmtD(_workDate())+'</strong>. Change the date in the bar above if that\u2019s not right.</div>':'')+flagBanner+txNotif+'<div class="tabs">'+tabHtml+'</div>'+(['schoolinfo','schoolshadow'].includes(selectedTab)?'':'<div class="no-print graph-month-row" style="display:flex;align-items:center;gap:6px;padding:0 2px 6px;justify-content:flex-end">'+'<span style="font-size:.72rem;color:var(--muted)">📅 Graphs:</span>'+'<input type="month" class="unlock-exempt" style="padding:3px 7px;border:1px solid var(--border);border-radius:6px;font-size:.8rem;width:auto" value="'+graphMonth+'" onchange="graphMonth=this.value;render()">'+'<button class="btn btn-sm '+(graphMonth===''?'btn-primary':'btn-outline')+' unlock-exempt" onclick="graphMonth=\'\';render()">All</button>'+'</div>')+'<div id="tab-content"'+(isViewOnly()?' class="view-only-mode"':(isSessionActive()?'':' class="session-locked"'))+'>'+(['schoolinfo','schoolshadow'].includes(selectedTab)?'':'<div class="view-only-banner">👁️ View only — '+_viewOnlyWhy()+'</div>')+renderTab()+'</div><div id="modal-area"></div>';
+}
+function _isDemoClient(cid){try{var c=(DB.clients||[]).find(function(x){return x.id===cid;});return !!c&&(c.name||'').trim().toLowerCase()==='demo client';}catch(e){return false;}}
+function isViewOnly(){
+  if(!currentUser||!selectedClientId)return false;
+  // Demo Client is a shared sandbox: usable by everyone (except admin, who stays view-only) for testing.
+  if(_isDemoClient(selectedClientId))return currentUser.role==='admin';
+  if(currentUser.role==='admin')return true;
+  if(currentUser.role==='qcd'){
+    const ac=currentUser.assignedClients||[];
+    if(!ac.includes(selectedClientId))return _coverMode(selectedClientId)!=='record'; // v-CN: cover day = can record
+    return false;
+  }
+  // directors can edit all clients
+  if(currentUser.role==='director')return false;
+  // supervisors can view all but only edit assigned clients
+  if(currentUser.role==='supervisor'){
+    const ac=currentUser.assignedClients||[];
+    if(!ac.includes(selectedClientId)){
+      // v-CN: on a cover day a supervisor can run a session (as therapist) on someone else's case, not change the program
+      const _cs=getSessState();return !(_coverMode(selectedClientId)==='record'&&_cs&&_cs.started&&_cs.clientId===selectedClientId);
+    }
+    return false;
+  }
+  // v-CN: therapists on a case they cover: read-only before the cover day, normal on the cover day
+  if(['junior','senior'].includes(currentUser.role)&&!(currentUser.assignedClients||[]).includes(selectedClientId)){return _coverMode(selectedClientId)!=='record';}
+  return false;
+}
+function isSessionActive(){
+  if(!currentUser)return false;
+  const isSup=['supervisor','director'].includes(currentUser.role);
+  return isSup?(!!getSupState().started||!!getSessState().started):!!getSessState().started;
+}
+
+// ── Session guard — call at top of any data-entry function ──
+function requireActiveSession(){
+  const isSup=['supervisor','director'].includes(currentUser&&currentUser.role||'');
+  if(isSup){
+    const sv=getSupState();
+    const ss=getSessState();
+    if((sv.started&&sv.clientId===selectedClientId)||(ss.started&&ss.clientId===selectedClientId))return true;
+    toast('⚠ Start a supervision visit or a session first before recording data.','error',3500);
+    return false;
+  } else {
+    const ss=getSessState();
+    if(!ss.started||ss.clientId!==selectedClientId){
+      toast('⚠ Start a session first before recording data.','error',3500);
+      return false;
+    }
+    return true;
+  }
+}

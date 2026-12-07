@@ -1,17 +1,17 @@
-# CARE Binder — SAFEGUARDS (please read before editing `index.html`)
+# CARE Binder — SAFEGUARDS (please read before editing the binder)
 
 Hi, and thank you for taking care with this. 💙 A quick note on *why* this file exists:
 
 **This app holds real clinical records for children in ABA therapy.** Lost data isn't an inconvenience here — it can mean a therapist's whole day of observations, or a supervisor's setup, gone. We have been through that several times, and it was painful. So the single most important thing in this project is: **never lose or overwrite data.** Features can wait; data safety cannot. Everything below exists to protect the people whose information lives in this app. When in doubt, choose the safer option and ask.
 
-**Current version:** `v2026-12-07-DD`. Work on the `index.html` in this folder, and always **build on top of the current file** — never paste an older full copy over it, or you'll silently drop the protections below.
+**Current version:** `v2026-12-07-DE`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
 
 ---
 
 ## Golden rules (in priority order)
 1. **Protect the data first.** This is children's medical information. If a change touches saving, syncing, or any client record, treat it as high-risk: go slow, test it, and prefer "refuse and warn the user" over any chance of overwriting good data.
 2. **Never fetch or query the Supabase client records directly** (children's PHI). If data needs checking or fixing, **write SQL for the user to run themselves** — never run it for them.
-3. **Edit a copy, verify, then replace.** Write changes to a temp copy, run `node --check` on the extracted `<script>`, confirm it passes, *then* copy over `index.html`. Never write straight onto the only copy.
+3. **Edit a copy, verify, then replace.** Write changes to a temp copy, syntax-check every changed `js/` file (`test-kit/release.py check` does all of them), confirm it passes, *then* copy it over the real file. Never write straight onto the only copy.
 4. **Bump the version every release** (BUILD comment, `<title>`, `APP_VERSION`, new CHANGELOG entry) so devices can tell they're out of date.
 5. **One editing chat/tool at a time.** Don't edit `index.html` while another chat or tool is editing it.
 6. **The user commits `index.html` to GitHub** after any change they're happy with. GitHub is the backup and the recovery source — it has saved this project before.
@@ -55,14 +55,15 @@ All of a client's data — School Shadow setup AND records, school info, notes, 
 - **BIP tab follows the session's setting (v-BR).** A BIP log is saved with the SESSION's setting (1:1 or School Shadow), so the graph on screen must be that setting too. Every session/visit start resets `_behViewCtx=null`; if someone taps the other setting during a session, the Log box is replaced by a "Switch to … to log" button (`_switchMsg`). Never show a Log box under a graph of a different setting — the entry would land on the other graph and look lost.
 - **BIP rate needs real hours (v-BS).** Rate = count ÷ hours. A therapist session takes hours from the top bar (`ss-time`); a supervision visit has none, so the log form shows an "Hours watched" box (`bxhrs_<bipId>`, remembered as `bipHrs` in the visit state) and `logBIP` refuses to log a rate without it. Never fall back to 1 hour for a visit — that graphs the raw count as a rate.
 - **Full archive (v-DC):** `runArchive` reads the client, lessons, BIPs, sessions, behaviors and ABC FRESH from the database (`_arcCollect`) and makes NO file if any read fails (never a half archive from the screen copy). The file = the complete record as JSON (`<script type="application/json" id="arc-data">`, `<` escaped) + the read-only viewer `_arcViewer` copied in with `toString()`: keep `_arcViewer` self-contained (no app helpers, no network, never the text `</script>`). Removing records is an in-app choice (`_arcAfter` -> `_arcDelAsk` -> `_arcDelete`), Keep is the default, and it removes exactly the records that are in the file. Never go back to a browser `confirm()` here (it can close by itself).
+- **File split (v-DE):** the code was cut into `js/` files in its original order, not rewritten (gluing them back gives the old single script byte for byte). They are plain scripts sharing one global space (no modules: the inline `onclick` buttons need global functions), loaded in number order. Rules: (1) every file link in `index.html` carries `?v=<version>` so a device never mixes pieces of two versions; `test-kit/release.py bump` updates them all with the version, never edit them by hand. (2) Code that runs immediately when a file loads may only use things from the same or an earlier file. (3) The "all pieces loaded" check at the end of `index.html` names one function or value per file; if any is missing, staff see "Please refresh" and the app's start-up is stopped (nothing loads or saves). A new file must be added to the script list AND to that check. (4) Moving code between files is its own job, never a side effect of a feature. (5) `js/`, `css/` and `assets/` must all be deployed with `index.html` (the publish step uploads the whole repo).
 - **The GitHub project is public.** Never commit client data, SQL with client details, or secret keys. Only the public `anon` key belongs in the code.
 - **`_isBusy()`** is typing-aware (focused field, or typed in the last 90s, or an active session). Both auto-update and daily-logout rely on it. Keep it that way.
 
 ---
 
 ## Before deploying ANY change, sanity-check
-- `node --check` passes on the extracted script, and `new Function(...)` constructs without error.
-- These still exist in the file: `_mergeClientRow`, `_ssIsEmptyish`, `sbSaveClient`, the merge-routed `flushSave` (no bare `sbUpsert('clients'` outside `sbSaveClient`), `_restoreFieldDrafts`, `_ssRestoreShadowDraft`, `_updateNavBtn`, `_checkDailyLogout`.
+- Every `js/` file passes the syntax check (`test-kit/release.py check`: also confirms all version mentions and file links match).
+- These still exist in the files: `_mergeClientRow`, `_ssIsEmptyish`, `sbSaveClient`, the merge-routed `flushSave` (no bare `sbUpsert('clients'` outside `sbSaveClient`), `_restoreFieldDrafts`, `_ssRestoreShadowDraft`, `_updateNavBtn`, `_checkDailyLogout`.
 - If you touched saving, syncing, drafts, update, or logout: **re-run the relevant logic test before shipping.**
 
 ## After a data-loss fix, remember the rollout
