@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- BUILD v2026-12-07-DC -->
+<!-- BUILD v2026-12-07-DD -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>CARE Client Binder v2026-12-07-DC</title>
+<title>CARE Client Binder v2026-12-07-DD</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -501,10 +501,11 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
 
 <script>
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-12-07-DC';
+const APP_VERSION='v2026-12-07-DD';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[
+  {version:'v2026-12-07-DD',date:'7 Dec 2026',added:'',improved:'',fixed:'Archive files: SD changes, DT step changes, step mastery records and the services list in Case Info now read as plain text (date, change, who, visit) instead of computer code.'},
   {version:'v2026-12-07-DC',date:'7 Dec 2026',added:'A full archive. "Archive old data…" now makes one read-only file with everything for the client and months chosen: Case Info, the Checklist for every session, every session in full (notes, parent note, every target result, stimuli, behavior and ABC that day), the whole program (every lesson with its setup, history, notes, graphs and first-trial results), Maintenance, Stimuli, Behavior (full BIP plans, graphs and every entry), ABC, Sup Notes, Team Notes and School Shadow (timetable, targets, every school day, NET, all school notes). The complete record is saved inside the file too and can be downloaded from its last tab.',improved:'The archive now reads everything fresh from the database and makes no file at all if anything could not be read. After the file is made, you choose inside the binder: Keep everything (recommended) or Remove, with a second check before anything is removed. This replaces the browser pop-up, which could close by itself.',fixed:''},
   {version:'v2026-12-03-DB',date:'3 Dec 2026',added:'',improved:'School Shadow \u201cSave day\u201d / \u201cSave NET\u201d now wait for the database and say Saved \u2713 only when it is really saved (or say plainly that it was not, and keep your taps on the device). A day with no boxes tapped and no NET numbers is no longer saved as an empty day.',fixed:'School Shadow: End & Save now saves the daily grid and NET numbers even when you are on another tab (BIP, Notes, Lessons). It opens the School Shadow tab first, saves the boxes, waits until the database confirms, and only then ends the session. If the save does not go through, the session stays open and your taps stay on the device. A NET target with Correct but no Total is now pointed out before the session ends.'},
   {version:'v2026-12-03-DA',date:'3 Dec 2026',added:'',improved:'Printed reports now show notes the way the screen does: the label before the colon is bold and lines starting with a dash print as \u25b8 bullets. This covers supervisor notes, behavior notes, program, session, SD and target notes, School Shadow notes and BIP plan text.',fixed:''},
@@ -1357,6 +1358,9 @@ function _arcViewer(D){
     (o.marks||[]).forEach(function(m){var idx=-1;pts.forEach(function(p,i){if(p.d<m.d)idx=i;});if(idx<0||idx>=n-1)return;var x=(X(idx)+X(idx+1))/2;g+='<line x1="'+x+'" y1="'+pt+'" x2="'+x+'" y2="'+(pt+iH)+'" stroke="#9ca3af" stroke-dasharray="4 3"/><text x="'+(x+3)+'" y="'+(pt+9)+'" font-size="8.5" fill="#6b7280">'+E(m.t)+'</text>';});
     return '<svg viewBox="0 0 '+W+' '+H+'" class="chart"><polyline points="'+line+'" fill="none" stroke="'+col+'" stroke-width="2"/>'+g+'<line x1="'+pl+'" y1="'+pt+'" x2="'+pl+'" y2="'+(pt+iH)+'" stroke="#cdd3db"/><line x1="'+pl+'" y1="'+(pt+iH)+'" x2="'+(pl+iW)+'" y2="'+(pt+iH)+'" stroke="#cdd3db"/></svg>';};
   var first=function(s){return String(s||'').split(' ')[0];};
+  var SKIP={id:1,by:1,byId:1,authorId:1,txId:1,tid:1,sdId:1,targetId:1,lessonId:1,ts:1};
+  var txt=function(v){if(v==null)return '';if(Array.isArray(v))return v.map(txt).filter(Boolean).join('; ');if(typeof v==='object')return Object.keys(v).filter(function(k){return !SKIP[k]&&v[k]!=null&&v[k]!=='';}).map(function(k){return k+': '+txt(v[k]);}).join(', ');return String(v);};
+  var chg=function(m){return [E(FD(m.date)),E(m.label||m.text||m.change||m.reason||m.note||'Plan change'),E(m.byName||(D.staff||{})[m.by]||''),E(m.kind||'')];};
   var scaleTxt=function(sc){if(!sc||typeof sc!=='object')return '';var lb=sc.labels||{};var ks=Object.keys(lb).filter(function(k){return lb[k];});return (sc.min!=null?sc.min:1)+'\u2013'+(sc.max!=null?sc.max:5)+(ks.length?' ('+ks.map(function(k){return k+' '+lb[k];}).join(', ')+')':'');};
   var ST={in_progress:'In progress',mastered:'Mastered',hold:'On hold',archived:'Archived',active:'Active',maintenance:'Maintenance'};var stx=function(s){return ST[s]||s||'';};
   var lessons=(D.lessons||[]).slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name));});
@@ -1378,7 +1382,7 @@ function _arcViewer(D){
 
   /* ── CASE INFO ── */
   (function(){var si=C.schoolInfo||{};var lab={schoolName:'School',academicYear:'Academic year',className:'Class / Room',grade:'Grade',teacher:'Teacher',ta:'TA',shadow:'Shadow',guardian:'Guardian',homeAddr:'Home address',schoolAddr:'School address',language:'Language',meds:'Medication',services:'Other services',daysHours:'Days / hours',breakTime:'Break time',notes:'Notes'};
-    var rows=Object.keys(lab).map(function(k){return [lab[k],si[k]];});Object.keys(si).forEach(function(k){if(!lab[k]&&typeof si[k]!=='object')rows.push([k,si[k]]);});
+    var lv=function(v){return Array.isArray(v)?v.map(function(x){return typeof x==='object'&&x?[x.name,x.freq,x.provider].filter(Boolean).join(' · ')||txt(x):String(x);}).filter(Boolean).join('\n'):v;};var rows=Object.keys(lab).map(function(k){return [lab[k],lv(si[k])];});Object.keys(si).forEach(function(k){if(!lab[k]&&typeof si[k]!=='object')rows.push([k,si[k]]);});
     var h=box('Client',kv([['Name',C.name],['Date of birth',C.dob],['Diagnosis',C.diagnosis],['Supervisor',(D.staff||{})[C.supervisor]||C.supervisor],['Archive period',FD(from)+' → '+FD(to)],['Made',FD(D.made)+(D.madeBy?' by '+D.madeBy:'')],['Binder version',D.app]]));
     h+=box('Case Info',kv(rows.map(function(r){return [r[0],r[1]==null?'':FMT(r[1]),1];}))||none('No case info.'));
     var rf=(C.reinforcers||[]).map(function(r){return typeof r==='string'?[E(r),'','']:[E(r.name),E(r.type||''),E(r.note||'')];});
@@ -1410,8 +1414,8 @@ function _arcViewer(D){
         body+='<h4>'+E(ld.lessonName||(l&&l.name)||'Lesson')+'</h4>'+(ld.note?'<div class="note">'+FMT(ld.note)+'</div>':'')+table(['Target','Type','Result'],rows);
         if(ld.stim)Object.keys(ld.stim).forEach(function(tid){var t=targetById[tid],m=ld.stim[tid]||{};var ks=Object.keys(m).filter(function(k){return m[k];});
           if(ks.length)body+='<p><strong>Stimuli – '+E((t&&t.name)||'')+':</strong> '+ks.map(function(k){return E(stimName(t,k))+' '+E(m[k]);}).join(', ')+'</p>';});});
-      (s.bipData||[]).forEach(function(b){body+='<p><strong>BIP:</strong> '+E(JSON.stringify(b))+'</p>';});
-      (s.abcData||[]).forEach(function(a){body+='<p><strong>ABC:</strong> '+E(JSON.stringify(a))+'</p>';});
+      (s.bipData||[]).forEach(function(b){body+='<p><strong>BIP:</strong> '+E(txt(b))+'</p>';});
+      (s.abcData||[]).forEach(function(a){body+='<p><strong>ABC:</strong> '+E(txt(a))+'</p>';});
       var bx=beh.filter(function(b){return b.date===s.date&&(!b.txId||!s.txId||b.txId===s.txId);});
       if(bx.length)body+='<h4>Behavior logged this day</h4>'+table(['Behavior','Count','Rate','Duration','Notes'],bx.map(function(b){return [E(bipName[b.bipId]||''),E(b.count!=null?b.count:''),E(b.rate!=null?b.rate+'/hr':''),E(b.duration!=null?b.duration+' min':''),FMT(b.notes)];}));
       var ax=abc.filter(function(a){return a.date===s.date&&(!a.txId||!s.txId||a.txId===s.txId);});
@@ -1424,18 +1428,18 @@ function _arcViewer(D){
     var h=lessons.map(function(l){var body=kv([['Phase',PH[l.phase]||l.phase],['Teaching style',l.teachingStyle],['Purpose',l.purpose],['Mastery rule',l.masteryRule?(l.masteryRule.pct+'% for '+l.masteryRule.sessions+' sessions, '+l.masteryRule.therapists+' therapists'):''],['Maintenance schedule',l.maintenanceSchedule],['DT step',l.phase==='dt'?String((l.dtStepIndex||0)+1):'']]);
       var pl=(l.phaseLog||[]).slice().sort(byDate);if(pl.length)body+='<h4>Lesson history</h4>'+table(['Date','From','To','By'],pl.map(function(e){return [E(FD(e.date)),E(PH[e.from]||e.from),E(PH[e.to]||e.to),E(e.byName||'')];}));
       var sn=(l.supNotes||[]).filter(function(n){return inP(n.date);});if(sn.length)body+='<h4>Supervisor notes</h4>'+noteList(sn);
-      (l.sds||[]).forEach(function(sd){body+='<div class="sd"><h4>SD: '+E(sd.sd)+'</h4>'+kv([['Response',sd.response],['Teaching style',sd.teachingStyle],['Added',sd.addedDate?FD(sd.addedDate)+(sd.addedKind?' ('+sd.addedKind+')':''):''],['Teaching steps',(sd.teachingSteps||[]).map(function(x){return typeof x==='string'?x:(x.name||x.text||JSON.stringify(x));}).join(' → ')]]);
+      (l.sds||[]).forEach(function(sd){body+='<div class="sd"><h4>SD: '+E(sd.sd)+'</h4>'+kv([['Response',sd.response],['Teaching style',sd.teachingStyle],['Added',sd.addedDate?FD(sd.addedDate)+(sd.addedKind?' ('+sd.addedKind+')':''):''],['Teaching steps',(sd.teachingSteps||[]).map(function(x){return typeof x==='string'?x:(x.name||x.text||txt(x));}).join(' → ')]]);
         var sdn=(sd.notes||[]).filter(function(n){return inP(n.date);});if(sdn.length)body+='<h5>Target notes</h5>'+noteList(sdn);
-        if((sd.modHistory||[]).length)body+='<h5>Changes</h5>'+table(['Date','Change'],sd.modHistory.map(function(m){return [E(FD(m.date)),E(m.text||m.change||JSON.stringify(m))];}));
+        if((sd.modHistory||[]).length)body+='<h5>Changes</h5>'+table(['Date','Change','By','Visit'],sd.modHistory.slice().sort(byDate).map(chg));
         (sd.targets||[]).forEach(function(t){var dates=[['Introduced',t.introducedDate,t.introducedKind],['Mastered',t.masteredDate,t.masteredKind],['Put on hold',t.heldDate,t.heldKind],['Resumed',t.resumedDate,t.resumedKind],['Added',t.addedDate,t.addedKind],['Keep active until',t.keepActiveUntil]].filter(function(x){return x[1];}).map(function(x){return x[0]+' '+FD(x[1])+(x[2]?' ('+x[2]+')':'');}).join(' · ');
           var tb='<div class="tg"><div class="tn">'+E(t.name)+' <span class="pill">'+E(t.dataType)+'</span> <span class="pill">'+E(stx(t.status))+'</span></div>';
-          tb+=kv([['Dates',dates],['Trials per session',t.trialCount],['Tally goal',t.tallyGoal!=null?t.tallyGoal+(t.tallyPeriod?' per '+t.tallyPeriod:''):''],['Rating scale',scaleTxt(t.ratingScale)],['TA steps',(t.taSteps||[]).join(' → ')],['Chaining',t.taSteps&&t.taSteps.length?t.chainingMode:''],['Teaching steps',(t.teachingSteps||[]).map(function(x){return typeof x==='string'?x:(x.name||x.text||JSON.stringify(x));}).join(' → ')],['Note',t.note?t.note+(t.noteDate?' ('+FD(t.noteDate)+')':''):''],['Stimuli list',(t.stimuli||[]).map(function(x){return typeof x==='string'?x:(x.name||JSON.stringify(x));}).join(', ')]]);
-          if((t.dtStepChanges||[]).length)tb+='<h5>DT step changes</h5>'+table(['Date','Change'],t.dtStepChanges.map(function(c){return [E(FD(c.date)),E(c.from!=null?('Step '+(c.from+1)+' → '+(c.to+1)):JSON.stringify(c))];}));
+          tb+=kv([['Dates',dates],['Trials per session',t.trialCount],['Tally goal',t.tallyGoal!=null?t.tallyGoal+(t.tallyPeriod?' per '+t.tallyPeriod:''):''],['Rating scale',scaleTxt(t.ratingScale)],['TA steps',(t.taSteps||[]).join(' → ')],['Chaining',t.taSteps&&t.taSteps.length?t.chainingMode:''],['Teaching steps',(t.teachingSteps||[]).map(function(x){return typeof x==='string'?x:(x.name||x.text||txt(x));}).join(' → ')],['Note',t.note?t.note+(t.noteDate?' ('+FD(t.noteDate)+')':''):''],['Stimuli list',(t.stimuli||[]).map(function(x){return typeof x==='string'?x:(x.name||txt(x));}).join(', ')]]);
+          if((t.dtStepChanges||[]).length)tb+='<h5>DT step changes</h5>'+table(['Date','Change','Reason','Sessions','By','Visit'],t.dtStepChanges.slice().sort(byDate).map(function(c){return [E(FD(c.date)),E(c.from!=null&&c.to!=null?('Step '+(+c.from+1)+' → '+(+c.to+1)):txt(c)),E(c.reason||''),E(c.sessionCount!=null?c.sessionCount:''),E(c.byName||(D.staff||{})[c.by]||''),E(c.kind||'')];}));
           var pts=[];sessions.forEach(function(s){(s.lessonData||[]).forEach(function(ld){if(ld.lessonId!==l.id)return;(ld.targets||[]).forEach(function(te){if(te.targetId!==t.id)return;var v=tVal(te,t,s);if(v!=null)pts.push({d:s.date,l:FD(s.date)+' '+first(s.txName),v:v});});});});
           if(pts.length&&t.dataType!=='checklist'&&t.dataType!=='maintenance')tb+=chart(pts,{suffix:t.dataType==='rating'?'':t.dataType==='tally'?'':'%',max:(t.dataType==='percent'||t.dataType==='ta')?100:null,color:t.dataType==='rating'?'#8b5cf6':t.dataType==='tally'?'#e6a71f':'#1f8ec4',marks:brkMarks});
           var ft=(t.firstTrialData||[]).filter(function(f){return inP(f.date);}).sort(byDate);
           if(ft.length)tb+='<h5>First trial ('+ft.length+')</h5><div class="ft">'+ft.map(function(f){var r=f.result==='+'?'C':f.result==='-'?'I':f.result;return '<span class="d d'+E(r)+'" title="'+E(FD(f.date)+' '+(f.txName||''))+'">'+E(r)+'<small>'+E(FD(f.date))+'<br>'+E(first(f.txName))+'</small></span>';}).join('')+'</div>';
-          var sm=t.stepMasteryRecords||{};if(Object.keys(sm).length)tb+='<h5>Step mastery records</h5><pre>'+E(JSON.stringify(sm,null,1))+'</pre>';
+          var sm=t.stepMasteryRecords||{};var smr=[];Object.keys(sm).forEach(function(k){var nm=(t.taSteps||[])[+k]!=null?(+k+1)+'. '+t.taSteps[+k]:(/^\d+$/.test(k)?'Step '+(+k+1):k);(Array.isArray(sm[k])?sm[k]:[sm[k]]).forEach(function(r){smr.push([E(nm),E(r&&r.date?FD(r.date):''),E(r&&r.result!=null?r.result:txt(r)),E(r&&((D.staff||{})[r.txId]||r.txName)||'')]);});});if(smr.length)tb+='<h5>Step mastery records</h5>'+table(['Step','Date','Result','Therapist'],smr);
           body+=tb+'</div>';});
         body+='</div>';});
       return '<details class="card"><summary><strong>'+E(l.name)+'</strong> · '+E(PH[l.phase]||l.phase)+'</summary><div class="cb">'+body+'</div></details>';}).join('');
@@ -1457,7 +1461,7 @@ function _arcViewer(D){
       var body=kv([['Setting',SETTING[b.setting]||b.setting],['Shows in',(b.appearsIn||[]).join(', ')],['Functions',(b.functions||[]).join(', ')],['Measured by',(b.measurements||[b.measurement]).filter(Boolean).join(', ')],['Created',FD(b.createdDate)]]);
       Object.keys(lab).forEach(function(k){if(b[k]&&String(b[k]).trim())body+='<h5>'+lab[k]+'</h5>'+FMT(b[k]);});
       if((b.breaks||[]).length)body+='<h5>Plan breaks</h5>'+table(['Date','Reason'],b.breaks.map(function(x){return [E(FD(x.date)),E(x.reason||'')];}));
-      if((b.modHistory||[]).length)body+='<h5>Plan changes</h5>'+table(['Date','Change'],b.modHistory.map(function(m){return [E(FD(m.date)),E(m.text||m.change||JSON.stringify(m))];}));
+      if((b.modHistory||[]).length)body+='<h5>Plan changes</h5>'+table(['Date','Change','By','Visit'],b.modHistory.slice().sort(byDate).map(chg));
       var mk=brkMarks.concat((b.breaks||[]).map(function(x){return {d:x.date,t:x.reason||'Plan change'};}));
       var pc=logs.filter(function(x){return x.count!=null;}).map(function(x){return {d:x.date,l:FD(x.date)+' '+first(x.txName),v:+x.count};});
       var pr=logs.filter(function(x){return x.rate!=null;}).map(function(x){return {d:x.date,l:FD(x.date)+' '+first(x.txName),v:+x.rate};});
