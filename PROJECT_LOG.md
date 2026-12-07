@@ -261,7 +261,7 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - Waiting on Songg: nothing for this change once it is confirmed live.
 
 ## Planning hand-off: same function, same look - notes (7 Dec 2026)
-- Done: v2026-12-07-DG (NOT published yet) = one shared notes list + add box on every notes list, look only. Kit: smoke PASS twice, every tab on every practice child opens with no errors, supervisor visit (notes on Sup Notes, Behavior, Program Edit, School Shadow; Finish & Preview print) and therapist session (data, team note, End & Save, edit + delete own note), phone width.
+- Done: v2026-12-07-DG (LIVE 7 Dec, commit 2c078b6, verified live) = one shared notes list + add box on every notes list, look only. Kit: smoke PASS twice, every tab on every practice child opens with no errors, supervisor visit (notes on Sup Notes, Behavior, Program Edit, School Shadow; Finish & Preview print) and therapist session (data, team note, End & Save, edit + delete own note), phone width.
 - Next: Songg picks which walkthrough annoyances (HOLIDAY LIST) to fix before 4 Jan; then the next shared piece (save messages) in its own chat.
-- Waiting on Songg: go to publish DG; answers to the two ❓ in the walkthrough list.
+- Waiting on Songg: answers to the two ❓ in the walkthrough list.
 
