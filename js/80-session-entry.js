@@ -402,7 +402,7 @@ function renderMaintenanceEntry(lesson){
   const supNote=lesson.supNotes&&lesson.supNotes.length?lesson.supNotes[lesson.supNotes.length-1]:null;
   const rows=allTargets.map(t=>{
     const last=lastResults[t.id];
-    const lastBadge=last?'<span class="badge badge-'+(last.result==='+'?'green':last.result==='P'?'yellow':'red')+'" style="font-size:.72rem">'+last.result+' — '+last.date+'</span>':'<span class="badge badge-gray" style="font-size:.72rem">No data</span>';
+    const lastBadge=last?'<span class="badge badge-'+(last.result==='+'?'green':last.result==='P'?'yellow':'red')+'" style="font-size:.72rem">'+last.result+' — '+fmtDateShort(last.date)+'</span>':'<span class="badge badge-gray" style="font-size:.72rem">No data</span>';
     return '<div class="cl-row"><span style="flex:1">'+esc(t.name)+'</span>'+lastBadge+'<div class="cpi-group"><button class="cpi-btn plus" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">+</button><button class="cpi-btn P" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">P</button><button class="cpi-btn minus" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">−</button></div></div>';
   }).join('');
   return '<div class="checklist-wrap" style="margin-bottom:14px">'+(supNote?'<div class="alert alert-info" style="margin-bottom:8px;font-size:.82rem"><strong>Sup note:</strong> '+esc(supNote.text)+'</div>':'')+'<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><strong>'+esc(lesson.name)+'</strong><span class="badge badge-green">MAINT</span><span style="font-size:.8rem;color:var(--muted)">'+esc(lesson.maintenanceSchedule||'schedule not set')+'</span></div><h4>📋 Maintenance Checklist</h4>'+rows+'</div>';

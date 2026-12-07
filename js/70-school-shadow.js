@@ -164,7 +164,7 @@ async function _ssSaveAll(){
   if(miss){toast('Saved. Add “Total” for the NET target to record its %.','error');render();return;}
   toast('Saved ✓');render();
 }
-function _ssAddNote(){if(!['admin','supervisor','director'].includes(currentUser.role)){toast('Only supervisors can add observation notes.');return;}var ss=_ssGet();var el=document.getElementById('ssn-note-in');var t=el?el.value.trim():'';if(!t){toast('Type a note first');return;}ss.notes.push({id:uid(),kind:_workKind(),date:_workDate(),author:currentUser.name,role:currentUser.role,text:t});_ssSave();_clearFieldDraft('ssn-note-in');render();}
+function _ssAddNote(){if(!['admin','supervisor','director'].includes(currentUser.role)){toast('Only supervisors can add observation notes.');return;}var ss=_ssGet();var el=document.getElementById('ssn-note-in');var t=el?el.value.trim():'';if(!t){toast('Type a note first');return;}ss.notes.push({id:uid(),kind:_workKind(),date:_workDate(),author:currentUser.name,role:currentUser.role,text:t});_noteSaved(_ssSave());_clearFieldDraft('ssn-note-in');render();}
 function _ssDelNote(btn){if(!['admin','supervisor','director'].includes(currentUser.role))return;var ss=_ssGet();ss.notes=(ss.notes||[]).filter(function(n){return n.id!==btn.dataset.id;});_ssSave();render();}
 function _ssSetMonth(v){if(v){_ssMonth=v;render();}}
 function _ssPctOf(o){return o&&o.op?Math.round(o.c/o.op*100):0;}
@@ -340,7 +340,7 @@ function _ssAddTNote(tid,scope){
   if(!txt){toast('Type a note first');return;}
   var ss=_ssGet();if(!ss.tnotes||typeof ss.tnotes!=='object')ss.tnotes={};
   var id=uid();ss.tnotes[id]={id:id,tid:tid,scope:scope,date:_workDate(),kind:_workKind(),author:currentUser.name,authorId:currentUser.id,text:txt};
-  _clearFieldDraft(iid);_ssSave();toast('Note added ✓');render();
+  _clearFieldDraft(iid);_noteSaved(_ssSave());render();
 }
 function _ssEditTNote(id){
   if(!_ssIsSupRole())return;var ss=_ssGet();var n=(ss.tnotes||{})[id];if(!n)return;
@@ -356,7 +356,7 @@ function _ssDelTNoteAsk(id){
   if(!_ssIsSupRole())return;var ss=_ssGet();var n=(ss.tnotes||{})[id];if(!n)return;
   modal('<div style="max-width:420px"><h3 style="margin-bottom:8px">Delete this note?</h3><p style="font-size:.85rem;color:var(--muted);margin-bottom:14px;line-height:1.5">“'+esc((n.text||'').slice(0,120))+((n.text||'').length>120?'…':'')+'”</p><div style="display:flex;gap:8px"><button class="btn btn-danger" onclick="_ssDelTNote(\''+id+'\')">Delete note</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
-function _ssDelTNote(id){if(!_ssIsSupRole())return;var ss=_ssGet();if(ss.tnotes&&ss.tnotes[id]){delete ss.tnotes[id];_ssSave();}closeModal();toast('Note deleted');render();}
+function _ssDelTNote(id){if(!_ssIsSupRole())return;var ss=_ssGet();if(ss.tnotes&&ss.tnotes[id]){delete ss.tnotes[id];_ssSave();}closeModal();toast('Note deleted ✓');render();}
 // ── School observation notes by subject + Recommendations (v-CD) ──
 // Stored one by one: ss.snotes {id:{id,subj,date,kind,author,authorId,text,createdAt,editedBy,editedDate}},
 // ss.recs {id:{id,date,kind,author,authorId,text,createdAt,…}}, custom subjects ss.obsSubj {id:{id,name,createdAt}}.
@@ -445,14 +445,14 @@ function _ssAddSubjNote(nm){
   var id=_ssSId(nm),el=document.getElementById(id),t=el?el.value.trim():'';
   if(!t){toast('Type a note first');return;}
   var ss=_ssGet(),n=_ssObsStamp(t);n.subj=String(nm||'').trim();_ssObsMap(ss,'snotes')[n.id]=n;_ssSubjOpen[_ssSKey(nm)]=true;
-  _clearFieldDraft(id);_ssSave();toast('Note saved ✓');render();
+  _clearFieldDraft(id);_noteSaved(_ssSave());render();
 }
 function _ssAddRec(){
   if(!_ssObsCanWrite()){toast('Recommendations are added during a School observation visit.');return;}
   var el=document.getElementById('ss-rec-in'),t=el?el.value.trim():'';
   if(!t){toast('Type a recommendation first');return;}
   var ss=_ssGet(),n=_ssObsStamp(t);_ssObsMap(ss,'recs')[n.id]=n;
-  _clearFieldDraft('ss-rec-in');_ssSave();toast('Recommendation added ✓');render();
+  _clearFieldDraft('ss-rec-in');_noteSaved(_ssSave(),'Recommendation saved ✓');render();
 }
 function _ssObsEdit(store,id){
   if(!_ssCanSetup()||(store!=='snotes'&&store!=='recs'))return;var ss=_ssGet();var n=(ss[store]||{})[id];if(!n)return;
@@ -462,7 +462,7 @@ function _ssObsSaveEdit(store,id){
   if(!_ssCanSetup()||(store!=='snotes'&&store!=='recs'))return;var ss=_ssGet();var n=(ss[store]||{})[id];if(!n){closeModal();return;}
   var t=((document.getElementById('ss-obs-edit')||{}).value||'').trim();if(!t){toast('Type a note first');return;}
   if(t!==n.text){n.text=t;n.editedBy=currentUser.name;n.editedDate=_todayLocal();_ssSave();}
-  closeModal();toast('Saved ✓');render();
+  closeModal();toast('Note updated ✓');render();
 }
 function _ssObsDelAsk(store,id){
   if(!_ssCanSetup()||(store!=='snotes'&&store!=='recs'))return;var ss=_ssGet();var n=(ss[store]||{})[id];if(!n)return;

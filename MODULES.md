@@ -61,6 +61,7 @@ test kit, and never change these as a side effect of another job.
   `_mergeClientRow`. Changing it is a Data & Safety job too. Breaks also merge through `_ssMergeMap`.
 - Notes edit/delete for ALL note types lives in **85-lessons-view**.
 - The ONE notes look for every notes list and add-note box (`_noteFeed`, `_noteAddBox`, `_nfBtns`, v-DG) also lives in **85-lessons-view**; its CSS is the `.nf-*` block in css/app.css. Every notes list calls it (js/70, 80, 85, 92). New notes lists must use it too.
+- The ONE "Note saved ✓" message for a new note (`_noteSaved`, `_noteSavedLesson`, v-DH) also lives in **85-lessons-view**; new add-note handlers must use it.
 - `_todayLocal` (Thailand date) is in **05-housekeeping**; `_workDate` / `_workKind` are in **20-state-sessions**.
 - `render()` (redraws the screen) is in **50-login-shell**.
 - The offline archive page and print pages are built from text inside **15** and **40**; the `<style>` and

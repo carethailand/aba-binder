@@ -182,7 +182,7 @@ function render(){
   document.querySelectorAll('details.sd-block[open]').forEach(function(d){if(d.dataset.sdid)_openSDs.add(d.dataset.sdid);});
   // B3: Capture typed-but-not-submitted SD note drafts (sup tab inline textareas)
   const _sdDrafts={};
-  document.querySelectorAll('[id^="sdnadd_"]').forEach(function(el){if(el.value.trim())_sdDrafts[el.id]=el.value;});
+  document.querySelectorAll('[id^="sdnadd_"],[id^="lnadd_"]').forEach(function(el){if(el.value.trim())_sdDrafts[el.id]=el.value;});
 
   const app=document.getElementById('app');
   if(currentView==='clients')app.innerHTML=renderClientList();

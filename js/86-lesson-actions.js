@@ -332,7 +332,7 @@ function addSDNote(lId,sId){if(!requireActiveSession())return;
   const el=document.getElementById('sdnadd_'+sId);
   if(!el||!el.value.trim())return;
   saveSDNote(lId,sId,el.value);
-  el.value='';
+  el.value='';_noteSavedLesson(lId);
   render();
 }
 function saveSDNote(lId,sId,val){if(!requireActiveSession())return;
@@ -537,6 +537,13 @@ function deleteTarget(lId,sId,tId){
 }
 function addLessonNote(lId){
   modal('<h3 style="margin-bottom:12px">General Notes</h3><label><textarea id="sn-t" rows="4" placeholder="Update, change in procedure..."></textarea></label><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-green" onclick="saveLessonNote(\''+lId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>');
+}
+// v-DH: the add box above the lesson's General Notes (same as every notes list). Saves exactly like saveLessonNote.
+function addLessonNoteBox(lId){if(!requireActiveSession())return;
+  var el=document.getElementById('lnadd_'+lId);var text=el?el.value.trim():'';if(!text){toast('Type a note first');return;}
+  var l=DB.lessons.find(function(x){return x.id===lId;});if(!l)return;if(!l.supNotes)l.supNotes=[];
+  l.supNotes.push({id:uid(),kind:_workKind(),date:_workDate(),author:currentUser.id,authorName:currentUser.name,text:text});
+  el.value='';saveData();_noteSavedLesson(lId);render();
 }
 function saveLessonNote(lId){if(!requireActiveSession())return;const text=document.getElementById('sn-t').value.trim();if(!text)return;const l=DB.lessons.find(x=>x.id===lId);if(!l.supNotes)l.supNotes=[];l.supNotes.push({id:uid(),kind:_workKind(),date:_workDate(),author:currentUser.id,authorName:currentUser.name,text});saveData();render();}
 

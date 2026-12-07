@@ -452,6 +452,13 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
 .cl-chip{font-size:.7rem;padding:2px 8px;border-radius:7px;white-space:nowrap;}
 .cl-fl{background:#fbeecb;color:#8a6410;font-weight:600;}
 .cl-ls{font-size:.72rem;color:#8a94a1;white-space:nowrap;}
+/* v-DH: a session or visit still running on this device */
+.cl-run{background:#e2f2df;color:#2f6b2c;font-weight:700;}
+.cl-runbar{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 0 10px;padding:10px 14px;border-radius:10px;background:#e2f2df;border:1px solid #9fce97;color:#1f4d1c;font-size:.88rem;cursor:pointer;}
+.cl-runbar:hover{background:#d5ecd1;}
+.cl-rundot{color:#3b8a35;font-size:.8rem;}
+.cl-runbar>span:nth-child(2){flex:1;min-width:0;}
+.cl-rungo{font-weight:700;white-space:nowrap;}
 .cl-none{padding:24px;text-align:center;color:var(--muted);}
 .client-head2{display:flex;align-items:center;gap:8px;margin-bottom:2px;}
 .client-head2 h2{font-size:1.2rem;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

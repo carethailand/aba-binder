@@ -158,7 +158,7 @@ function renderLessonCard(lesson){
       let ratingInfo='';
       if(t.dataType==='tally'&&t.tallyGoal){ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Goal: '+t.tallyGoal+(t.tallyPeriod?' per '+t.tallyPeriod+' min':'')+'</p>';}
       if(t.dataType==='rating'&&t.ratingScale){ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Scale: '+Object.entries(t.ratingScale.labels).map(([k,v])=>k+'='+v).join(' · ')+'</p>';}
-      return '<div class="target-block" style="margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><span style="flex:1;min-width:170px;font-weight:600;font-size:.87rem">'+esc(t.name)+'</span><span class="badge badge-'+(t.dataType==='ta'?'green':t.dataType==='rating'?'purple':t.dataType==='tally'?'orange':'blue')+'">'+dtLabel(t.dataType)+'</span>'+(t.teachingSteps&&t.teachingSteps.length?'<span class="badge" style="background:#e2f0f7;color:#1a6f94;font-size:.72rem" title="Current teaching step">📍 Step '+((t.dtStepIndex||0)+1)+': '+(t.teachingSteps[t.dtStepIndex||0]||'')+'</span>':'')+'<span class="target-status status-'+t.status+'">'+t.status.replace(/_/g,' ')+'</span>'+editBtn+'</div>'+chainInfo+ratingInfo+(t.note?'<div style="background:#fdf6e3;border-left:3px solid #e6a71f;padding:5px 10px;font-size:.8rem;color:#8a6410;border-radius:0 4px 4px 0;margin-bottom:6px">📌 '+esc(t.note)+'</div>':'')+(isFlagged?'<div class="mastery-flag">⚑ <strong>Criteria met!</strong> '+confirmBtns+'</div>':'')+(t.introducedDate?'<p style="font-size:.75rem;color:var(--muted)">Introduced: '+t.introducedDate+(t.masteredDate?' | Mastered: '+t.masteredDate:'')+'</p>':'')+_ftStrip(lesson,t,t.firstTrialData||[],'Data recorded',sd)
+      return '<div class="target-block" style="margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><span style="flex:1;min-width:170px;font-weight:600;font-size:.87rem">'+esc(t.name)+'</span><span class="badge badge-'+(t.dataType==='ta'?'green':t.dataType==='rating'?'purple':t.dataType==='tally'?'orange':'blue')+'">'+dtLabel(t.dataType)+'</span>'+(t.teachingSteps&&t.teachingSteps.length?'<span class="badge" style="background:#e2f0f7;color:#1a6f94;font-size:.72rem" title="Current teaching step">📍 Step '+((t.dtStepIndex||0)+1)+': '+(t.teachingSteps[t.dtStepIndex||0]||'')+'</span>':'')+'<span class="target-status status-'+t.status+'">'+t.status.replace(/_/g,' ')+'</span>'+editBtn+'</div>'+chainInfo+ratingInfo+(t.note?'<div style="background:#fdf6e3;border-left:3px solid #e6a71f;padding:5px 10px;font-size:.8rem;color:#8a6410;border-radius:0 4px 4px 0;margin-bottom:6px">📌 '+esc(t.note)+'</div>':'')+(isFlagged?'<div class="mastery-flag">⚑ <strong>Criteria met!</strong> '+confirmBtns+'</div>':'')+(t.introducedDate?'<p style="font-size:.75rem;color:var(--muted)">Introduced: '+fmtDateShort(t.introducedDate)+(t.masteredDate?' | Mastered: '+fmtDateShort(t.masteredDate):'')+'</p>':'')+_ftStrip(lesson,t,t.firstTrialData||[],'Data recorded',sd)
       +(t.dataType!=='checklist'?'<div class="chart-wrap" id="wrap_lch_'+lesson.id+'_'+sd.id+'_'+t.id+'" style="height:140px"><canvas id="'+chartId+'" style="height:140px"></canvas></div>':'')+'</div>';
     }).join('');
     const mastHtml=renderMasteredSection(lesson,sd,si,true);
@@ -190,8 +190,8 @@ function renderLessonCard(lesson){
   const _reintroBtn=isMaint&&['supervisor','director'].includes(currentUser.role)
     ?'<button class="btn btn-sm no-print" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e;font-weight:600" onclick="event.stopPropagation();showReintroduceModal(\''+lesson.id+'\')">&#x1F504; Reintroduce</button> '
     :'';
-  const supBtns=['supervisor','director'].includes(currentUser.role)?_reintroBtn+'<button class="btn btn-outline btn-sm no-print" onclick="editLesson(\''+lesson.id+'\')">&#x270F; Edit</button> <button class="btn btn-outline btn-sm no-print" onclick="addLessonNote(\''+lesson.id+'\')">'+'+ Note</button> <button class="btn btn-outline btn-sm no-print" onclick="addNewSD(\''+lesson.id+'\')">'+'+ SD</button> <button class="btn btn-sm no-print" style="color:#a3392b;border:1px solid #e6b3aa;background:#fff" onclick="deleteLesson(\''+lesson.id+'\')" title="Delete lesson">🗑 Delete</button>':'';
-  return '<details class="lesson-card" data-lid="'+lesson.id+'" style="margin-bottom:12px'+(isHold?';opacity:.6':'')+'"><summary style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;list-style:none;user-select:none"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.85rem">▶</span>'+_starBtn+'<h3 style="flex:1;min-width:140px">'+esc(lesson.name)+'</h3>'+(_lflag?'<span class="badge badge-yellow" title="A target here met criteria — awaiting review">M</span>':'')+(['supervisor','director'].includes(currentUser.role)?'':('<span class="badge badge-gray">'+lesson.teachingStyle+'</span>'))+statusBtns+supBtns+'</summary><div class="lesson-body" style="padding:12px 14px">'+phaseBannerHtml+(lesson.purpose?'<p style="font-size:.82rem;color:var(--muted);font-style:italic;margin-bottom:8px">'+esc(lesson.purpose)+'</p>':'')+_lessonDriveHtml(lesson)+'<div class="section-title">General Notes</div>'+supNotesHtml+'<hr>'+sdsHtml+'</div></details>';
+  const supBtns=['supervisor','director'].includes(currentUser.role)?_reintroBtn+'<button class="btn btn-outline btn-sm no-print" onclick="editLesson(\''+lesson.id+'\')">&#x270F; Edit</button> <button class="btn btn-outline btn-sm no-print" onclick="addNewSD(\''+lesson.id+'\')">'+'+ SD</button> <button class="btn btn-sm no-print" style="color:#a3392b;border:1px solid #e6b3aa;background:#fff" onclick="deleteLesson(\''+lesson.id+'\')" title="Delete lesson">🗑 Delete</button>':'';
+  return '<details class="lesson-card" data-lid="'+lesson.id+'" style="margin-bottom:12px'+(isHold?';opacity:.6':'')+'"><summary style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;list-style:none;user-select:none"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.85rem">▶</span>'+_starBtn+'<h3 style="flex:1;min-width:140px">'+esc(lesson.name)+'</h3>'+(_lflag?'<span class="badge badge-yellow" title="A target here met criteria — awaiting review">M</span>':'')+(['supervisor','director'].includes(currentUser.role)?'':('<span class="badge badge-gray">'+lesson.teachingStyle+'</span>'))+statusBtns+supBtns+'</summary><div class="lesson-body" style="padding:12px 14px">'+phaseBannerHtml+(lesson.purpose?'<p style="font-size:.82rem;color:var(--muted);font-style:italic;margin-bottom:8px">'+esc(lesson.purpose)+'</p>':'')+_lessonDriveHtml(lesson)+'<div class="section-title">General Notes</div>'+(['supervisor','director'].includes(currentUser.role)?_noteAddBox('lnadd_'+lesson.id,'Update, change in procedure…','onclick="addLessonNoteBox(\''+lesson.id+'\')"'):'')+supNotesHtml+'<hr>'+sdsHtml+'</div></details>';
 }
 
 function _lessonDriveHtml(lesson){
@@ -307,6 +307,19 @@ function _noteDel(i){
   modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:8px">Delete this note?</h3><div style="background:#f5f6f8;border-radius:8px;padding:8px 10px;font-size:.85rem;max-height:30vh;overflow-y:auto;white-space:pre-wrap">'+esc(shown)+'</div><p style="font-size:.82rem;color:var(--muted);margin:10px 0 0">This can\'t be undone.</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-danger" onclick="_noteDoDel()">Delete</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
 async function _noteDoDel(){var r=_nx&&_nx.r;if(!r)return;_noteDone(await _noteApply(r,'del'),'Note deleted ✓','delete the note');}
+// v-DH: the ONE message for a new note, everywhere. Shown only when the save is confirmed; a failed save
+// already shows the red "Save failed" badge. Look only: it waits on the save each list already makes.
+function _noteSaved(p,msg){try{Promise.resolve(p).then(function(ok){if(ok)toast(msg||'Note saved ✓');},function(){});}catch(e){}}
+// lesson / SD notes are saved by the background sync (saveData): watch for that lesson to be confirmed saved (read-only)
+function _noteSavedLesson(lId,msg){
+  var t0=Date.now();
+  (function chk(){
+    var l=DB.lessons.find(function(x){return x.id===lId;});if(!l)return;
+    var ok=false;try{ok=_recBaseline['lessons:'+lId]===JSON.stringify(lessonToRow(l));}catch(e){}
+    if(ok){toast(msg||'Note saved ✓');return;}
+    if(Date.now()-t0<20000)setTimeout(chk,500);
+  })();
+}
 function _noteDone(res,okMsg,what){
   if(res==='ok'){closeModal();toast(okMsg);render();return;}
   if(res==='gone'){closeModal();toast('That note was already changed or removed. The list has been refreshed.','error',6000);render();return;}
@@ -368,7 +381,7 @@ function addBehaviorNote(){
   var el=document.getElementById('beh-note-in');var txt=el?el.value.trim():'';if(!txt){toast('Type a note first');return;}
   var c=DB.clients.find(function(x){return x.id===selectedClientId;});if(!c.behaviorNotes)c.behaviorNotes=[];
   c.behaviorNotes.push({id:uid(),kind:_workKind(),date:_workDate(),authorId:currentUser.id,authorName:currentUser.name,text:txt});
-  sbSaveClient(c);_clearFieldDraft('beh-note-in');render();
+  _noteSaved(sbSaveClient(c));_clearFieldDraft('beh-note-in');render();
 }
 function _behaviorNotesCard(){
   var c=DB.clients.find(function(x){return x.id===selectedClientId;});

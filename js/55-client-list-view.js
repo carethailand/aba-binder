@@ -7,13 +7,15 @@ function renderClientList(){
     return '<div style="padding:40px;text-align:center"><h2 style="color:var(--muted);font-size:1.1rem">No clients assigned yet.</h2><p style="color:var(--muted);margin-top:8px">Ask your supervisor to assign you to a client in Admin settings.</p></div>';
   }
 
+  // v-DH: a session or visit still running on this device (e.g. after a reload) shows on the list
+  var _run=_clRunning();
   // v-CU: one tidy row per case, grouped, with a search box
   function clRow(c){
     var flags=countFlags(c.id),lastD=_clientLastDate(c.id);
     var last=lastD?_clRel(lastD):(_clientLastKnown(c.id)?'No sessions':'');
     var q=(c.name+' '+(c.diagnosis||'')).toLowerCase();
     var hide=_clQuery&&q.indexOf(_clQuery.trim().toLowerCase())<0;
-    return '<div class="cl-row" data-q="'+esc(q)+'"'+(hide?' style="display:none"':'')+' onclick="selectClient(\''+c.id+'\')"><span class="cl-nm">'+esc(c.name)+'</span>'+_coverTag(c.id)+'<span class="cl-dx">'+esc(c.diagnosis||'')+'</span>'+(flags?'<span class="cl-chip cl-fl" title="'+flags+' flagged target'+(flags>1?'s':'')+'">⛑ '+flags+' flag'+(flags>1?'s':'')+'</span>':'')+'<span class="cl-ls">'+esc(last)+'</span></div>';
+    return '<div class="cl-row" data-q="'+esc(q)+'"'+(hide?' style="display:none"':'')+' onclick="selectClient(\''+c.id+'\')"><span class="cl-nm">'+esc(c.name)+'</span>'+_coverTag(c.id)+(_run[c.id]?'<span class="cl-chip cl-run">● In progress</span>':'')+'<span class="cl-dx">'+esc(c.diagnosis||'')+'</span>'+(flags?'<span class="cl-chip cl-fl" title="'+flags+' flagged target'+(flags>1?'s':'')+'">⛑ '+flags+' flag'+(flags>1?'s':'')+'</span>':'')+'<span class="cl-ls">'+esc(last)+'</span></div>';
   }
   function clGroup(label,cs){
     var rows=cs.slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(clRow).join('');
@@ -23,6 +25,7 @@ function renderClientList(){
 
   const addBtn=['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-primary btn-sm no-print" onclick="showAddClient()">+ Add Client</button>':'';
   const header='<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><h2 style="flex:1;font-size:1.3rem">Clients</h2>'+addBtn+'</div>'
+    +_clRunBanner(_run,visibleClients)
     +'<input type="search" id="cl-q" class="cl-search unlock-exempt" placeholder="Search a case" value="'+esc(_clQuery)+'" oninput="_clFilter(this.value)" autocomplete="off">';
 
   // TX roles: one list (only their assigned / covered cases)
@@ -58,7 +61,21 @@ function renderClientList(){
   return html;
 }
 var _clQuery='';
-function _clRel(d){if(!d)return '';var t=_todayLocal();if(d===t)return 'Today';if(d===_cvAdd(t,-1))return 'Yesterday';var n=Math.round((new Date(t+'T00:00')-new Date(d+'T00:00'))/864e5);if(n>=0&&n<=6)return n+' days ago';return _cvFmt(d)+(d.slice(0,4)!==t.slice(0,4)?' '+d.slice(0,4):'');}
+// v-DH: what is running on this device: {clientId: label}. Read-only (session / visit state kept for this tab).
+function _clRunning(){
+  var o={};
+  try{var ss=getSessState();if(ss&&ss.started&&ss.clientId)o[ss.clientId]={l:(ss.setting==='shadow'?'School Shadow session':'Session')+' in progress',d:ss.date};}catch(e){}
+  try{var sv=getSupState();if(sv&&sv.started&&sv.clientId)o[sv.clientId]={l:'Supervision visit in progress',d:sv.date};}catch(e){}
+  return o;
+}
+function _clRunBanner(run,cs){
+  return Object.keys(run).map(function(cid){
+    var c=(cs||[]).find(function(x){return x.id===cid;});if(!c)return '';
+    var r=run[cid];
+    return '<div class="cl-runbar unlock-exempt" onclick="selectClient(\''+cid+'\')"><span class="cl-rundot">●</span><span><b>'+esc(r.l)+'</b> · '+esc(c.name)+(r.d?' · '+esc(fmtDateShort(r.d)):'')+'</span><span class="cl-rungo">Open ›</span></div>';
+  }).join('');
+}
+function _clRel(d){if(!d)return '';var t=_todayLocal();if(d===t)return 'Today';if(d===_cvAdd(t,-1))return 'Yesterday';var n=Math.round((new Date(t+'T00:00')-new Date(d+'T00:00'))/864e5);if(n>=0&&n<=6)return n+' days ago';return fmtDateShort(d);}
 function _clFilter(v){
   _clQuery=v||'';var q=_clQuery.trim().toLowerCase(),shown=0;
   document.querySelectorAll('.cl-group').forEach(function(g){var n=0;g.querySelectorAll('.cl-row').forEach(function(r){var ok=!q||(r.getAttribute('data-q')||'').indexOf(q)>=0;r.style.display=ok?'':'none';if(ok)n++;});g.style.display=n?'':'none';shown+=n;});
@@ -103,7 +120,7 @@ function renderClientView(){
   const c=DB.clients.find(x=>x.id===selectedClientId);if(!c)return'';
   if(!_clientLoaded[selectedClientId]){if(!_clientLoading[selectedClientId]&&!_clientLoadErr[selectedClientId]){var _lc=selectedClientId;setTimeout(function(){_ensureClientLoaded(_lc);},0);}return _clientLoadingHtml();}
   const flags=countFlags(selectedClientId);
-  const flagBanner=flags?'<div class="alert alert-warn no-print">⚑ <strong>'+flags+' target'+(flags>1?'s':'')+' flagged for mastery review</strong> — check Lessons tab.</div>':'';
+  const flagBanner=flags?'<div class="alert alert-warn no-print">⚑ <strong>'+flags+' target'+(flags>1?'s':'')+' flagged for mastery review</strong> — '+(['supervisor','director'].includes(currentUser.role)?'review '+(flags>1?'them':'it')+' on the Program Edit tab.':'your supervisor will review '+(flags>1?'them':'it')+'.')+'</div>':'';
   const isSup=['supervisor','director'].includes(currentUser.role);
   const _supSessMode=isSup&&getSessState().started&&getSessState().clientId===selectedClientId;
   const isQCD=currentUser.role==='qcd';
@@ -205,15 +222,15 @@ function renderClientView(){
       const supSettingBadge='';
       supBar='<div id="sess-sticky" class="sb sb-active sb-sup">'
         +'<div class="sb-cell sb-st"><small><span class="sb-lg">SUPERVISION IN PROGRESS</span><span class="sb-sm">SUPERVISING · '+(({overlap:'1:1',clinic:'CLINIC',school:'SCHOOL'})[sv2.supType||'overlap']||'1:1')+'</span></small><b><span class="sb-nm">'+esc(c.name)+'</span><span class="sb-badge b11">'+supTypeLabel+'</span></b></div>'
-        +'<div class="sb-cell sb-hide-ph"><small>Date</small><b>'+_cvFmt(sv2.date)+' '+sv2.date.slice(0,4)+'</b></div>'
+        +'<div class="sb-cell sb-hide-ph"><small>Date</small><b>'+fmtDateShort(sv2.date)+'</b></div>'
         +'<button class="sb-btn sb-cov unlock-exempt" onclick="finishSupervision()"><span class="sb-lg">📄 Finish &amp; Preview</span><span class="sb-sm">📄 Finish</span></button>'
-        +'<button class="sb-btn sb-out unlock-exempt" onclick="cancelSupervision()" title="Cancel this supervision visit"><span class="sb-t">Cancel</span><span class="sb-x">✕</span></button>'
+        +'<button class="sb-btn sb-out unlock-exempt" onclick="confirmCancelSupervision()" title="Cancel this supervision visit"><span class="sb-t">Cancel</span><span class="sb-x">✕</span></button>'
         +'</div>';
     }
     stickyBar=supBar;
   }
   // TX notification badge
-  const txNotif=(c.supNotif&&!isSup)?'<div class="alert" style="background:#eef6fb;border:1p'+'x solid #b8dcef;color:#1a6f94;margin-bottom:8px;display:flex;align-items:center;gap:10px">🔔 <strong>Supervisor updated this client on '+esc(c.supNotif.date)+'</strong> ('+esc(c.supNotif.supType)+') — '+c.supNotif.count+' change'+(c.supNotif.count!==1?'s':'')+' made. <button class="btn btn-xs btn-outline no-print" style="margin-left:auto" onclick="dismissSupNotif()">Dismiss</button></div>':'';
+  const txNotif=(c.supNotif&&!isSup)?'<div class="alert" style="background:#eef6fb;border:1p'+'x solid #b8dcef;color:#1a6f94;margin-bottom:8px;display:flex;align-items:center;gap:10px">🔔 <strong>Supervisor updated this client on '+esc(fmtDateShort(String(c.supNotif.date||'').slice(0,10)))+'</strong> ('+esc(c.supNotif.supType)+') — '+c.supNotif.count+' change'+(c.supNotif.count!==1?'s':'')+' made. <button class="btn btn-xs btn-outline no-print" style="margin-left:auto" onclick="dismissSupNotif()">Dismiss</button></div>':'';
   const _lsSess=DB.sessions.filter(function(s){return s.clientId===selectedClientId;}).slice().sort(function(a,b){return (''+(b.createdAt||b.date)).localeCompare(''+(a.createdAt||a.date));})[0];
   const _lsInfo=_lsSess?'<span style="font-size:.72rem;color:var(--muted);white-space:nowrap" title="Most recent session recorded">🕒 '+_fmtWhen(_lsSess.createdAt||_lsSess.date)+(_lsSess.txName?' · '+esc(_lsSess.txName.split(' ')[0]):'')+'</span>':'';
   var _supU=(DB.users||[]).find(function(u){return u.id===c.supervisor;});

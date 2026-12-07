@@ -30,21 +30,30 @@ function showSaveStatus(state,msg){
     el.style.cssText='position:fixed;top:66px;left:50%;transform:translateX(-50%);padding:12px 26px;border-radius:26px;font-size:1.05rem;font-weight:700;z-index:9999;transition:opacity .35s;cursor:default;box-shadow:0 6px 20px rgba(0,0,0,.22);white-space:nowrap;text-align:center';
     document.body.appendChild(el);
   }
+  // v-DH: a hidden badge never blocks the buttons under it; a warning can be tapped away and a failed-save
+  // message fades by itself after 20 s (or as soon as a later save works). Look only: saving is unchanged.
+  clearTimeout(el._t);
+  var _hide=function(){el.style.opacity='0';el.style.pointerEvents='none';};
+  var _show=function(){el.style.opacity='1';el.style.pointerEvents='auto';};
+  var _tap=function(){el.style.cursor='pointer';el.title='Tap to close';el.onclick=function(){clearTimeout(el._t);_hide();};};
+  el.style.cursor='default';el.title='';el.onclick=null;
+  var _m=function(d){return String(msg||d).replace(/^\s*✓\s*/,'').replace(/\s*✓\s*$/,'');};
   if(state==='saving'){
     el.style.background='#c98a12';el.style.color='#fff';
-    el.textContent='⟳ Saving…';el.style.opacity='1';
+    el.textContent='⟳ Saving…';_show();
   } else if(state==='saved'){
     el.style.background='#4fa14a';el.style.color='#fff';
-    el.textContent='✓ '+(msg||'Saved');el.style.opacity='1';
-    setTimeout(function(){el.style.opacity='0';},5000);
+    el.textContent='✓ '+_m('Saved');_show();
+    el._t=setTimeout(_hide,5000);
   } else if(state==='pending'){
     el.style.background='#c98a12';el.style.color='#fff';
-    el.textContent='⚠ '+(msg||'Unsaved logs — will sync at End Session');el.style.opacity='1';
+    el.textContent='⚠ '+(msg||'Unsaved logs — will sync at End Session')+'  ✕';_show();_tap();
   } else if(state==='error'){
     el.style.background='#d84a3a';el.style.color='#fff';
-    el.textContent='✕ '+(msg||'Save failed — check connection');el.style.opacity='1';
+    el.textContent='⚠ '+(msg||'Save failed — check connection')+'  ✕';_show();_tap();
+    el._t=setTimeout(_hide,20000);
   } else {
-    el.style.opacity='0';
+    _hide();
   }
 }
 

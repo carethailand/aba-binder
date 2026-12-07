@@ -57,8 +57,8 @@ function formatNoteText(text){
       const txt=line.replace(/^[-\u2022*]\s+/,'');
       return'<div style="display:flex;gap:7px;margin:0 0 5px 0;line-height:1.55"><span style="color:var(--sup);flex-shrink:0;margin-top:2px">\u25b8</span><span>'+esc(txt)+'</span></div>';
     }
-    const lbM=line.match(/^([^:\n]{1,60}?):\s+(.+)$/);
-    if(lbM)return'<p style="margin:0 0 6px 0;line-height:1.55"><strong>'+esc(lbM[1])+':</strong> '+esc(lbM[2])+'</p>';
+    const lbM=line.match(/^([^:\n]{1,60}?):(?:\s+(.+?))?\s*$/);
+    if(lbM)return'<p style="margin:0 0 6px 0;line-height:1.55"><strong>'+esc(lbM[1])+':</strong>'+(lbM[2]?' '+esc(lbM[2]):'')+'</p>';
     return'<p style="margin:0 0 6px 0;line-height:1.55">'+esc(line)+'</p>';
   }).join('');
 }

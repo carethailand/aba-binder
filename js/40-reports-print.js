@@ -67,7 +67,7 @@ function _bipBlock(label,val){
 function _drParas(txt){return _ssFmt(txt);}
 function _drWho(n){return n?' <span style="color:#6b7280;font-size:.85em">— '+esc(n)+'</span>':'';}
 function _drUserName(id){var u=(DB.users||[]).find(function(x){return x.id===id;});return u?u.name:'';}
-function _drFmtD(d){if(!d)return'';var p=d.split('-');return parseInt(p[2])+'.'+parseInt(p[1])+'.'+p[0].slice(2);}
+function _drFmtD(d){if(!d)return'';var p=String(d).slice(0,10).split('-');if(p.length<3)return String(d);return ('0'+parseInt(p[2])).slice(-2)+'.'+('0'+parseInt(p[1])).slice(-2)+'.'+p[0].slice(2);} // v-DH: dd.mm.yy everywhere, same as notes (fmtDateShort)
 function _drTdVal(t,td){if(td.rating!=null)return 'rating '+td.rating+'/'+((t.ratingScale&&t.ratingScale.max)||5);if(td.pct!=null)return Math.round(td.pct)+'%';if(td.firstTrial)return normFT(td.firstTrial);if(td.count!=null)return td.count+'';return '';}
 function _drCtxLabel(cx){return cx==='shadow'?'School Shadow':'1:1';}
 // One target's graph from session entries [{date,sessTime,td}] (already limited to the date window)

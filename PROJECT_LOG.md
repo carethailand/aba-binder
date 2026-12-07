@@ -65,19 +65,19 @@ _Added 27 Nov 2026 by Songg. Small changes only; aim to finish before the staff 
 ---
 
 - [x] **Same function, same look: notes (step 1 of Songg's rule).** Done in v2026-12-07-DG: one shared notes list (`_noteFeed`) and add box (`_noteAddBox`) in js/85, used on every notes list (Sup Notes, Team Notes x3, lesson General + SD notes in Program Edit and on the Session screen, Behavior, School Shadow observation / recommendations / subject / target notes). Look only, save handlers untouched. Also fixed: Add button white-on-white on Team Notes / School Shadow when no session runs.
-- [ ] **Walkthrough annoyances (7 Dec, test kit).** Look/behaviour only, each small; Songg to pick which before 4 Jan:
-  - "Save failed" badge stays on screen forever after one failed save, even after later saves work, and covers the End / Cancel buttons (`showSaveStatus` in js/82 has no timeout or tap-to-close for errors).
-  - Supervisor visit "Cancel" ends the visit at once, no question asked; it sits next to Finish & Preview and loses the visit summary (`cancelSupervision` js/30).
-  - End Session pop-up counts targets differently from the coverage bar (said "5 targets have no data" while the bar said 1 of 5 recorded).
-  - Save messages differ: Sup Notes "Saved ✓", target note "Note added ✓", subject note "Note saved ✓", Team / Behavior / SD / lesson notes: no message at all; badge shows "✓ Session saved ✓" (two ticks).
-  - After starting a session the screen stays on the tab you were on (often Checklist), not Session.
-  - After a reload mid-session the app opens the client list with no sign a session is still running for that child.
-  - Mastery banner says "check Lessons tab" but the tab is called Program Edit (therapists don't have it).
-  - Dates still differ outside notes: target "Introduced: 2026-09-08", Finish & Preview header "2026-12-07", checklist "7.10.26", notes "07.12.26".
-  - A note line that is only a label ("Focus:") is bold in print but not on screen (`formatNoteText` needs text after the colon).
-  - Lesson General Notes are added through a "+ Note" pop-up; every other notes list has the box above the list.
-  - Printed Day report / Finish & Preview list the day's notes oldest first; the screen now shows newest first. ❓ Songg: keep print in time order?
-  - ❓ Team note box cannot be typed in when no session is running (greyed by the session lock). Intended?
+- [x] **Walkthrough annoyances (7 Dec, test kit).** Songg picked 7 Dec; done in v2026-12-07-DH (look/behaviour only):
+  - [x] "Save failed" badge: tap to close (✕), fades by itself after 20 s, and a hidden badge no longer blocks the End / Cancel buttons (`showSaveStatus` js/82).
+  - [x] Supervisor visit Cancel asks first, and warns if BIP logs from the visit are not sent yet (`confirmCancelSupervision` js/30).
+  - [x] A session / visit still running on this device shows on the client list (banner with Open + "In progress" chip, `_clRunning` js/55).
+  - [x] Starting a 1:1 session opens the Session tab (School Shadow still opens its own tab).
+  - [x] Mastery banner names Program Edit for supervisors; therapists read "your supervisor will review it".
+  - [x] One date style dd.mm.yy on screen and in print (`_drFmtD` now padded; Introduced/Mastered, plan changes, Finish & Preview header, Edit Session, client list "Last").
+  - [x] A label-only note line ("Focus:") is bold on screen too (`formatNoteText`).
+  - [x] Lesson General Notes: add box above the list (`addLessonNoteBox`, box `lnadd_<id>`), no "+ Note" pop-up.
+  - [x] One message for a new note everywhere: "Note saved ✓", only after the save is confirmed (`_noteSaved`, `_noteSavedLesson` js/85); badge shows one tick.
+  - [ ] Not picked: End Session pop-up counts targets differently from the coverage bar.
+  - Answers: printed Day report / Finish & Preview keep notes oldest first (Songg 7 Dec). The Team note lock when no session runs is intended (not picked).
+- [ ] **NEW idea (Songg 7 Dec): no automatic session hours.** Today the Hours box starts at 4 and therapists often leave it, so wrong hours get saved. Wish: start with no hours, and End & Save refuses until the real duration is typed. NOT look-only: hours drive the BIP rate (count / hours, worked out when each BIP log is saved during the session, `logBIP` js/90 reads `ss-time`, falls back to 1 h if empty) and tally graphs (count / sessTime, js/40, 80, 85); `saveSession` falls back to 4. Needs its own chat (Sessions & Lessons + Behaviour): decide how BIP rate is logged before hours are known (e.g. ask for hours before the first rate log, or recalculate the session's BIP rates at End & Save like Edit Session already does), and test in the kit. Before 4 Jan only if Songg wants it; it changes what therapists do at End & Save.
 
 ## 🚑 DATA-LOSS SAGA (the hard-won history — keep it visible)
 School Shadow data was wiped several times. Each time we found a different door and closed it:
@@ -265,3 +265,7 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - Next: Songg picks which walkthrough annoyances (HOLIDAY LIST) to fix before 4 Jan; then the next shared piece (save messages) in its own chat.
 - Waiting on Songg: answers to the two ❓ in the walkthrough list.
 
+## Look & Feel hand-off: walkthrough annoyances (7 Dec 2026)
+- Done: v2026-12-07-DH = Songg's 9 picked walkthrough fixes (save badge, visit Cancel asks, running session on client list, Session tab on start, mastery wording, one date style, label bold, lesson note box, one "Note saved ✓"). Kit: smoke PASS twice, supervisor visit (lesson / Sup / Behavior / School Shadow notes, failed lesson save shows no "Note saved", Finish & Preview, Cancel keep/yes), therapist (start -> Session tab, reload -> client list banner, team note), phone width.
+- Next: the "no automatic session hours" idea (HOLIDAY LIST) needs its own chat because it changes BIP rates; End Session count mismatch still open.
+- Waiting on Songg: whether to do the hours change before training on 4 Jan.

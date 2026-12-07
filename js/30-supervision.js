@@ -3,6 +3,18 @@ function setSupState(o){sessionStorage.setItem(SUP_KEY,JSON.stringify(o));}
 function clearSupState(){sessionStorage.removeItem(SUP_KEY);sessionStorage.removeItem('sup_snap');}
 function updateSupState(key,val){const s=getSupState();s[key]=val;setSupState(s);}
 function cancelSupervision(){clearSupState();sessionStorage.removeItem('sup_snap');render();}
+// v-DH: the visit Cancel button asks first (it sits next to Finish & Preview). Read-only: cancelSupervision itself is unchanged.
+function confirmCancelSupervision(){
+  var sv=getSupState(),n=0;try{n=getPendingBIPLogs(sv.clientId||selectedClientId,sv.date||'').length;}catch(e){}
+  modal('<div style="text-align:center;padding:10px;max-width:420px">'
+    +'<h3 style="margin-bottom:8px">Cancel this visit?</h3>'
+    +'<p style="color:var(--muted);margin-bottom:10px;line-height:1.5">The visit ends with no Finish &amp; Preview summary, and the team does not get the \u201cSupervisor updated\u201d notice. Notes and changes you already saved stay saved.</p>'
+    +(n?'<p style="color:#b23a2a;font-weight:600;margin-bottom:10px;line-height:1.5">'+n+' BIP log'+(n>1?'s are':' is')+' not sent to the database yet. Use Finish &amp; Preview to send '+(n>1?'them':'it')+'.</p>':'')
+    +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px">'
+    +'<button class="btn btn-primary" onclick="closeModal()">Keep the visit</button>'
+    +'<button class="btn btn-danger" onclick="closeModal();cancelSupervision()">Yes, cancel visit</button>'
+    +'</div></div>');
+}
 function dismissSupNotif(){
   const c=DB.clients.find(x=>x.id===selectedClientId);
   if(c)delete c.supNotif;
@@ -289,7 +301,7 @@ async function finishSupervision(){
     +'<h3 style="flex:1;margin:0">📄 Supervision Summary</h3>'
     +'<span style="background:#eef6fb;color:#1a6f94;border-radius:6px;padding:3px 10px;font-size:.8rem;font-weight:700">'+totalChanges+' change'+(totalChanges!==1?'s':'')+'</span>'
     +'</div>'
-    +'<div style="font-size:.8rem;color:var(--muted);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #eef1f4">'+esc(c.name)+' · <strong>'+(sv.supType||'overlap')+'</strong> · '+sv.date+' · '+esc(currentUser.name)+'</div>'
+    +'<div style="font-size:.8rem;color:var(--muted);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #eef1f4">'+esc(c.name)+' · <strong>'+(sv.supType||'overlap')+'</strong> · '+fmtDateShort(sv.date)+' · '+esc(currentUser.name)+'</div>'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">'+'<label style="font-size:.82rem;color:var(--muted);white-space:nowrap">Time (for report):</label>'+'<input id="sup-time-input" type="text" placeholder="e.g. 13:30-15:30" oninput="_supPreviewRefresh()" style="flex:1;max-width:200px;padding:4px 8px;font-size:.82rem">'+'</div>'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><label style="font-size:.82rem;color:var(--muted);white-space:nowrap">Therapist:</label><input id="sup-tx-input" type="text" placeholder="(optional)" value="'+esc(_drTxNames(sv.date))+'" oninput="_supPreviewRefresh()" style="flex:1;max-width:320px;padding:4px 8px;font-size:.82rem"></div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:10px;font-size:.84rem"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sup-lgraph" style="width:auto"'+((sv.supType||'')==='clinic'?' checked':'')+' onchange="_supPreviewRefresh()"> Include lesson data &amp; graphs</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sup-ss" style="width:auto"'+(sv.setting==='school'?' checked':'')+' onchange="_supPreviewRefresh()"> Include School Shadow data &amp; graphs</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sup-maint" style="width:auto" onchange="_supPreviewRefresh()"> Include maintenance probes &amp; stimuli checklist</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="sup-reinf" style="width:auto" onchange="_supPreviewRefresh()"> Add reinforcer list</label></div>'

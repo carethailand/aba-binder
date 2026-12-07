@@ -29,7 +29,7 @@ function startSession(){
   const d=(document.getElementById('pre-date')||{}).value||_todayLocal();
   const t=parseFloat((document.getElementById('pre-time')||{}).value)||2;
   const ty=(document.getElementById('pre-type')||{}).value||'overlap';
-  const _set=(document.getElementById('ss-setting')||{}).value||'therapy';_ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:t,sessType:ty,setting:_set,started:true});if(_set==='shadow')selectedTab='schoolshadow';
+  const _set=(document.getElementById('ss-setting')||{}).value||'therapy';_ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:t,sessType:ty,setting:_set,started:true});selectedTab=_set==='shadow'?'schoolshadow':'session';
   render();setTimeout(function(){_brkAfterStart(d);},50);
 }
 function startSessionFromBar(){
@@ -37,7 +37,7 @@ function startSessionFromBar(){
   const d=(document.getElementById('ss-date')||{}).value||_todayLocal();
   const t=parseFloat((document.getElementById('ss-time')||{}).value)||2;
   const ty=(document.getElementById('ss-type')||{}).value||'individual';
-  const _set2=(document.getElementById('ss-setting')||{}).value||'therapy';_ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:t,sessType:ty,setting:_set2,started:true});if(_set2==='shadow')selectedTab='schoolshadow';
+  const _set2=(document.getElementById('ss-setting')||{}).value||'therapy';_ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:t,sessType:ty,setting:_set2,started:true});selectedTab=_set2==='shadow'?'schoolshadow':'session';
   render();setTimeout(function(){_brkAfterStart(d);},50);
 }
 function confirmEndSession(_sw){
@@ -357,7 +357,7 @@ function _doEditSession(sess){
 
   modal('<div style="max-height:75vh;overflow-y:auto">'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">'
-    +'<h3 style="flex:1;margin:0">✏ Edit Session — '+sessDate+'</h3>'
+    +'<h3 style="flex:1;margin:0">✏ Edit Session — '+fmtDateShort(sessDate)+'</h3>'
     +'<span style="font-size:.78rem;color:var(--muted)">'+esc(sess.txName||'')+'</span>'
     +'</div>'
     +'<div style="background:#eef6fb;border:1px solid #b8dcef;border-radius:6px;padding:7px 12px;font-size:.8rem;color:#1a5276;margin-bottom:10px">'

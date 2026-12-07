@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes.)
 
 | Function | File |
 |---|---|
@@ -16,6 +16,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `addBIPChange` | js/90-behavior.js |
 | `addCommNote` | js/92-abc-notes-report.js |
 | `addLessonNote` | js/86-lesson-actions.js |
+| `addLessonNoteBox` | js/86-lesson-actions.js |
 | `_addMedRow` | js/72-school-info.js |
 | `addNewClient` | js/55-client-list-view.js |
 | `addNewSD` | js/86-lesson-actions.js |
@@ -119,6 +120,9 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_cliRowSig` | js/10-data-layer.js |
 | `closeModal` | js/99-helpers.js |
 | `_clRel` | js/55-client-list-view.js |
+| `_clRunBanner` | js/55-client-list-view.js |
+| `_clRunning` | js/55-client-list-view.js |
+| `confirmCancelSupervision` | js/30-supervision.js |
 | `confirmChangePassword` | js/95-admin.js |
 | `confirmDeactivate` | js/95-admin.js |
 | `confirmDeleteLesson` | js/86-lesson-actions.js |
@@ -303,6 +307,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_noteFeed` | js/85-lessons-view.js |
 | `_noteList` | js/85-lessons-view.js |
 | `_noteOwn` | js/85-lessons-view.js |
+| `_noteSaved` | js/85-lessons-view.js |
+| `_noteSavedLesson` | js/85-lessons-view.js |
 | `_noteSaveEdit` | js/85-lessons-view.js |
 | `openPrintBIP` | js/40-reports-print.js |
 | `openReportBuilder` | js/40-reports-print.js |
