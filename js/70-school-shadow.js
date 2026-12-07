@@ -322,22 +322,16 @@ function _mergeSS(d,s,b){
 // Stored one by one in ss.tnotes {noteId:{id,tid,scope:'school'|'net',date,kind,author,authorId,text,editedBy,editedDate}}
 // so the piece-by-piece merge keeps notes from two supervisors saved at the same time. Supervisors write / edit / delete;
 // therapists read. Dated with the working date + visit type, like every other note (Day report).
-var _ssNoteAll={};
 function _ssIsSupRole(){return ['supervisor','director'].includes(currentUser&&currentUser.role||'');}
 function _ssTNotes(ss,tid,scope){
   return Object.keys(ss.tnotes||{}).map(function(k){return ss.tnotes[k];}).filter(function(n){return n&&n.tid===tid&&(n.scope||'school')===scope;})
     .sort(function(a,b){return (b.date||'').localeCompare(a.date||'')||(_sessSavedAt(b)-_sessSavedAt(a));});
 }
 function _ssNotesBlock(ss,t,scope){
-  var isSup=_ssIsSupRole(),all=_ssTNotes(ss,t.id,scope),key=scope+'_'+t.id,showAll=!!_ssNoteAll[key];
-  var list=showAll?all:all.slice(0,3);
-  var h=list.map(function(n){
-    return '<div style="display:flex;gap:6px;align-items:flex-start;font-size:.82rem;margin:3px 0;line-height:1.45"><span>📌</span><div style="flex:1"><span style="color:#6b7280;font-size:.74rem">'+_drFmtD(n.date)+'</span> — '+esc(n.text||'').replace(/\n/g,'<br>')+(n.editedBy?' <span style="color:#94a0ae;font-size:.7rem">(edited)</span>':'')+'</div>'
-      +(isSup?'<button type="button" class="no-print" title="Edit note" onclick="_ssEditTNote(\''+n.id+'\')" style="background:none;border:none;cursor:pointer;font-size:.8rem;color:#1f8ec4">✏</button><button type="button" class="no-print" title="Delete note" onclick="_ssDelTNoteAsk(\''+n.id+'\')" style="background:none;border:none;cursor:pointer;font-size:.8rem;color:#a3392b">🗑</button>':'')+'</div>';
-  }).join('');
-  if(!all.length)h='<div style="font-size:.78rem;color:var(--muted)">No notes yet.</div>';
-  if(all.length>3)h+='<button type="button" class="no-print" onclick="_ssNoteAll[\''+key+'\']=!_ssNoteAll[\''+key+'\'];render();" style="background:none;border:none;color:#1f8ec4;cursor:pointer;font-size:.76rem;padding:2px 0">'+(showAll?'Show latest 3':'Show all ('+all.length+')')+'</button>';
-  if(isSup){var iid='sstn-'+scope+'-'+t.id;h+='<div class="no-print" style="display:flex;gap:6px;margin-top:6px;align-items:flex-start"><textarea id="'+iid+'" rows="2" placeholder="Add note for TX…" style="flex:1;font-size:.82rem"></textarea><button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap" onclick="_ssAddTNote(\''+t.id+'\',\''+scope+'\')">+ Add</button></div>';}
+  var isSup=_ssIsSupRole(),all=_ssTNotes(ss,t.id,scope);
+  // v-DG: shared notes look (add box on top, newest on top, scroll box instead of "show latest 3"); add/edit/delete handlers unchanged
+  var h=isSup?_noteAddBox('sstn-'+scope+'-'+t.id,'Add note for TX…','onclick="_ssAddTNote(\''+t.id+'\',\''+scope+'\')"'):'';
+  h+=_noteFeed(all.map(function(n){return {n:n,btns:isSup?_nfBtns('_ssEditTNote(\''+n.id+'\')','_ssDelTNoteAsk(\''+n.id+'\')'):''};}),{tone:'ss'});
   return '<div style="margin:6px 0 2px">'+h+'</div>';
 }
 function _ssAddTNote(tid,scope){
@@ -408,20 +402,19 @@ function _ssFmt(text){
     return '<p style="margin:0 0 3px;line-height:1.5">'+esc(line)+'</p>';
   }).join('');
 }
-function _ssScrollBox(inner){return '<div style="max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid #e6e9ee;border-radius:8px;padding:0 12px;background:#fff">'+inner+'</div>';}
-function _ssObsItem(n,store){
+// v-DG: one row of the shared notes feed (_noteFeed) for subject notes and recommendations; edit/delete handlers unchanged
+function _ssObsRow(n,store){
   var can=_ssCanSetup();
-  return '<div style="border-bottom:1px solid #eef1f4;padding:8px 0 6px;font-size:.83rem"><div style="display:flex;align-items:center;gap:6px;margin-bottom:3px"><span style="flex:1;font-size:.74rem;color:#6b7280"><strong style="color:#1f2733">'+_drFmtD(n.date)+'</strong> · '+esc((n.author||'').split(' ')[0])+(n.editedBy?' <span style="color:#94a0ae">(edited)</span>':'')+'</span>'
-    +(can?'<button type="button" class="no-print" title="Edit" onclick="_ssObsEdit(\''+store+'\',\''+n.id+'\')" style="background:none;border:none;cursor:pointer;font-size:.8rem;color:#1f8ec4">✏</button><button type="button" class="no-print" title="Delete" onclick="_ssObsDelAsk(\''+store+'\',\''+n.id+'\')" style="background:none;border:none;cursor:pointer;font-size:.8rem;color:#a3392b">🗑</button>':'')
-    +'</div>'+_ssFmt(n.text)+'</div>';
+  return {n:n,btns:can?_nfBtns('_ssObsEdit(\''+store+'\',\''+n.id+'\')','_ssObsDelAsk(\''+store+'\',\''+n.id+'\')'):'',body:_ssFmt(n.text)};
 }
 function _ssRecsCard(ss){
   var L=_ssMapList(ss.recs).sort(_ssNewestFirst),w=_ssObsCanWrite();
   if(!L.length&&!_ssCanSetup())return '';
   var h='<div class="card"><div class="section-title">💡 Recommendations</div>';
-  h+=L.length?_ssScrollBox(L.map(function(n){return _ssObsItem(n,'recs');}).join('')):'<p style="font-size:.8rem;color:var(--muted);margin:0 0 6px">No recommendations yet.</p>';
-  if(w)h+='<div class="no-print" style="display:flex;gap:6px;align-items:flex-start;margin-top:8px"><textarea id="ss-rec-in" rows="2" placeholder="Recommendations for the school / team…" style="flex:1;font-size:.83rem"></textarea><button type="button" class="btn btn-sm btn-primary" onclick="_ssAddRec()">Add</button></div>';
-  else if(_ssCanSetup())h+='<p class="no-print" style="font-size:.74rem;color:var(--muted);margin:6px 0 0">Start a School observation visit to add recommendations.</p>';
+  // v-DG: shared notes look: add box on top, then the list (newest on top, scroll box)
+  if(w)h+=_noteAddBox('ss-rec-in','Recommendations for the school / team…','onclick="_ssAddRec()"');
+  else if(_ssCanSetup())h+='<p class="no-print" style="font-size:.74rem;color:var(--muted);margin:0 0 8px">Start a School observation visit to add recommendations.</p>';
+  h+=_noteFeed(L.map(function(n){return _ssObsRow(n,'recs');}),{tone:'ss',empty:'No recommendations yet.'});
   return h+'</div>';
 }
 function _ssSubjCard(ss){
@@ -436,10 +429,9 @@ function _ssSubjCard(ss){
     var k=_ssSKey(nm),L=all.filter(function(n){return _ssSKey(n.subj)===k;}).sort(_ssNewestFirst),id=_ssSId(nm);
     var cx=cust.find(function(x){return _ssSKey(x.name)===k;});
     h+='<details class="ss-subj" data-k="'+esc(k)+'"'+(_ssSubjOpen[k]?' open':'')+' ontoggle="_ssSubjOpen[this.dataset.k]=this.open" style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:6px">'
-      +'<summary style="cursor:pointer;padding:8px 12px;font-size:.88rem"><strong>'+esc(nm)+'</strong><span style="float:right;font-size:.74rem;color:#6b7280;margin-top:2px">'+(L.length?L.length+' note'+(L.length!==1?'s':'')+' · latest '+_drFmtD(L[0].date):'No notes yet')+'</span></summary><div style="padding:0 12px 10px">';
-    if(w)h+='<div class="no-print" style="display:flex;gap:6px;align-items:flex-start;margin-bottom:8px"><textarea id="'+id+'" rows="2" placeholder="Note for '+esc(nm)+' today…" style="flex:1;font-size:.83rem"></textarea><button type="button" class="btn btn-sm btn-primary" data-s="'+esc(nm)+'" onclick="_ssAddSubjNote(this.dataset.s)">Save note</button></div>';
-    if(L.length)h+=_ssScrollBox(L.map(function(n){return _ssObsItem(n,'snotes');}).join(''));
-    else if(!w)h+='<p style="font-size:.78rem;color:var(--muted);margin:0">No notes yet.</p>';
+      +'<summary style="cursor:pointer;padding:8px 12px;font-size:.88rem"><strong>'+esc(nm)+'</strong><span style="float:right;font-size:.74rem;color:#6b7280;margin-top:2px">'+(L.length?L.length+' note'+(L.length!==1?'s':'')+' · latest '+fmtDateShort(L[0].date):'No notes yet')+'</span></summary><div style="padding:0 12px 10px">';
+    if(w)h+=_noteAddBox(id,'Note for '+nm+' today…','data-s="'+esc(nm)+'" onclick="_ssAddSubjNote(this.dataset.s)"');
+    h+=_noteFeed(L.map(function(n){return _ssObsRow(n,'snotes');}),{tone:'ss'});
     if(can&&cx&&!L.length)h+='<button type="button" class="no-print" data-id="'+cx.id+'" onclick="_ssDelSubject(this.dataset.id)" style="background:none;border:none;color:#a3392b;cursor:pointer;font-size:.74rem;padding:6px 0 0">Remove this subject</button>';
     h+='</div></details>';
   });
@@ -581,10 +573,10 @@ function renderSchoolShadowTab(){
   const ttGtc='84px repeat(5,minmax(96px,1fr)) 26px';
   let h='<div class="ss-tab"><h3 style="margin-bottom:12px">🏫 School Shadow — '+esc(c.name)+'</h3>';
   var _canSSNote=['admin','supervisor','director'].includes(currentUser.role)&&!_ssTxMode();
-  var _ssNotes=(ss.notes||[]).slice().sort(function(a,b){return (''+(b.date||'')).localeCompare(''+(a.date||''));});
-  var _ssNoteCards=_ssNotes.length?_ssScrollBox(_ssNotes.map(function(nn){return '<div style="border-bottom:1px solid #eef1f4;padding:8px 0 6px;font-size:.83rem"><div style="display:flex;align-items:center;gap:6px;margin-bottom:3px"><span style="flex:1;font-size:.74rem;color:#6b7280"><strong style="color:#1f2733">'+_drFmtD(nn.date)+'</strong> · '+esc((nn.author||'').split(' ')[0])+(nn.role?' ('+esc(nn.role)+')':'')+'</span>'+(_canSSNote?'<button type="button" class="no-print" title="Edit note" data-id="'+nn.id+'" onclick="_ssNoteEdit(this.dataset.id)" style="background:none;border:none;cursor:pointer;font-size:.8rem">✏</button><button type="button" class="no-print" title="Delete note" data-id="'+nn.id+'" onclick="_ssDelNoteAsk(this.dataset.id)" style="background:none;border:none;cursor:pointer;font-size:.8rem;color:#a3392b">🗑</button>':'')+'</div><div style="line-height:1.5">'+formatNoteText(nn.text)+'</div></div>';}).join('')):'<p style="font-size:.8rem;color:var(--muted);margin:0 0 6px">No observation notes yet.</p>';
-  var _ssNoteAdd=_canSSNote?'<div style="display:flex;gap:6px;align-items:flex-start;margin-top:6px"><textarea id="ssn-note-in" rows="2" placeholder="Overlap overview / recommendations for the team..." style="flex:1;font-size:.83rem"></textarea><button class="btn btn-sm btn-primary no-print" onclick="_ssAddNote()">Add</button></div>':'';
-  h+='<div class="card"><div class="section-title">📝 Supervisor observation notes</div>'+_ssNoteCards+_ssNoteAdd+'</div>';
+  // v-DG: shared notes look (add box on top, newest on top, scroll box); add/edit/delete handlers unchanged
+  var _ssNoteCards=_noteFeed((ss.notes||[]).map(function(nn,k){return {n:nn,i:k,tag:nn.role?'<span>('+esc(nn.role)+')</span>':'',btns:_canSSNote?_nfBtns('_ssNoteEdit(\''+nn.id+'\')','_ssDelNoteAsk(\''+nn.id+'\')'):''};}),{tone:'ss'});
+  var _ssNoteAdd=_canSSNote?_noteAddBox('ssn-note-in','Overlap overview / recommendations for the team...','onclick="_ssAddNote()"'):'';
+  h+='<div class="card"><div class="section-title">📝 Supervisor observation notes</div>'+_ssNoteAdd+_ssNoteCards+'</div>';
   h+=_ssRecsCard(ss)+_ssSubjCard(ss);
   if(canSetup){
     var ttHead='<div style="display:grid;grid-template-columns:'+ttGtc+';gap:6px;margin-bottom:6px;font-size:.72rem;font-weight:700;color:#234b63"><span style="text-align:center">Time</span>'+_SS_DAYS.map(function(d){return '<span style="text-align:center">'+_SS_DAYLABEL[d].slice(0,3)+'</span>';}).join('')+'<span></span></div>';

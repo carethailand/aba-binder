@@ -59,10 +59,25 @@ From **October 6, 2026**, the "tasks on this computer" mode is being retired —
 
 ## HOLIDAY LIST (improve during the Dec 2026 holiday, after the file split)
 _Added 27 Nov 2026 by Songg. Small changes only; aim to finish before the staff training on 4 Jan 2027 so staff learn the final look._
-- [x] **General Notes: fixed-size box, newest on top, scrolls.** Done in v2026-12-07-DF on the Sup Notes tab (the General Notes box staff actually see): Notes Feed in a 420px scroll box (`.gn-scroll` in css/app.css, `renderNotesTab` in js/92), newest date on top, same day = last added on top; printing shows all notes. The lesson card version (`renderLessonCard` in js/85) turned out to be old code that is never called, so it was left alone. Lane: Sessions & Lessons chat (touched only js/92 + css).
+- [x] **General Notes: fixed-size box, newest on top, scrolls.** Done in v2026-12-07-DF on the Sup Notes tab (the General Notes box staff actually see): Notes Feed in a 420px scroll box (`.gn-scroll` in css/app.css, `renderNotesTab` in js/92), newest date on top, same day = last added on top; printing shows all notes. (Correction 7 Dec: `renderLessonCard` in js/85 IS used: Program Edit draws every lesson card with it. Its General Notes and SD notes now use the shared look, v2026-12-07-DG.) Lane: Sessions & Lessons chat (touched only js/92 + css).
 - [x] **Printing: notes looked plain** (this turned out to be the "targets not shown" report). Printed notes now bold the label before the colon and show ▸ bullets, like the screen (v2026-12-03-DA: `_drParas` uses `_ssFmt`). Covers supervisor, behavior, program/session/SD/target, School Shadow notes and plain-text BIP plan parts. Lane: Reports & Supervision.
 
 ---
+
+- [x] **Same function, same look: notes (step 1 of Songg's rule).** Done in v2026-12-07-DG: one shared notes list (`_noteFeed`) and add box (`_noteAddBox`) in js/85, used on every notes list (Sup Notes, Team Notes x3, lesson General + SD notes in Program Edit and on the Session screen, Behavior, School Shadow observation / recommendations / subject / target notes). Look only, save handlers untouched. Also fixed: Add button white-on-white on Team Notes / School Shadow when no session runs.
+- [ ] **Walkthrough annoyances (7 Dec, test kit).** Look/behaviour only, each small; Songg to pick which before 4 Jan:
+  - "Save failed" badge stays on screen forever after one failed save, even after later saves work, and covers the End / Cancel buttons (`showSaveStatus` in js/82 has no timeout or tap-to-close for errors).
+  - Supervisor visit "Cancel" ends the visit at once, no question asked; it sits next to Finish & Preview and loses the visit summary (`cancelSupervision` js/30).
+  - End Session pop-up counts targets differently from the coverage bar (said "5 targets have no data" while the bar said 1 of 5 recorded).
+  - Save messages differ: Sup Notes "Saved ✓", target note "Note added ✓", subject note "Note saved ✓", Team / Behavior / SD / lesson notes: no message at all; badge shows "✓ Session saved ✓" (two ticks).
+  - After starting a session the screen stays on the tab you were on (often Checklist), not Session.
+  - After a reload mid-session the app opens the client list with no sign a session is still running for that child.
+  - Mastery banner says "check Lessons tab" but the tab is called Program Edit (therapists don't have it).
+  - Dates still differ outside notes: target "Introduced: 2026-09-08", Finish & Preview header "2026-12-07", checklist "7.10.26", notes "07.12.26".
+  - A note line that is only a label ("Focus:") is bold in print but not on screen (`formatNoteText` needs text after the colon).
+  - Lesson General Notes are added through a "+ Note" pop-up; every other notes list has the box above the list.
+  - Printed Day report / Finish & Preview list the day's notes oldest first; the screen now shows newest first. ❓ Songg: keep print in time order?
+  - ❓ Team note box cannot be typed in when no session is running (greyed by the session lock). Intended?
 
 ## 🚑 DATA-LOSS SAGA (the hard-won history — keep it visible)
 School Shadow data was wiped several times. Each time we found a different door and closed it:
@@ -242,5 +257,11 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 
 ## Sessions & Lessons hand-off: General Notes box (7 Dec 2026)
 - Done: v2026-12-07-DF, Sup Notes tab Notes Feed = fixed-height scroll box, newest on top (holiday item 1). Kit: smoke PASS; order, scroll, phone width, edit and delete (including a note with no id) checked on practice notes.
-- Found: `renderLessonCard` (js/85) and `addLessonNote` / `saveLessonNote` (js/86) are never called (already so before the split); lesson notes now only show as the latest "Sup note" on the session screen. Possible tidy-up job later, not done here.
+- Found (CORRECTED 7 Dec, Planning chat): this was wrong. `renderLessonCard` is called by `renderLessonsView` (Program Edit), and its "+ Note" button calls `addLessonNote` / `saveLessonNote`. Nothing to tidy up.
 - Waiting on Songg: nothing for this change once it is confirmed live.
+
+## Planning hand-off: same function, same look - notes (7 Dec 2026)
+- Done: v2026-12-07-DG (NOT published yet) = one shared notes list + add box on every notes list, look only. Kit: smoke PASS twice, every tab on every practice child opens with no errors, supervisor visit (notes on Sup Notes, Behavior, Program Edit, School Shadow; Finish & Preview print) and therapist session (data, team note, End & Save, edit + delete own note), phone width.
+- Next: Songg picks which walkthrough annoyances (HOLIDAY LIST) to fix before 4 Jan; then the next shared piece (save messages) in its own chat.
+- Waiting on Songg: go to publish DG; answers to the two ❓ in the walkthrough list.
+

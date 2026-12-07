@@ -1,8 +1,9 @@
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-12-07-DF';
+const APP_VERSION='v2026-12-07-DG';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[
+  {version:'v2026-12-07-DG',date:'7 Dec 2026',added:'',improved:'Every notes list now looks and works the same: Sup Notes, Team Notes (team notes, 1:1 session notes, School Shadow notes), lesson General Notes and SD notes (Program Edit and the Session screen), Behavior Notes and School Shadow (observation notes, recommendations, notes by subject, target notes). The box to write a note sits above the list and its button always says Add; the newest note is on top (same day: the one added last first); each list sits in a box of fixed height with its own scroll bar; dates read day.month.year; the first name of the writer, "(edited)" and the same edit (✏) and delete (🗑) buttons show everywhere. Printing still shows every note. Only the colour follows the area. Saving notes has not changed.',fixed:'The Add button for team notes and School Shadow notes no longer turns invisible (white on white) when no session is running.'},
   {version:'v2026-12-07-DF',date:'7 Dec 2026',added:'',improved:'Sup Notes tab: the Notes Feed (General Notes) now sits in a box of fixed height with its own scroll bar, so a long list of notes no longer pushes the page down. The newest note is on top; for notes on the same day, the one added last comes first. Printing still shows every note.',fixed:''},
   {version:'v2026-12-07-DE',date:'7 Dec 2026',added:'',improved:'Behind the scenes only: the binder is now kept as several smaller files instead of one very large file, so future fixes can be made faster and more safely. Nothing on your screen or in your data has changed. If the binder ever shows \u201cPlease refresh\u201d, check the internet connection, then close and reopen the page.',fixed:''},
   {version:'v2026-12-07-DD',date:'7 Dec 2026',added:'',improved:'',fixed:'Archive files: SD changes, DT step changes, step mastery records and the services list in Case Info now read as plain text (date, change, who, visit) instead of computer code.'},

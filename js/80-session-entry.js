@@ -34,7 +34,7 @@ function renderLessonSessionBlock(lesson){
   const lessonMMark=lesson.sds.some(function(sd){return sd.targets.some(function(t){return t.status==='flagged';});})?'<span class="badge badge-yellow" title="A target in this lesson is ready to master">M</span>':'';
   let body='';
   body+=_lessonDriveHtml(lesson);
-  if(supNote)body+='<div class="alert alert-info" style="margin-bottom:10px"><strong>Sup note ('+supNote.date+'):</strong><div style="margin-top:4px;white-space:normal">'+formatNoteText(supNote.text)+'</div></div>';
+  if(supNote)body+='<div class="alert alert-info" style="margin-bottom:10px"><strong>Sup note ('+esc(fmtDateShort(supNote.date))+'):</strong><div style="margin-top:4px;white-space:normal">'+formatNoteText(supNote.text)+'</div></div>';
 
   if(lesson.phase==='acquisition'){
     _orderedSDs(lesson.sds).forEach(function(_p){const sd=_sdSess(_p[0]),si=_p[1];
@@ -44,7 +44,7 @@ function renderLessonSessionBlock(lesson){
       if(!activeTargets.length&&!sessHasMastered&&!sessHasHeld)return;
       const sdTsBadge=sd.teachingStyle?'<span class="badge badge-gray" style="font-size:.7rem">'+esc(sd.teachingStyle)+'</span>':'';
       const sdMMark=sd.targets.some(function(t){return t.status==='flagged';})?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'';
-      body+='<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdTsBadge+sdMMark+'</summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+(sd.notes&&sd.notes.length?sd.notes.slice().reverse().map(function(n){return'<div style="margin-bottom:6px;padding:6px 10px;background:#fdf8ee;border-left:3px solid #e8c14e;border-radius:0 6px 6px 0">'+'<div style="font-size:.7rem;color:#8a6410;font-weight:600;margin-bottom:3px">'+esc(n.date)+(n.authorName?' · '+esc(n.authorName.split(' ')[0]):'')+'</div>'+'<div style="font-size:.82rem;white-space:normal">'+formatNoteText(n.text)+'</div></div>';}).join(''):'');
+      body+='<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdTsBadge+sdMMark+'</summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+(sd.notes&&sd.notes.length?_noteFeed(sd.notes.map(function(n,k){return {n:n,i:k};}),{tone:'sd'}):'');
       activeTargets.forEach(t=>{ body+=renderTargetSessionEntry(lesson,sd,t); });
       body+=renderHoldSection(lesson,sd,false);
       body+=renderMasteredSection(lesson,sd,si,false);

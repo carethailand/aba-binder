@@ -63,18 +63,19 @@ function renderCommLog(){
   const c=DB.clients.find(function(x){return x.id===selectedClientId;});
   const ss=c.schoolShadow||{};
   let h='<div class="ss-tab"><h3 style="margin-bottom:4px">🗨 Team Notes — '+esc(c.name)+'</h3><p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Notes from therapists to the team; session and school-shadow notes gather here automatically.</p>';
-  if(["junior","senior"].includes(currentUser.role))h+='<div class="card"><div class="section-title">Post a note to the team</div><div style="display:flex;gap:6px;align-items:flex-start"><textarea id="comm-note-in" rows="2" placeholder="A heads-up, question, or concern for the team / supervisor..." style="flex:1;font-size:.84rem"></textarea><button class="btn btn-primary no-print" onclick="addCommNote()">Post</button></div>';
-  var team=(c.commNotes||[]).slice().sort(function(a,b){return (''+(b.date||'')).localeCompare(''+(a.date||''));});
-  h+=team.length?('<div style="margin-top:10px">'+team.map(function(n){return '<div style="border-left:3px solid #1f8ec4;background:#eef6fb;border-radius:0 6px 6px 0;padding:6px 10px;margin-bottom:6px"><div style="font-size:.72rem;color:#1a6f94;font-weight:600;margin-bottom:2px">'+esc(_fmtWhen(n.date))+' · '+esc((n.author||'').split(' ')[0])+(n.role?' ('+esc(n.role)+')':'')+' '+_noteBtns('comm',n,{cid:c.id})+'</div><div style="font-size:.83rem;line-height:1.5">'+formatNoteText(n.text)+'</div></div>';}).join('')+'</div>'):'<p style="font-size:.8rem;color:var(--muted);margin-top:8px">No notes posted here yet \u2014 session and school-shadow notes appear below.</p>';
+  // v-DG: the three lists below use the shared notes look (_noteFeed); posting a team note is unchanged (addCommNote)
+  h+='<div class="card"><div class="section-title">🗨 Notes to the team</div>';
+  if(["junior","senior"].includes(currentUser.role))h+=_noteAddBox('comm-note-in','A heads-up, question, or concern for the team / supervisor...','onclick="addCommNote()"');
+  h+=_noteFeed((c.commNotes||[]).map(function(n,k){return {n:n,i:k,tag:n.role?'<span>('+esc(n.role)+')</span>':'',btns:_noteBtns('comm',n,{cid:c.id})};}),{tone:'team'});
   h+='</div>';
-  var sess=DB.sessions.filter(function(s){if((s.setting||'therapy')==='shadow'||s.clientId!==selectedClientId)return false;var hasN=s.notes&&(''+s.notes).trim();var hasLn=(s.lessonData||[]).some(function(ld){return ld.note&&(''+ld.note).trim();});return hasN||hasLn;}).slice().sort(function(a,b){return (''+(b.createdAt||b.date)).localeCompare(''+(a.createdAt||a.date));});
+  var _sessRow=function(s,body){return {n:{id:s.id,date:String(s.date||s.createdAt||'').slice(0,10),createdAt:s.createdAt},who:_nfWho({txName:s.txName}),body:body};};
+  var sess=DB.sessions.filter(function(s){if((s.setting||'therapy')==='shadow'||s.clientId!==selectedClientId)return false;var hasN=s.notes&&(''+s.notes).trim();var hasLn=(s.lessonData||[]).some(function(ld){return ld.note&&(''+ld.note).trim();});return hasN||hasLn;});
   h+='<div class="card"><div class="section-title">📝 1:1 session notes ('+sess.length+')</div>';
-  h+=sess.length?sess.map(function(s){var _ln=(s.lessonData||[]).filter(function(ld){return ld.note&&(''+ld.note).trim();}).map(function(ld){return '<div style="margin-top:6px"><b style="color:#234b63">'+esc(ld.lessonName||'Lesson')+':</b> '+esc(ld.note)+'</div>';}).join('');var _sn=(s.notes&&(''+s.notes).trim())?'<div>'+formatNoteText(s.notes)+'</div>':'';return '<details style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:6px"><summary style="cursor:pointer;padding:7px 10px;font-size:.82rem;list-style:none"><strong>'+_fmtWhen(s.createdAt||s.date)+'</strong>'+(s.txName?' · '+esc(s.txName.split(' ')[0]):'')+'</summary><div style="padding:0 10px 8px;font-size:.83rem;line-height:1.5">'+_sn+_ln+'</div></details>';}).join(''):'<p style="font-size:.8rem;color:var(--muted);margin:0">No session notes yet.</p>';
+  h+=_noteFeed(sess.map(function(s){var _ln=(s.lessonData||[]).filter(function(ld){return ld.note&&(''+ld.note).trim();}).map(function(ld){return '<p style="margin:0 0 6px 0;line-height:1.55"><strong>'+esc(ld.lessonName||'Lesson')+':</strong> '+esc(ld.note)+'</p>';}).join('');var _sn=(s.notes&&(''+s.notes).trim())?formatNoteText(s.notes):'';return _sessRow(s,_sn+_ln);}),{tone:'team'});
   h+='</div>';
-  var _shadowSess=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&s.notes&&(''+s.notes).trim()&&(s.setting||'therapy')==='shadow';}).map(function(s){return {date:s.createdAt||s.date,author:s.txName,text:s.notes};});
-  var ssn=_shadowSess.slice().sort(function(a,b){return (''+(b.date||'')).localeCompare(''+(a.date||''));});
-  h+='<div class="card"><div class="section-title">🏫 School Shadow notes ('+ssn.length+')</div>';
-  h+=ssn.length?ssn.map(function(n){return '<details style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:6px"><summary style="cursor:pointer;padding:7px 10px;font-size:.82rem;list-style:none"><strong>'+esc(_fmtWhen(n.date))+'</strong>'+(n.author?' · '+esc((n.author||'').split(' ')[0]):'')+'</summary><div style="padding:0 10px 8px;font-size:.83rem;line-height:1.5">'+formatNoteText(n.text)+'</div></details>';}).join(''):'<p style="font-size:.8rem;color:var(--muted);margin:0">No school shadow notes yet.</p>';
+  var _shadowSess=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&s.notes&&(''+s.notes).trim()&&(s.setting||'therapy')==='shadow';});
+  h+='<div class="card"><div class="section-title">🏫 School Shadow notes ('+_shadowSess.length+')</div>';
+  h+=_noteFeed(_shadowSess.map(function(s){return _sessRow(s,formatNoteText(s.notes));}),{tone:'team'});
   h+='</div></div>';
   return h;
 }
@@ -113,18 +114,10 @@ function renderNotesTab(){
     +'</div>';
 
   // ── Notes feed — supervisor notes only (therapist session notes live with their sessions / Team Notes) ──
-  const supNotes=(c.notes||[]).map(function(n,i){return {id:n.id,idx:i,date:n.date,label:'<span class="sup-badge">SUP</span> '+esc(n.authorName||''),text:n.text,type:n.type==='therapist'?'therapist':'supervisor',authorId:n.authorId,authorName:n.authorName,edited:n.editedDate};}).filter(function(n){return n.type!=='therapist';});
-  // newest date on top; notes from the same day: the one added last on top (idx = real position in c.notes, kept for the edit/delete buttons)
-  const allNotes=supNotes.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.idx-a.idx));
-  const feed=allNotes.map(n=>'<div class="note-entry '+(n.type==='supervisor'?'sup-note':'')+'">'
-    +'<div class="note-meta">'+n.label+' \u00b7 '+n.date+' '+_noteBtns('gen',n,{cid:c.id,idx:n.idx})+(n.edited?' <span class="note-ed">(edited)</span>':'')+'</div>'
-    +'<div class="note-text" style="white-space:normal">'+formatNoteText(n.text)+'</div></div>').join('');
-  const addForm=isSup
-    ?'<div class="card no-print"><h2>Add General Note</h2><div class="form-row"><div class="fg"><textarea id="note-t" rows="3" placeholder="Write note..."></textarea></div></div><button class="btn btn-primary" onclick="saveNote()">Save</button></div>'
-    :'';
-
-  // General Notes feed sits in a fixed-height scroll box (.gn-scroll) so a long history does not push the page down
-  return rCard+addForm+'<div class="card"><h2>Notes Feed</h2>'+(feed?'<div class="gn-scroll">'+feed+'</div>':'<div class="empty-state">No notes yet.</div>')+'</div>';
+  // v-DG: shared notes look (_noteFeed): supervisor notes only, add box on top, newest on top, scroll box; saveNote is unchanged
+  const rows=(c.notes||[]).map(function(n,i){return {n:n,i:i,tag:'<span class="sup-badge">SUP</span>',btns:_noteBtns('gen',n,{cid:c.id,idx:i})};}).filter(function(r){return r.n.type!=='therapist';});
+  const addForm=isSup?_noteAddBox('note-t','Write note...','onclick="saveNote()"',{rows:3}):'';
+  return rCard+'<div class="card"><h2>Notes Feed</h2>'+addForm+_noteFeed(rows)+'</div>';
 }
 
 function saveReinforcer(){

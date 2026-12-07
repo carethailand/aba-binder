@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved.
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look.)
 
 | Function | File |
 |---|---|
@@ -285,9 +285,13 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_mergeSS` | js/70-school-shadow.js |
 | `_mmmD` | js/30-supervision.js |
 | `modal` | js/99-helpers.js |
+| `_nfBtns` | js/85-lessons-view.js |
 | `_nFind` | js/85-lessons-view.js |
+| `_nfSort` | js/85-lessons-view.js |
+| `_nfWho` | js/85-lessons-view.js |
 | `normFT` | js/99-helpers.js |
 | `normFTCol` | js/99-helpers.js |
+| `_noteAddBox` | js/85-lessons-view.js |
 | `_noteApply` | js/85-lessons-view.js |
 | `_noteBtns` | js/85-lessons-view.js |
 | `_noteCan` | js/85-lessons-view.js |
@@ -296,6 +300,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_noteDoDel` | js/85-lessons-view.js |
 | `_noteDone` | js/85-lessons-view.js |
 | `_noteEdit` | js/85-lessons-view.js |
+| `_noteFeed` | js/85-lessons-view.js |
 | `_noteList` | js/85-lessons-view.js |
 | `_noteOwn` | js/85-lessons-view.js |
 | `_noteSaveEdit` | js/85-lessons-view.js |
@@ -500,8 +505,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssObsDel` | js/70-school-shadow.js |
 | `_ssObsDelAsk` | js/70-school-shadow.js |
 | `_ssObsEdit` | js/70-school-shadow.js |
-| `_ssObsItem` | js/70-school-shadow.js |
 | `_ssObsMap` | js/70-school-shadow.js |
+| `_ssObsRow` | js/70-school-shadow.js |
 | `_ssObsSaveEdit` | js/70-school-shadow.js |
 | `_ssObsStamp` | js/70-school-shadow.js |
 | `_ssPct` | js/70-school-shadow.js |
@@ -527,7 +532,6 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssSaveTNoteEdit` | js/70-school-shadow.js |
 | `_ssScale` | js/70-school-shadow.js |
 | `_ssSchoolNotesCard` | js/70-school-shadow.js |
-| `_ssScrollBox` | js/70-school-shadow.js |
 | `_ssSetDate` | js/70-school-shadow.js |
 | `_ssSetMonth` | js/70-school-shadow.js |
 | `_ssSetNetStatus` | js/70-school-shadow.js |

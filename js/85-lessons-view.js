@@ -90,7 +90,7 @@ function renderLessonCard(lesson){
   const _lstar=_isStarred(lesson.id);const _canStar=['supervisor','director'].includes(currentUser.role);
   const _starBtn=_canStar?('<button class="btn btn-xs no-print unlock-exempt" title="'+(_lstar?'Remove priority':'Mark as priority for TX')+'" style="background:none;border:none;font-size:1.15rem;line-height:1;cursor:pointer;padding:0 2px;color:'+(_lstar?'#e6a71f':'#c8cfd6')+'" onclick="event.stopPropagation();toggleStarLesson(\''+lesson.id+'\')">'+(_lstar?'★':'☆')+'</button>'):(_lstar?'<span style="font-size:1.1rem;color:#e6a71f;padding:0 2px">★</span>':'');
   const phaseBannerHtml='<div class="phase-banner phase-'+phase+'">'+(phase==='acquisition'?'📖 ACQUISITION':phase==='dt'?'🔀 DT — '+(lesson.dtType||'').toUpperCase()+(lesson.dtStepIndex!=null?' | Step '+((lesson.dtStepIndex||0)+1)+': '+((lesson.dtType==='successive'?DT_SUCCESSIVE:DT_SIMULTANEOUS)[lesson.dtStepIndex||0]||''):''):phase==='archived'?'🗄 ARCHIVED':'✅ MAINTENANCE — '+esc(lesson.maintenanceSchedule||''))+'</div>';
-  const supNotesHtml=lesson.supNotes&&lesson.supNotes.length?lesson.supNotes.map((n,ni)=>'<div class="note-entry sup-note"><div class="note-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>'+n.date+'</span>'+_noteBtns('lsn',n,{lid:lesson.id,idx:ni})+'</div><div class="note-text" style="white-space:normal">'+formatNoteText(n.text)+'</div></div>').join(''):'<p style="font-size:.82rem;color:var(--muted)">No notes.</p>';
+  const supNotesHtml=_noteFeed((lesson.supNotes||[]).map(function(n,ni){return {n:n,i:ni,btns:_noteBtns('lsn',n,{lid:lesson.id,idx:ni})};}));
 
 
   const sdsHtml=_orderedSDs(lesson.sds).map(function(_p){const sd=_sdSess(_p[0]),si=_p[1]; // Stimuli checklist targets live in the Stimuli Checklist tab
@@ -168,23 +168,9 @@ function renderLessonCard(lesson){
     const _isSup=['supervisor','director'].includes(currentUser.role);
     const _sdNotes=sd.notes||[];
     let sdNotesHtml='';
-    if(_sdNotes.length){
-      sdNotesHtml+=_sdNotes.slice().reverse().map(function(n,ni){
-        const _realIdx=_sdNotes.length-1-ni;
-        const _delBtn=_noteBtns('sd',n,{lid:lesson.id,sid:sd.id,idx:_realIdx});
-        return '<div style="margin-bottom:6px;padding:6px 10px;background:#fdf8ee;border-left:3px solid #e8c14e;border-radius:0 6px 6px 0">'
-          +'<div style="font-size:.7rem;color:#8a6410;font-weight:600;margin-bottom:3px;display:flex;justify-content:space-between">'
-          +'<span>'+esc(n.date)+(n.authorName?' &middot; '+esc(n.authorName.split(' ')[0]):'')+'</span>'+_delBtn
-          +'</div>'
-          +'<div style="font-size:.82rem;white-space:normal">'+formatNoteText(n.text)+'</div></div>';
-      }).join('');
-    }
-    if(_isSup){
-      sdNotesHtml+='<div style="display:flex;gap:6px;margin-top:4px">'
-        +'<textarea id="sdnadd_'+sd.id+'" rows="2" style="flex:1;font-size:.8rem;resize:vertical;min-height:34px;background:#fdf8ee;border:1px dashed #e8c14e;border-radius:6px;padding:5px 8px;color:#6e4e12" placeholder="Add SD note for TX..."></textarea>'
-        +'<button class="btn btn-sm no-print" style="align-self:flex-end;white-space:nowrap;background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="addSDNote(\''+lesson.id+'\',\''+sd.id+'\')">+ Add</button>'
-        +'</div>';
-    }
+    // v-DG: shared notes look; the add box (supervisors) sits above the list, newest note right under it
+    if(_isSup)sdNotesHtml+=_noteAddBox('sdnadd_'+sd.id,'Add SD note for TX…','onclick="addSDNote(\''+lesson.id+'\',\''+sd.id+'\')"');
+    if(_sdNotes.length)sdNotesHtml+=_noteFeed(_sdNotes.map(function(n,ni){return {n:n,i:ni,btns:_noteBtns('sd',n,{lid:lesson.id,sid:sd.id,idx:ni})};}),{tone:'sd'});
     if(sdNotesHtml)sdNotesHtml='<div style="margin-bottom:10px">'+sdNotesHtml+'</div>';
     return '<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdStyleBadge+(_sdFlag?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'')+(_isSup?'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();editSD(\''+lesson.id+'\',\''+sd.id+'\')">✏ SD</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();markSDChange(\''+lesson.id+'\',\''+sd.id+'\')" title="Mark a plan change on the graph">✎ Change</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();addTarget(\''+lesson.id+'\',\''+sd.id+'\')">+ Target</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'on_hold\')" title="Put all targets on hold">\u23F8 Hold SD</button> <button class="btn btn-xs btn-green no-print unlock-exempt" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'mastered\')" title="Mark all targets mastered">\u2713 Master SD</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbe0da;color:#a3392b;border:1px solid #e6b3aa" onclick="event.stopPropagation();deleteSD(\''+lesson.id+'\',\''+sd.id+'\')" title="Delete this SD">🗑</button>':'')+' </summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+sdNotesHtml+tHtml+holdHtml+mastHtml+'</div></details>';
   }).join('');
@@ -269,6 +255,38 @@ function _noteBtns(kind,n,ctx){
   ctx=ctx||{};if(!ctx.cid)ctx.cid=selectedClientId;
   var i=_nreg.push({kind:kind,ctx:ctx,id:n.id||'',d:n.date||'',t:(n.text||'').trim(),idx:ctx.idx,own:{authorId:n.authorId,author:n.author,authorName:n.authorName}})-1;
   return '<span class="note-btns no-print">'+(ce?'<button type="button" class="nb unlock-exempt" title="Edit note" onclick="_noteEdit('+i+')">✏</button>':'')+(cd?'<button type="button" class="nb nb-del unlock-exempt" title="Delete note" onclick="_noteDel('+i+')">🗑</button>':'')+'</span>';
+}
+// ── v-DG: ONE look for every notes list and add-note box (Sup Notes, Team Notes, lesson + SD notes, Behavior, School Shadow) ──
+// LOOK ONLY: these never save. Each list still passes its own edit/delete buttons and its own add handler, unchanged.
+// Same everywhere: newest on top (date, then the one added last), fixed-height scroll box (prints in full),
+// date as dd.mm.yy, first name, "(edited)", the same ✏ / 🗑 buttons, the same empty text. Only the accent colour
+// follows the area (tone: '' supervisor green, 'team' blue, 'sd' yellow, 'beh' red, 'ss' School Shadow grey).
+// row = {n: the note, i: its real position (tie-break for old notes), who, tag (html after the name), btns (html), body (html, default formatNoteText)}
+function _nfSort(a,b){return String(b.n.date||'').slice(0,10).localeCompare(String(a.n.date||'').slice(0,10))||(_sessSavedAt(b.n)-_sessSavedAt(a.n))||((b.i||0)-(a.i||0));}
+function _nfWho(n){
+  var nm=n&&(n.authorName||n.txName)||'';
+  if(!nm&&n){var id=n.authorId||n.author;var u=id&&(DB.users||[]).find(function(x){return x.id===id;});nm=u?u.name:((n.author&&!/^[0-9a-z-]{12,}$/.test(n.author))?n.author:'');}
+  return String(nm||'').trim().split(' ')[0];
+}
+function _nfBtns(ed,del){
+  if(!ed&&!del)return '';
+  return '<span class="note-btns no-print">'+(ed?'<button type="button" class="nb" title="Edit note" onclick="'+ed+'">✏</button>':'')+(del?'<button type="button" class="nb nb-del" title="Delete note" onclick="'+del+'">🗑</button>':'')+'</span>';
+}
+function _noteFeed(rows,o){
+  o=o||{};
+  if(!rows||!rows.length)return '<p class="nf-empty">'+esc(o.empty||'No notes yet.')+'</p>';
+  rows=rows.map(function(r,k){if(r.i==null)r.i=k;return r;}).sort(_nfSort);
+  return '<div class="nf-box'+(o.tone?' nf-'+o.tone:'')+'">'+rows.map(function(r){
+    var n=r.n||{},who=r.who!=null?r.who:_nfWho(n);
+    return '<div class="nf-item"><div class="nf-meta"><span class="nf-when">'+esc(fmtDateShort(String(n.date||'').slice(0,10)))+'</span>'
+      +(who?'<span>· '+esc(who)+'</span>':'')+(r.tag||'')+((n.editedDate||n.editedBy)?'<span class="note-ed">(edited)</span>':'')+(r.btns||'')+'</div>'
+      +'<div class="nf-text">'+(r.body!=null?r.body:formatNoteText(n.text||''))+'</div></div>';
+  }).join('')+'</div>';
+}
+// add-note box: same look and the same button word everywhere; the box id and the handler stay what each list had (typed-text drafts use the id)
+function _noteAddBox(id,ph,btnAttrs,o){
+  o=o||{};
+  return '<div class="nf-add no-print"><textarea id="'+id+'" rows="'+(o.rows||2)+'" placeholder="'+esc(ph||'Write a note…')+'"></textarea><button type="button" class="btn btn-sm btn-primary" '+btnAttrs+'>'+(o.label||'Add')+'</button></div>';
 }
 function _noteEdit(i){
   var r=_nreg[i];if(!r)return;var cur=_noteCur(r);
@@ -355,10 +373,10 @@ function addBehaviorNote(){
 function _behaviorNotesCard(){
   var c=DB.clients.find(function(x){return x.id===selectedClientId;});
   var isSup=['supervisor','director'].includes(currentUser.role);
-  var notes=(c.behaviorNotes||[]).slice().sort(function(a,b){return b.date.localeCompare(a.date);});
-  var list=notes.length?notes.map(function(nn){return '<div style="border-left:3px solid #d84a3a;background:#fdf1ef;border-radius:0 6px 6px 0;padding:6px 10px;margin-bottom:6px"><div style="font-size:.72rem;color:#8a3a2e;font-weight:600;margin-bottom:2px">'+esc(nn.date)+' · '+esc((nn.authorName||'').split(' ')[0])+' '+_noteBtns('beh',nn,{cid:c.id})+'</div><div style="font-size:.83rem;line-height:1.5">'+formatNoteText(nn.text)+'</div></div>';}).join(''):'<p style="font-size:.8rem;color:var(--muted);margin:0">No behavior notes yet.</p>';
-  var addBox=isSup?'<div style="margin-top:8px;display:flex;gap:6px;align-items:flex-start"><textarea id="beh-note-in" rows="2" placeholder="Unexpected behavior a sup noticed — no formal BIP needed..." style="flex:1;font-size:.83rem"></textarea><button class="btn btn-sm btn-primary no-print" onclick="addBehaviorNote()">Add</button></div>':'';
-  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:1.05rem">🗒 Behavior Notes</h2><span style="font-size:.74rem;color:var(--muted)">informal · '+(isSup?'you can add':'read only')+'</span></div><p style="font-size:.76rem;color:var(--muted);margin:0 0 8px">For unexpected behavior worth noting that doesn’t need a full BIP. Visible to the whole team.</p>'+list+addBox+'</div>';
+  // v-DG: shared notes look (add box above, newest on top, scroll box); the add handler is unchanged
+  var list=_noteFeed((c.behaviorNotes||[]).map(function(nn,k){return {n:nn,i:k,btns:_noteBtns('beh',nn,{cid:c.id})};}),{tone:'beh'});
+  var addBox=isSup?_noteAddBox('beh-note-in','Unexpected behavior a sup noticed — no formal BIP needed...','onclick="addBehaviorNote()"'):'';
+  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:1.05rem">🗒 Behavior Notes</h2><span style="font-size:.74rem;color:var(--muted)">informal · '+(isSup?'you can add':'read only')+'</span></div><p style="font-size:.76rem;color:var(--muted);margin:0 0 8px">For unexpected behavior worth noting that doesn’t need a full BIP. Visible to the whole team.</p>'+addBox+list+'</div>';
 }
 function renderHeldLessonReadOnly(lesson){
   var body='';

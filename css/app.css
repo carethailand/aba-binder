@@ -147,9 +147,27 @@ details.mastered-drop[open]>summary>.det-arrow{transform:rotate(90deg);}
 .note-entry.sup-note{border-color:var(--sup);background:var(--sup-light);border-radius:0 7px 7px 0;}
 .note-meta{font-size:.75rem;color:var(--muted);margin-bottom:3px;}
 .note-text{font-size:.87rem;line-height:1.65;white-space:pre-wrap;word-break:break-word;}
-/* Sup Notes tab General Notes feed: fixed-height scroll box, newest on top (printing shows every note) */
-.gn-scroll{max-height:420px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid #e6e9ee;border-radius:8px;padding:8px 8px 0;background:#fff;}
-@media print{.gn-scroll{max-height:none;overflow:visible;border:none;padding:0;}}
+/* v-DG: ONE look for every notes list (_noteFeed / _noteAddBox in js/85): fixed-height scroll box, newest on top,
+   printing shows every note. Only the accent colour follows the area (nf-team / nf-sd / nf-beh / nf-ss). */
+.nf-box{--nf-c:var(--sup);--nf-bg:var(--sup-light);--nf-t:#2f6b2c;max-height:340px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid #e6e9ee;border-radius:8px;padding:8px 8px 0;background:#fff;}
+.nf-team{--nf-c:#1f8ec4;--nf-bg:#eef6fb;--nf-t:#1a6f94;}
+.nf-sd{--nf-c:#e8c14e;--nf-bg:#fdf8ee;--nf-t:#8a6410;}
+.nf-beh{--nf-c:#d84a3a;--nf-bg:#fdf1ef;--nf-t:#8a3a2e;}
+.nf-ss{--nf-c:#9aa8b6;--nf-bg:#f7f9fb;--nf-t:#234b63;}
+.nf-item{border-left:3px solid var(--nf-c);background:var(--nf-bg);border-radius:0 7px 7px 0;padding:6px 10px;margin-bottom:8px;}
+.nf-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:.74rem;color:var(--nf-t);font-weight:600;margin-bottom:3px;}
+.nf-meta .note-btns{float:none;margin-left:auto;}
+.nf-meta .note-ed{font-weight:400;}
+.nf-when{color:#1f2733;font-weight:700;}
+.nf-text{font-size:.84rem;line-height:1.55;word-break:break-word;}
+.nf-text p:last-child,.nf-text div:last-child{margin-bottom:0!important;}
+.nf-empty{font-size:.8rem;color:var(--muted);margin:0 0 6px;}
+.nf-add{display:flex;gap:6px;align-items:flex-start;margin-bottom:8px;}
+.nf-add textarea{flex:1;font-size:.84rem;}
+.nf-add .btn{white-space:nowrap;}
+/* the locked/view-only rule for .ss-tab buttons sets a white background; keep the Add button visible (it was white-on-white) */
+.session-locked .ss-tab .nf-add .btn-primary,.view-only-mode .ss-tab .nf-add .btn-primary{background:#ec5f92;color:#fff;}
+@media print{.nf-box{max-height:none;overflow:visible;border:none;padding:0;}.nf-item{page-break-inside:avoid;}}
 /* Table */
 table{width:100%;border-collapse:collapse;font-size:.85rem;}
 th{background:var(--primary-light);color:var(--primary);font-weight:600;padding:8px 10px;text-align:left;}
