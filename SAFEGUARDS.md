@@ -4,7 +4,7 @@ Hi, and thank you for taking care with this. 💙 A quick note on *why* this fil
 
 **This app holds real clinical records for children in ABA therapy.** Lost data isn't an inconvenience here — it can mean a therapist's whole day of observations, or a supervisor's setup, gone. We have been through that several times, and it was painful. So the single most important thing in this project is: **never lose or overwrite data.** Features can wait; data safety cannot. Everything below exists to protect the people whose information lives in this app. When in doubt, choose the safer option and ask.
 
-**Current version:** `v2026-12-07-DE`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
+**Current version:** `v2026-12-07-DF`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
 
 ---
 

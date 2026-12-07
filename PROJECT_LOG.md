@@ -9,7 +9,7 @@ Welcome 👋 — whether you're Songg picking this back up, or a new chat/tool (
 ---
 
 ## Current version
-**v2026-12-07-DE** — latest (the file split). Full history lives in the CHANGELOG in `js/00-version-changelog.js` (search `const CHANGELOG`).
+**v2026-12-07-DF** — latest (General Notes feed in a fixed-height scroll box; DE = the file split). Full history lives in the CHANGELOG in `js/00-version-changelog.js` (search `const CHANGELOG`).
 
 > ⚠️ **Rollout reminder:** after any data-safety fix, every device must fully close and reopen the app (not just refresh) and show the new version number *before* re-entering data. A device left on an old cached version still runs the old code. Please make sure the whole team is on **v-AM** and re-enter any School Shadow setup that was lost, once everyone is updated.
 
@@ -59,7 +59,7 @@ From **October 6, 2026**, the "tasks on this computer" mode is being retired —
 
 ## HOLIDAY LIST (improve during the Dec 2026 holiday, after the file split)
 _Added 27 Nov 2026 by Songg. Small changes only; aim to finish before the staff training on 4 Jan 2027 so staff learn the final look._
-- [ ] **General Notes: fixed-size box, newest on top, scrolls.** Today the lesson card's General Notes list oldest first and grow without limit (the Notes tab feed is already newest first but also has no fixed height). Plan: one fixed-height box with a scroll bar, newest note at the top, same look as the School Shadow notes box (`_ssScrollBox`). Lane: Sessions & Lessons (lesson card) + Behaviour & Breaks (Notes tab). ❓ Lesson card only, or the Notes tab too?
+- [x] **General Notes: fixed-size box, newest on top, scrolls.** Done in v2026-12-07-DF on the Sup Notes tab (the General Notes box staff actually see): Notes Feed in a 420px scroll box (`.gn-scroll` in css/app.css, `renderNotesTab` in js/92), newest date on top, same day = last added on top; printing shows all notes. The lesson card version (`renderLessonCard` in js/85) turned out to be old code that is never called, so it was left alone. Lane: Sessions & Lessons chat (touched only js/92 + css).
 - [x] **Printing: notes looked plain** (this turned out to be the "targets not shown" report). Printed notes now bold the label before the colon and show ▸ bullets, like the screen (v2026-12-03-DA: `_drParas` uses `_ssFmt`). Covers supervisor, behavior, program/session/SD/target, School Shadow notes and plain-text BIP plan parts. Lane: Reports & Supervision.
 
 ---
@@ -239,3 +239,8 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - Done: v2026-12-07-DE = the one-time file split (index.html + css/app.css + 23 js files, cut in the original order, glued copy byte-identical; nothing staff see changed). Kit: smoke PASS, full archive on the practice full-history child, "Please refresh" when a piece is missing. MODULES.md + FUNCTIONS.md now in the repo. Rollback if ever needed: `git revert` the DE split commit and push (puts the single file back; tag `pre-split-v2026-12-07-DD` marks it too).
 - Next: soak until the year-end archive; holiday list items as one small lane chat each (read MODULES.md first).
 - Waiting on Songg: nothing for the split once it is confirmed live.
+
+## Sessions & Lessons hand-off: General Notes box (7 Dec 2026)
+- Done: v2026-12-07-DF, Sup Notes tab Notes Feed = fixed-height scroll box, newest on top (holiday item 1). Kit: smoke PASS; order, scroll, phone width, edit and delete (including a note with no id) checked on practice notes.
+- Found: `renderLessonCard` (js/85) and `addLessonNote` / `saveLessonNote` (js/86) are never called (already so before the split); lesson notes now only show as the latest "Sup note" on the session screen. Possible tidy-up job later, not done here.
+- Waiting on Songg: nothing for this change once it is confirmed live.

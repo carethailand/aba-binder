@@ -114,15 +114,17 @@ function renderNotesTab(){
 
   // ── Notes feed — supervisor notes only (therapist session notes live with their sessions / Team Notes) ──
   const supNotes=(c.notes||[]).map(function(n,i){return {id:n.id,idx:i,date:n.date,label:'<span class="sup-badge">SUP</span> '+esc(n.authorName||''),text:n.text,type:n.type==='therapist'?'therapist':'supervisor',authorId:n.authorId,authorName:n.authorName,edited:n.editedDate};}).filter(function(n){return n.type!=='therapist';});
-  const allNotes=supNotes.sort((a,b)=>b.date.localeCompare(a.date));
+  // newest date on top; notes from the same day: the one added last on top (idx = real position in c.notes, kept for the edit/delete buttons)
+  const allNotes=supNotes.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.idx-a.idx));
   const feed=allNotes.map(n=>'<div class="note-entry '+(n.type==='supervisor'?'sup-note':'')+'">'
     +'<div class="note-meta">'+n.label+' \u00b7 '+n.date+' '+_noteBtns('gen',n,{cid:c.id,idx:n.idx})+(n.edited?' <span class="note-ed">(edited)</span>':'')+'</div>'
-    +'<div class="note-text" style="white-space:normal">'+formatNoteText(n.text)+'</div></div>').join('')||'<div class="empty-state">No notes yet.</div>';
+    +'<div class="note-text" style="white-space:normal">'+formatNoteText(n.text)+'</div></div>').join('');
   const addForm=isSup
     ?'<div class="card no-print"><h2>Add General Note</h2><div class="form-row"><div class="fg"><textarea id="note-t" rows="3" placeholder="Write note..."></textarea></div></div><button class="btn btn-primary" onclick="saveNote()">Save</button></div>'
     :'';
 
-  return rCard+addForm+'<div class="card"><h2>Notes Feed</h2>'+feed+'</div>';
+  // General Notes feed sits in a fixed-height scroll box (.gn-scroll) so a long history does not push the page down
+  return rCard+addForm+'<div class="card"><h2>Notes Feed</h2>'+(feed?'<div class="gn-scroll">'+feed+'</div>':'<div class="empty-state">No notes yet.</div>')+'</div>';
 }
 
 function saveReinforcer(){

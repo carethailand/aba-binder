@@ -147,6 +147,9 @@ details.mastered-drop[open]>summary>.det-arrow{transform:rotate(90deg);}
 .note-entry.sup-note{border-color:var(--sup);background:var(--sup-light);border-radius:0 7px 7px 0;}
 .note-meta{font-size:.75rem;color:var(--muted);margin-bottom:3px;}
 .note-text{font-size:.87rem;line-height:1.65;white-space:pre-wrap;word-break:break-word;}
+/* Sup Notes tab General Notes feed: fixed-height scroll box, newest on top (printing shows every note) */
+.gn-scroll{max-height:420px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid #e6e9ee;border-radius:8px;padding:8px 8px 0;background:#fff;}
+@media print{.gn-scroll{max-height:none;overflow:visible;border:none;padding:0;}}
 /* Table */
 table{width:100%;border-collapse:collapse;font-size:.85rem;}
 th{background:var(--primary-light);color:var(--primary);font-weight:600;padding:8px 10px;text-align:left;}
