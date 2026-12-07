@@ -9,7 +9,7 @@ Welcome 👋 — whether you're Songg picking this back up, or a new chat/tool (
 ---
 
 ## Current version
-**v2026-12-03-DA** — latest. Full history lives in the CHANGELOG inside `index.html` (search `const CHANGELOG`).
+**v2026-12-07-DC** — latest. Full history lives in the CHANGELOG inside `index.html` (search `const CHANGELOG`).
 
 > ⚠️ **Rollout reminder:** after any data-safety fix, every device must fully close and reopen the app (not just refresh) and show the new version number *before* re-entering data. A device left on an old cached version still runs the old code. Please make sure the whole team is on **v-AM** and re-enter any School Shadow setup that was lost, once everyone is updated.
 
@@ -227,3 +227,10 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - Done: v2026-12-03-DA, printed notes formatted like the screen (bold "Label:", ▸ bullets); tested on the fake-data kit, smoke test passed.
 - Next: nothing open in this lane; holiday item 1 (General Notes box) belongs to Sessions & Lessons / Behaviour & Breaks.
 - Waiting on Songg: nothing for this change.
+
+## Data & Safety hand-off: full archive (7 Dec 2026)
+- Done: v2026-12-07-DC. "Archive old data…" makes one read-only file with every tab (Case Info, Checklist, every session in full, Program, Maintenance, Stimuli, Behavior, ABC, Sup Notes, Team Notes, School Shadow) plus the complete record inside it (downloadable as .json from the last tab). Reads everything fresh from the database; no file if any read fails. Keep / Remove is now chosen inside the binder (Keep is the default). Tested on the fake-data kit, including a new invented full-history practice child; smoke test passed.
+- Checked 7 Dec: a Full Export holds every table and every part of each case. Not in it: past cover days, record creation times (except sessions), login accounts.
+- Next: the file split ("Binder · Split" chat). Re-check the cut lines first: the archive section changed size.
+- Waiting on Songg: try "Archive old data…" on one case and press Keep; push the rollback tag; split go.
+
