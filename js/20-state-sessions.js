@@ -24,24 +24,44 @@ function getActiveState(){
   if(sv.started&&sv.clientId===selectedClientId)return sv;
   return ss.started?ss:(sv.started?sv:{});
 }
+// v-DI: no automatic session hours. The Hours box starts empty and a session cannot START (or be saved)
+// until real hours are typed: BIP rates (count / hours) and tally graphs divide by them.
+function _hrsOk(v){var h=parseFloat(v);return (h>0&&h<=12)?Math.round(h*100)/100:0;}
+function _hrsNeed(id,msg){
+  toast(msg||'Type the session hours first (how long the session is)','error',6000);
+  var el=document.getElementById(id);
+  if(el){try{el.closest('.sb-cell').classList.add('sb-need');}catch(e){}try{el.focus();}catch(e){}}
+}
+// Hours changed in the bar of a running session: keep them (editable all session) and redo this session's BIP rates.
+function _sessHrsChange(el){
+  var h=_hrsOk(el&&el.value);
+  if(!h){updateSessState('sessTime',null);_hrsNeed('ss-time','Type the session hours \u2014 you need them to save this session');return;}
+  try{el.closest('.sb-cell').classList.remove('sb-need');}catch(e){}
+  updateSessState('sessTime',h);
+  if(typeof _bipRerateSession==='function')_bipRerateSession(h);
+}
 function startSession(){
+  const t=_hrsOk((document.getElementById('pre-time')||{}).value);
+  if(!t){_hrsNeed('pre-time');return;}
   hideUnsavedBanner();
   const d=(document.getElementById('pre-date')||{}).value||_todayLocal();
-  const t=parseFloat((document.getElementById('pre-time')||{}).value)||2;
   const ty=(document.getElementById('pre-type')||{}).value||'overlap';
   const _set=(document.getElementById('ss-setting')||{}).value||'therapy';_ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:t,sessType:ty,setting:_set,started:true});selectedTab=_set==='shadow'?'schoolshadow':'session';
   render();setTimeout(function(){_brkAfterStart(d);},50);
 }
 function startSessionFromBar(){
+  const t=_hrsOk((document.getElementById('ss-time')||{}).value);
+  if(!t){_hrsNeed('ss-time','Type the session hours first, then press Start');return;}
   hideUnsavedBanner();
   const d=(document.getElementById('ss-date')||{}).value||_todayLocal();
-  const t=parseFloat((document.getElementById('ss-time')||{}).value)||2;
   const ty=(document.getElementById('ss-type')||{}).value||'individual';
   const _set2=(document.getElementById('ss-setting')||{}).value||'therapy';_ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:t,sessType:ty,setting:_set2,started:true});selectedTab=_set2==='shadow'?'schoolshadow':'session';
   render();setTimeout(function(){_brkAfterStart(d);},50);
 }
 function confirmEndSession(_sw){
   var _es=getSessState();
+  var _hEl=document.getElementById('ss-time');
+  if(!_hrsOk(_hEl?_hEl.value:_es.sessTime)){_hrsNeed('ss-time','Type the session hours before End & Save');return;}
   if((_es.setting||'therapy')==='shadow'){
     // v-DB: the School Shadow boxes are read from the screen, so open the School Shadow tab first
     // (render() puts back this device's unsaved taps), then save them and wait for the database to confirm.

@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours.)
 
 | Function | File |
 |---|---|
@@ -60,6 +60,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `bipFnColor` | js/90-behavior.js |
 | `bipFnLabel` | js/90-behavior.js |
 | `bipMeasList` | js/90-behavior.js |
+| `_bipRerateSession` | js/90-behavior.js |
+| `_bipRow` | js/90-behavior.js |
 | `bipToRow` | js/10-data-layer.js |
 | `bipVal` | js/90-behavior.js |
 | `bipValForMeas` | js/90-behavior.js |
@@ -256,6 +258,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_hideStaleBanner` | js/10-data-layer.js |
 | `hideSyncStatus` | js/10-data-layer.js |
 | `hideUnsavedBanner` | js/82-save-mastery.js |
+| `_hrsNeed` | js/20-state-sessions.js |
+| `_hrsOk` | js/20-state-sessions.js |
 | `initUpdatePanel` | js/05-housekeeping.js |
 | `_isBusy` | js/05-housekeeping.js |
 | `_isDemoClient` | js/55-client-list-view.js |
@@ -414,6 +418,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `selectClient` | js/50-login-shell.js |
 | `sendPasswordReset` | js/95-admin.js |
 | `_sessCmp` | js/99-helpers.js |
+| `_sessHrsChange` | js/20-state-sessions.js |
 | `_sessionHasData` | js/20-state-sessions.js |
 | `_sessionPickerRows` | js/20-state-sessions.js |
 | `sessionToRow` | js/10-data-layer.js |

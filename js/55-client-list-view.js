@@ -159,7 +159,7 @@ function renderClientView(){
   let stickyBar='';
   if((!isSup||_supSessMode)&&!isViewOnly()){
     const ss0=getSessState();
-    if(!ss0.clientId||ss0.clientId!==selectedClientId){setSessState({clientId:selectedClientId,date:_todayLocal(),sessTime:4,started:false,sessType:'individual'});}
+    if(!ss0.clientId||ss0.clientId!==selectedClientId){setSessState({clientId:selectedClientId,date:_todayLocal(),sessTime:null,started:false,sessType:'individual'});}
     const ss=getSessState();
     const _ssSetting=ss.setting||'therapy';
     const sessTypeOpts='<option value="individual">1:1 Therapy</option>';
@@ -173,7 +173,7 @@ function renderClientView(){
       stickyBar='<div id="sess-sticky" class="sb sb-idle sb-tx">'
         +'<div class="sb-cell sb-st"><small>NOT STARTED</small><b><span class="sb-nm">'+esc(c.name)+'</span></b></div>'
         +'<label class="sb-cell"><small>Date</small><input type="date" id="ss-date" value="'+ss.date+'" onchange="updateSessState(\'date\',this.value)"></label>'
-        +'<label class="sb-cell"><small>Hours</small><input type="number" id="ss-time" value="'+(ss.sessTime||4)+'" step=".5" min=".5" max="12" onchange="updateSessState(\'sessTime\',parseFloat(this.value)||2)"></label>'
+        +'<label class="sb-cell sb-hrs"><small>Hours</small><input type="number" id="ss-time" value="'+(_hrsOk(ss.sessTime)||'')+'" placeholder="hrs" step=".5" min=".5" max="12" onchange="updateSessState(\'sessTime\',_hrsOk(this.value)||null);this.closest(\'.sb-cell\').classList.remove(\'sb-need\')"></label>'
         +'<div class="sb-sw" role="group" aria-label="Session type">'
           +'<button type="button" class="'+(_ssSetting!=='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'therapy\');render()">1:1</button>'
           +'<button type="button" class="'+(_ssSetting==='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'shadow\');render()">Shadow</button>'
@@ -188,7 +188,7 @@ function renderClientView(){
       stickyBar='<div id="sess-sticky" class="sb sb-active sb-tx">'
         +'<div class="sb-cell sb-st"><small>IN PROGRESS<span class="sb-sm"> · '+(_ssSettingActive==='shadow'?'SHADOW':'1:1')+'</span></small><b><span class="sb-nm">'+esc(c.name)+'</span>'+(_ssSettingActive==='shadow'?'<span class="sb-badge">🏫 School Shadow</span>':'<span class="sb-badge b11">🧩 1:1</span>')+'</b></div>'
         +'<label class="sb-cell sb-hide-ph"><small>Date</small><input type="date" id="ss-date" value="'+ss.date+'" onchange="updateSessState(\'date\',this.value)"></label>'
-        +'<label class="sb-cell sb-hide-ph"><small>Hours</small><input type="number" id="ss-time" value="'+(ss.sessTime||4)+'" step=".5" min=".5" max="12" onchange="updateSessState(\'sessTime\',parseFloat(this.value)||2)"></label>'
+        +'<label class="sb-cell sb-hrs"><small>Hours</small><input type="number" id="ss-time" value="'+(_hrsOk(ss.sessTime)||'')+'" placeholder="hrs" step=".5" min=".5" max="12" onchange="_sessHrsChange(this)"></label>'
         +'<button class="sb-btn sb-end" onclick="confirmEndSession()">End &amp; Save</button>'
         +'<button class="sb-btn sb-out" onclick="confirmDiscard()" title="Discard this session"><span class="sb-t">Discard</span><span class="sb-x">✕</span></button>'
         +'</div>';
@@ -211,8 +211,9 @@ function renderClientView(){
           +'<label class="sb-cell"><small>Type</small><select id="sv-type" onchange="updateSupState(\'supType\',this.value);updateSupState(\'setting\',this.value===\'school\'?\'school\':\'therapy\')">'+supTypeOpts+'</select></label>'
           +'<button class="sb-btn sb-go unlock-exempt" onclick="startSupervision()">▶ Start supervision</button>'
         +'</div></div>'
-        +'<div class="sb-panel"><span class="sb-pt">Cover as therapist</span><div class="sb-two">'
+        +'<div class="sb-panel"><span class="sb-pt">Cover as therapist</span><div class="sb-two sb-three">'
           +'<div class="sb-sw unlock-exempt" role="group" aria-label="Session type"><button type="button" class="unlock-exempt'+(_supSessSetting!=='shadow'?' on':'')+'" onclick="_supSessSetting=\'therapy\';render()">1:1</button><button type="button" class="unlock-exempt'+(_supSessSetting==='shadow'?' on':'')+'" onclick="_supSessSetting=\'shadow\';render()">Shadow</button></div>'
+          +'<label class="sb-cell sb-hrs"><small>Hours</small><input type="number" id="sv-hrs" class="unlock-exempt" value="'+esc(String(_supSessHrs||''))+'" placeholder="hrs" step=".5" min=".5" max="12" oninput="_supSessHrs=this.value" onchange="_supSessHrs=this.value;this.closest(\'.sb-cell\').classList.remove(\'sb-need\')"></label>'
           +'<button class="sb-btn sb-cov unlock-exempt" onclick="startSessionAsSup()">▶ Start session</button>'
         +'</div></div>'
         +'</div>';

@@ -257,12 +257,16 @@ function logBIP(bipId){
     // A therapist session has its hours in the top bar; a supervision visit types them next to the count.
     // (Before v-BS a visit fell back to 1 hour, so the raw count was graphed as the rate.)
     const hrsEl=sessTimeEl?null:document.getElementById('bxhrs_'+bipId);
-    const sessHrs=sessTimeEl?parseFloat(sessTimeEl.value)||1:(hrsEl?parseFloat(hrsEl.value)||0:1);
+    // v-DI: no fallback to 1 hour in a session either; the hours must be typed in the top bar.
+    const sessHrs=sessTimeEl?_hrsOk(sessTimeEl.value):(hrsEl?parseFloat(hrsEl.value)||0:1);
+    if(sessTimeEl&&!sessHrs){_hrsNeed('ss-time','Type the session hours in the top bar first, so the rate per hour is right');return;}
     if(hrsEl&&!(sessHrs>0)){toast('Type the hours you watched, so the rate per hour is right');try{hrsEl.focus();}catch(e){}return;}
     if(hrsEl)updateSupState('bipHrs',sessHrs);
     const cnt=parseInt(cntEl&&cntEl.value)||0;
     entry.count=(entry.count||0)+cnt;
     entry.rate=sessHrs>0?Math.round(cnt/sessHrs*10)/10:null;
+    // v-DI: remember this session's rate logs (id -> count) so a later change of the session hours redoes their rate
+    if(sessTimeEl&&entry.rate!=null){try{var _sr=getSessState();if(_sr.started&&_sr.clientId===selectedClientId){_sr.bipRate=_sr.bipRate||{};_sr.bipRate[entry.id]=cnt;setSessState(_sr);}}catch(e){}}
   }
   if(allMeas.includes('duration')){
     // Parse duration: accepts plain minutes (e.g. "2", "1.5") or m:ss (e.g. "1:30") or bare seconds (e.g. "90s" or "90")
@@ -298,6 +302,36 @@ function logBIP(bipId){
   toast('Logged '+esc(bip.name)+' ('+bipFnLabel(fn)+')');
   render();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{const _b=DB.bips.find(b=>b.id===bipId);if(_b)drawBIPChart(_b);}));
+}
+// v-DI: the session hours were changed while the session runs. Redo the rate (count / new hours) of every BIP
+// rate log made in THIS session (logBIP keeps their ids + counts in the session state), on screen, in the
+// not-yet-sent copy on this device, and in the database. A log that cannot be re-sent now is kept on this
+// device and sent again at End & Save (same retry as any BIP log that failed during the session).
+function _bipRow(e){return {id:e.id,client_id:e.clientId,bip_id:e.bipId,date:e.date,func:e.function,count:e.count!=null?e.count:null,duration:e.duration!=null?e.duration:null,avg_duration:e.avgDuration!=null?e.avgDuration:null,rate:e.rate!=null?e.rate:null,notes:JSON.stringify({text:e.notes||'',setting:e.setting||'therapy'}),tx_id:e.txId||null,tx_name:e.txName||null};}
+function _bipRerateSession(h){
+  if(!(h>0))return;
+  var ss=getSessState();var m=ss.bipRate||{};var ids=Object.keys(m);if(!ids.length)return;
+  var draft=getBIPDraft();var dCh=false;var changed=[];var bipIds={};
+  ids.forEach(function(id){
+    var r=Math.round((+m[id]||0)/h*10)/10;
+    (draft.pending||[]).forEach(function(p){if(p.id===id&&p.rate!=null&&p.rate!==r){p.rate=r;dCh=true;}});
+    var e=(DB.behaviors||[]).find(function(x){return x.id===id;});
+    if(!e||e.rate==null||e.rate===r)return;
+    e.rate=r;changed.push(e);bipIds[e.bipId]=1;
+  });
+  if(dCh){try{localStorage.setItem(BIP_DRAFT_KEY,JSON.stringify(draft));}catch(err){console.warn('BIP draft update failed',err);}}
+  if(!changed.length)return;
+  showSaveStatus('saving','Updating BIP rates for the new hours...');
+  Promise.all(changed.map(function(e){
+    return sbUpsert('behaviors',_bipRow(e)).then(function(res){
+      if(res===null){var d2=getBIPDraft();if(!(d2.pending||[]).some(function(p){return p.id===e.id;}))saveBIPDraft(JSON.parse(JSON.stringify(e)));return false;}
+      return true;
+    },function(){var d2=getBIPDraft();if(!(d2.pending||[]).some(function(p){return p.id===e.id;}))saveBIPDraft(JSON.parse(JSON.stringify(e)));return false;});
+  })).then(function(oks){
+    if(oks.every(function(x){return x;}))showSaveStatus('saved','BIP rates updated for '+h+' h');
+    else showSaveStatus('pending','BIP rates kept on this device \u2014 will sync at End Session');
+  });
+  if(selectedTab==='behavior'){render();requestAnimationFrame(function(){requestAnimationFrame(function(){Object.keys(bipIds).forEach(function(bid){var _b=DB.bips.find(function(b){return b.id===bid;});if(_b)drawBIPChart(_b);});});});}
 }
 
 // ═══════════════════════════════════════════════════════

@@ -84,14 +84,18 @@ function startSupervision(){
   render();
 }
 var _supSessSetting='therapy'; // v-CR: 1:1 | Shadow choice for a supervisor's as-therapist session
+var _supSessHrs=''; // v-DI: Hours typed in the "Cover as therapist" panel (kept over a redraw, empty for each new session)
 function startSessionAsSup(){
   // v-CR: own cases any day, other supervisors' cases only on a cover day (directors: any)
   var _okS=currentUser.role==='director'||(currentUser.assignedClients||[]).includes(selectedClientId)||_coverMode(selectedClientId)==='record';
   if(!_okS){toast('⚠ You can run a session on your own cases, or on a day you have been given cover for this case.','error',6000);return;}
+  const _h=_hrsOk((document.getElementById('sv-hrs')||{}).value);
+  if(!_h){_hrsNeed('sv-hrs','Type the session hours first, then press Start session');return;}
+  _supSessHrs='';
   if(typeof hideUnsavedBanner==='function')hideUnsavedBanner();
   const d=(document.getElementById('sv-date')||{}).value||_todayLocal();
   const _set=_supSessSetting==='shadow'?'shadow':'therapy';
-  _ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:2,sessType:'individual',setting:_set,started:true});
+  _ssViewDate='';_behViewCtx=null;setSessState({clientId:selectedClientId,date:d,sessTime:_h,sessType:'individual',setting:_set,started:true});
   selectedTab=_set==='shadow'?'schoolshadow':'session';
   render();setTimeout(function(){_brkAfterStart(d);},50);
 }

@@ -160,7 +160,8 @@ async function saveSession(){
   const stEl=document.getElementById('ss-time');
   const ss3=getSessState();
   const date=(ssEl&&ssEl.value)||ss3.date||_todayLocal();
-  const sessTime=stEl?parseFloat(stEl.value)||4:(ss3.sessTime||4);
+  const sessTime=_hrsOk(stEl?stEl.value:ss3.sessTime); // v-DI: never a guessed default
+  if(!sessTime){_hrsNeed('ss-time','Type the session hours before End & Save');return;}
   const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId);
   const lessonData=[];
 
