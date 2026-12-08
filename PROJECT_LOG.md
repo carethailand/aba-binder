@@ -273,5 +273,6 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 ## Sessions & Lessons hand-off: no automatic session hours (8 Dec 2026)
 - Done: v2026-12-08-DI (js/20, 30, 55, 82, 90 + css). Kit: smoke PASS twice; therapist start refused without hours, BIP rate 4 / 2 h = 2, hours changed to 2.5 -> 1.6 in DB, failed re-send kept on device and synced at End & Save (4 h -> 1.0), End & Save + BIP log refused with empty box; supervisor as therapist start refused, hours kept over a redraw, tally 6 in 1.5 h graphs 4; School Shadow End & Save refused then saved with 2.5 h; phone width.
 - Next: End Session count mismatch (HOLIDAY LIST) still open. Old sessions keep their saved hours (nothing changed in the data).
-- Waiting on Songg: go-ahead to publish (it changes what therapists do at Start, so tell staff or show it at the 4 Jan training).
+- LIVE 8 Dec 2026 (commit 95a03c1, publish run green, live BUILD + all files byte-identical).
+- Waiting on Songg: tell staff to type their hours before pressing Start (it changes what therapists do at Start).
 
