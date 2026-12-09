@@ -279,4 +279,5 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 ## Sessions & Lessons hand-off: End Session count = coverage bar (9 Dec 2026)
 - Done: v2026-12-09-DJ (js/20, 50, 80 + FUNCTIONS/SAFEGUARDS). One shared read-only count `_sessCoverage`; a DT lesson counts as one target; a typed 0 counts as recorded. Kit: bar and pop-up agree at 0/5, 3/5 (pop-up "2 of 5"), 5/5 (no pop-up, all data incl. tally 0 and DT saved); held + maintenance lessons not counted; smoke PASS.
 - Next: nothing left in this lane from the HOLIDAY LIST walkthrough.
-- Waiting on Songg: go-ahead to publish.
+- LIVE 9 Dec 2026 (commit 4f238f3; first publish run failed at deploy-pages on GitHub's side, empty-commit re-run aeb959c green; live BUILD + all 25 files byte-identical).
+- Waiting on Songg: nothing.
