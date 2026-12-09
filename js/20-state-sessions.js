@@ -70,35 +70,14 @@ function confirmEndSession(_sw){
   }
   // If not on the Session tab, switch to it first so entered data (draft) is in the DOM before saving
   if(selectedTab!=='session'){setTab('session');setTimeout(confirmEndSession,220);return;}
-  // Count unscored targets
-  const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId&&l.phase!=='maintenance'&&l.phase!=='hold'&&l.phase!=='archived');
-  let unscored=0;
-  lessons.forEach(l=>l.sds.forEach(sd=>sd.targets.filter(t=>t.status!=='mastered'&&t.status!=='on_hold'&&!_isStimT(t)).forEach(t=>{
-    const id=l.id+'_'+sd.id+'_'+t.id;
-    if(t.dataType==='percent'){
-      const corEl=document.getElementById('cor_'+id);
-      if(!corEl||corEl.value.trim()==='')unscored++;
-    } else if(t.dataType==='rating'){
-      const sel=document.querySelector('.cpi-btn[data-id="rt_'+id+'"].rating-sel');
-      if(!sel)unscored++;
-    } else if(t.dataType==='tally'){
-      const tEl=document.getElementById('tally_'+id);
-      if(!tEl||tEl.value.trim()==='')unscored++;
-    } else if(t.dataType==='ta'){
-      // ta — check if any step button is selected
-      const anyStep=document.querySelector('.cpi-btn[data-id^="ta_'+id+'_"].sel');
-      if(!anyStep)unscored++;
-    } else if(t.dataType==='checklist'){
-      // checklist — needs a first trial selection
-      const ftSel=document.querySelector('.ft-btn[data-id="ft_'+id+'"].ft-sel');
-      if(!ftSel)unscored++;
-    }
-  })));
+  // Count targets with no data: v-DJ uses the same count as the coverage bar (_sessCoverage, js/80)
+  const _cov=_sessCoverage();
+  const unscored=_cov.total-_cov.done;
   if(unscored>0){
     modal('<div style="text-align:center;padding:10px">'
       +'<div style="font-size:2rem;margin-bottom:10px">⚠️</div>'
       +'<h3 style="margin-bottom:8px">End Session?</h3>'
-      +'<p style="color:var(--muted);margin-bottom:16px"><strong>'+unscored+' target'+(unscored>1?'s have':' has')+' no data</strong> entered yet.<br>You can still save — unscored targets will be left blank.</p>'
+      +'<p style="color:var(--muted);margin-bottom:16px"><strong>'+unscored+' of '+_cov.total+' target'+(_cov.total>1?'s':'')+' '+(unscored>1?'have':'has')+' no data</strong> entered yet.<br>You can still save — unscored targets will be left blank.</p>'
       +'<div style="display:flex;gap:8px;justify-content:center">'
       +'<button class="btn btn-danger" onclick="closeModal();saveSession()">End &amp; Save</button>'
       +'<button class="btn btn-outline" onclick="closeModal()">Keep Entering</button>'

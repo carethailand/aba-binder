@@ -75,7 +75,7 @@ _Added 27 Nov 2026 by Songg. Small changes only; aim to finish before the staff 
   - [x] A label-only note line ("Focus:") is bold on screen too (`formatNoteText`).
   - [x] Lesson General Notes: add box above the list (`addLessonNoteBox`, box `lnadd_<id>`), no "+ Note" pop-up.
   - [x] One message for a new note everywhere: "Note saved ✓", only after the save is confirmed (`_noteSaved`, `_noteSavedLesson` js/85); badge shows one tick.
-  - [ ] Not picked: End Session pop-up counts targets differently from the coverage bar.
+  - [x] End Session pop-up counts targets differently from the coverage bar. Done in v2026-12-09-DJ: both use one count `_sessCoverage` (js/80). Causes were: DT lessons (bar skipped them, pop-up counted every DT target as "no data" even when filled), a tally of 0 (pop-up and save count it, bar did not), and lessons whose phase is not acquisition/DT (pop-up counted targets the screen never shows). Pop-up now says "N of M targets have no data".
   - Answers: printed Day report / Finish & Preview keep notes oldest first (Songg 7 Dec). The Team note lock when no session runs is intended (not picked).
 - [x] **No automatic session hours.** Done in v2026-12-08-DI with Songg's 7 Dec change: Hours box starts empty, a session cannot START (therapist bar, and the supervisor "Cover as therapist" panel which now has its own Hours box) or End & Save without hours, a BIP rate cannot be logged without them; hours stay editable during the session (also on phones) and this session's BIP rates are redone when they change. Original note: Today the Hours box starts at 4 and therapists often leave it, so wrong hours get saved. Wish: start with no hours, and End & Save refuses until the real duration is typed. NOT look-only: hours drive the BIP rate (count / hours, worked out when each BIP log is saved during the session, `logBIP` js/90 reads `ss-time`, falls back to 1 h if empty) and tally graphs (count / sessTime, js/40, 80, 85); `saveSession` falls back to 4. Needs its own chat (Sessions & Lessons + Behaviour): decide how BIP rate is logged before hours are known (e.g. ask for hours before the first rate log, or recalculate the session's BIP rates at End & Save like Edit Session already does), and test in the kit. Before 4 Jan only if Songg wants it; it changes what therapists do at End & Save.
 
@@ -276,3 +276,7 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - LIVE 8 Dec 2026 (commit 95a03c1, publish run green, live BUILD + all files byte-identical).
 - Waiting on Songg: tell staff to type their hours before pressing Start (it changes what therapists do at Start).
 
+## Sessions & Lessons hand-off: End Session count = coverage bar (9 Dec 2026)
+- Done: v2026-12-09-DJ (js/20, 50, 80 + FUNCTIONS/SAFEGUARDS). One shared read-only count `_sessCoverage`; a DT lesson counts as one target; a typed 0 counts as recorded. Kit: bar and pop-up agree at 0/5, 3/5 (pop-up "2 of 5"), 5/5 (no pop-up, all data incl. tally 0 and DT saved); held + maintenance lessons not counted; smoke PASS.
+- Next: nothing left in this lane from the HOLIDAY LIST walkthrough.
+- Waiting on Songg: go-ahead to publish.

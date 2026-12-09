@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count.)
 
 | Function | File |
 |---|---|
@@ -418,6 +418,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `selectClient` | js/50-login-shell.js |
 | `sendPasswordReset` | js/95-admin.js |
 | `_sessCmp` | js/99-helpers.js |
+| `_sessCoverage` | js/80-session-entry.js |
 | `_sessHrsChange` | js/20-state-sessions.js |
 | `_sessionHasData` | js/20-state-sessions.js |
 | `_sessionPickerRows` | js/20-state-sessions.js |

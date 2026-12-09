@@ -384,6 +384,36 @@ function calcDtPct(id){
   if(el&&tot>0)el.textContent=Math.round(cor/tot*100)+'%';
 }
 
+// v-DJ: ONE count of "targets with data" for the Session coverage bar (_updateCoverageBar, js/50) and the
+// End Session pop-up (confirmEndSession, js/20). It counts exactly what the Session screen shows: every active
+// target of an acquisition lesson (not mastered, not on hold, not stimuli) and one DT step per DT lesson. "Has
+// data" uses the same rules as saveSession (js/82): a typed number counts, including a tally of 0. Read only.
+function _sessCoverage(){
+  var total=0,done=0;
+  DB.lessons.filter(function(l){return l.clientId===selectedClientId&&!_stimOnlyLesson(l);}).forEach(function(l){
+    if(l.phase==='acquisition'){
+      (l.sds||[]).forEach(function(sd){(sd.targets||[]).filter(function(t){return t.status!=='mastered'&&t.status!=='on_hold'&&!_isStimT(t);}).forEach(function(t){
+        total++;
+        var id=l.id+'_'+sd.id+'_'+t.id,has=false;
+        if(t.dataType==='percent'){var e=document.getElementById('cor_'+id);has=!!(e&&e.value.trim()!=='');}
+        else if(t.dataType==='rating'){has=!!document.querySelector('.cpi-btn[data-id="rt_'+id+'"].rating-sel');}
+        else if(t.dataType==='tally'){var te=document.getElementById('tally_'+id);has=!!(te&&!isNaN(parseInt(te.value.trim())));}
+        else if(t.dataType==='ta'){has=!!document.querySelector('.cpi-btn[data-id^="ta_'+id+'_"].sel');}
+        else if(t.dataType==='checklist'){has=!!document.querySelector('.ft-btn[data-id="ft_'+id+'"].ft-sel');}
+        if(has)done++;
+      });});
+    } else if(l.phase==='dt'&&l.teachingStyle==='DTT'){
+      // the DT step box (renderDTSessionEntry): saved when First trial is tapped or Total trials is above 0
+      total++;
+      var did='dt_'+l.id;
+      var ft=document.querySelector('.cpi-btn[data-id="dtft_'+did+'"].sel');
+      var tot=parseInt((document.getElementById('dttot_'+did)||{}).value)||0;
+      if(ft||tot>0)done++;
+    }
+  });
+  return {total:total,done:done};
+}
+
 // ── Maintenance ──
 function renderMaintenanceEntry(lesson){
   const allTargets=lesson.sds.flatMap(sd=>sd.targets.filter(t=>t.status==='mastered'));

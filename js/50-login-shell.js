@@ -120,18 +120,7 @@ var _draftInputTimer=null;
 function _updateCoverageBar(){
   var fill=document.getElementById('cov-bar-fill'),lbl=document.getElementById('cov-bar-lbl');
   if(!fill||!lbl)return;
-  var lessons=DB.lessons.filter(function(l){return l.clientId===selectedClientId&&l.phase==='acquisition';});
-  var total=0,done=0;
-  lessons.forEach(function(l){(l.sds||[]).forEach(function(sd){(sd.targets||[]).filter(function(t){return t.status!=='mastered'&&t.status!=='on_hold'&&!_isStimT(t);}).forEach(function(t){
-    total++;
-    var id=l.id+'_'+sd.id+'_'+t.id,has=false;
-    if(t.dataType==='percent'){var e=document.getElementById('cor_'+id);has=!!(e&&e.value.trim()!=='');}
-    else if(t.dataType==='rating'){has=!!document.querySelector('.cpi-btn[data-id="rt_'+id+'"].rating-sel');}
-    else if(t.dataType==='tally'){var te=document.getElementById('tally_'+id);has=!!(te&&(parseInt(te.value)||0)>0);}
-    else if(t.dataType==='ta'){has=!!document.querySelector('.cpi-btn[data-id^="ta_'+id+'_"].sel');}
-    else if(t.dataType==='checklist'){has=!!document.querySelector('.ft-btn[data-id="ft_'+id+'"].ft-sel');}
-    if(has)done++;
-  });});});
+  var _c=_sessCoverage(),total=_c.total,done=_c.done; // v-DJ: same count as the End Session pop-up
   var pct=total?Math.round(done/total*100):0;
   fill.style.width=pct+'%';
   fill.style.background=pct>=100?'#4fa14a':(pct>0?'#e6a71f':'#e6e9ee');
