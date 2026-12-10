@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections.)
 
 | Function | File |
 |---|---|
@@ -566,6 +566,9 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssRtBody` | js/70-school-shadow.js |
 | `_ssRtLegend` | js/70-school-shadow.js |
 | `_ssRtTag` | js/70-school-shadow.js |
+| `_ssSec` | js/70-school-shadow.js |
+| `_ssGrp` | js/70-school-shadow.js |
+| `_ssHasFd` | js/70-school-shadow.js |
 | `_ssSave` | js/70-school-shadow.js |
 | `_ssSaveAll` | js/70-school-shadow.js |
 | `_ssSaveDayEdit` | js/70-school-shadow.js |

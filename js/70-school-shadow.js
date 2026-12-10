@@ -9,7 +9,7 @@ function _ssScale(t){var sc=(t&&t.scale)||{};var lo=(sc.min===0||sc.min==='0')?0
 function _ssIsData(v){return v==='C'||v==='P'||v==='-'||/^\d+$/.test(v||'');}
 function _ssCycle(isRt,lo,hi){var a=[''];if(isRt){for(var v=lo;v<=hi;v++)a.push(String(v));}else{a.push('C','P','-');}a.push('/');return a;}
 function _ssFace(isRt,v){
-  if(!v)return {c:'#c0c7ce',bg:'#ffffff',b:'#e1e5ea',t:'·',w:600};
+  if(!v)return {c:'#94a0ae',bg:'#f5f6f8',b:'#e6e9ee',t:'·',w:600}; // v-DR: grey like the 1:1 C / P / I buttons
   if(v==='/')return {c:'#6b7280',bg:'#eef1f4',b:'#d5dae1',t:'N/A',w:700};
   if(isRt)return {c:'#1b5f86',bg:'#e3f1fa',b:'#9ccbe6',t:v,w:700};
   var m=_ssCM(v)||_ssCM('/');return {c:m.c,bg:m.bg,b:m.b,t:_ssLbl(v),w:700};
@@ -37,7 +37,7 @@ function _ssLbl(v){return v==='/'?'N/A':(v==='-'?'−':(v||'·'));}
 function _ssCellHtml(tid,pid,v,active,tg){
   var rt=_ssIsRt(tg),sc=_ssScale(tg),f=_ssFace(rt,v);
   var at=' data-t="'+tid+'" data-p="'+pid+'" data-v="'+esc(v)+'" data-k="'+(rt?'r':'f')+'" data-lo="'+sc.min+'" data-hi="'+sc.max+'"';
-  var st='height:'+(active?'34':'30')+'px;width:100%;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:.84rem;background:'+f.bg+';color:'+f.c+';border:1px solid '+f.b+';font-weight:'+f.w;
+  var st='height:'+(active?'40':'32')+'px;width:100%;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:.95rem;background:'+f.bg+';color:'+f.c+';border:1px solid '+f.b+';font-weight:'+f.w;
   if(!active)return '<div class="ss-cell"'+at+' style="display:flex"><div style="'+st+'">'+esc(f.t)+'</div></div>';
   return '<div class="ss-cell"'+at+' style="display:flex"><button type="button" onclick="_ssPick(this)" style="'+st+';cursor:pointer;padding:0">'+esc(f.t)+'</button></div>';
 }
@@ -759,8 +759,8 @@ function renderSchoolShadowTab(){
   // v-DG: shared notes look (add box on top, newest on top, scroll box); add/edit/delete handlers unchanged
   var _ssNoteCards=_noteFeed((ss.notes||[]).map(function(nn,k){return {n:nn,i:k,tag:nn.role?'<span>('+esc(nn.role)+')</span>':'',btns:_canSSNote?_nfBtns('_ssNoteEdit(\''+nn.id+'\')','_ssDelNoteAsk(\''+nn.id+'\')'):''};}),{tone:'ss'});
   var _ssNoteAdd=_canSSNote?_noteAddBox('ssn-note-in','Overlap overview / recommendations for the team...','onclick="_ssAddNote()"'):'';
-  h+='<div class="card"><div class="section-title">📝 Supervisor observation notes</div>'+_ssNoteAdd+_ssNoteCards+'</div>';
-  h+=_ssRecsCard(ss)+_ssSubjCard(ss);
+  // v-DR: the pieces are collected first, then laid out in sections per role (see the end of this function)
+  var _obsH='<div class="card"><div class="section-title">📝 Supervisor observation notes</div>'+_ssNoteAdd+_ssNoteCards+'</div>',_recH=_ssRecsCard(ss),_subjH=_ssSubjCard(ss),_setupH='';
   if(canSetup){
     var ttHead='<div style="display:grid;grid-template-columns:'+ttGtc+';gap:6px;margin-bottom:6px;font-size:.72rem;font-weight:700;color:#234b63"><span style="text-align:center">Time</span>'+_SS_DAYS.map(function(d){return '<span style="text-align:center">'+_SS_DAYLABEL[d].slice(0,3)+'</span>';}).join('')+'<span></span></div>';
     var rows=slots.map(function(s){var subs=_SS_DAYS.map(function(d){return '<input type="text" data-day="'+d+'" data-slot="'+s.id+'" value="'+esc((ss.grid[d]||{})[s.id]||'')+'" onchange="_ssGridSet(this)" placeholder="—" style="width:100%;font-size:.8rem;padding:4px 6px;box-sizing:border-box">';}).join('');return '<div style="display:grid;grid-template-columns:'+ttGtc+';gap:6px;align-items:center;margin-bottom:6px"><input type="text" data-id="'+s.id+'" value="'+esc(s.time||'')+'" onchange="_ssSlotTime(this)" placeholder="8:00" style="width:100%;font-size:.8rem;padding:4px 6px;text-align:center;box-sizing:border-box">'+subs+'<button type="button" data-id="'+s.id+'" onclick="_ssSlotDel(this)" style="color:#a3392b;background:none;border:none;cursor:pointer;font-size:.9rem">✕</button></div>';}).join('');
@@ -769,11 +769,11 @@ function renderSchoolShadowTab(){
     var _ssBtns=function(id,st,editFn,statFn,delFn){var b='<button type="button" title="Edit" data-id="'+id+'" onclick="'+editFn+'(this.dataset.id)" style="background:none;border:none;cursor:pointer;font-size:.85rem">✏</button>';if((st||'active')==='active'){b+='<button type="button" title="Mastered" data-id="'+id+'" data-st="mastered" onclick="'+statFn+'(this)" style="color:#2f6b2c;background:none;border:none;cursor:pointer;font-size:.85rem">✓</button><button type="button" title="Hold" data-id="'+id+'" data-st="on_hold" onclick="'+statFn+'(this)" style="color:#8a6410;background:none;border:none;cursor:pointer;font-size:.85rem">⏸</button>';}else{b+='<button type="button" title="Reactivate" data-id="'+id+'" data-st="active" onclick="'+statFn+'(this)" style="color:#1f8ec4;background:none;border:none;cursor:pointer;font-size:.85rem">↺</button>';}b+='<button type="button" title="Delete" data-id="'+id+'" onclick="'+delFn+'(this)" style="color:#a3392b;background:none;border:none;cursor:pointer;font-size:.85rem">✕</button>';return b;};
     var tgtChips=targets.map(function(t){var st=t.status||'active';return '<div style="display:flex;align-items:center;gap:6px;background:#f5f6f8;border:1px solid #eef1f4;border-radius:6px;padding:4px 10px;margin-bottom:6px"><span style="flex:1;font-size:.85rem">'+esc(t.name)+'</span>'+_ssRtTag(t)+_ssStBadge(st)+_ssBtns(t.id,st,'_ssTargetModal','_ssSetTargetStatus','_ssTargetDel')+'</div>';}).join('');
     var netChips=(ss.net||[]).map(function(nn){var st=nn.status||'active';return '<div style="display:flex;align-items:center;gap:6px;background:#f5f6f8;border:1px solid #eef1f4;border-radius:6px;padding:4px 10px;margin-bottom:6px"><span style="flex:1;font-size:.85rem"><b>'+esc(nn.name)+'</b>'+(nn.sd?'<span style="color:#6b7280"> · SD: '+esc(nn.sd)+'</span>':'')+'</span>'+_ssStBadge(st)+_ssBtns(nn.id,st,'_ssNetModal','_ssSetNetStatus','_ssNetDel')+'</div>';}).join('');
-    h+='<details class="card"'+(_ssSetupOpen?' open':'')+' ontoggle="_ssSetupOpen=this.open"><summary style="cursor:pointer;font-weight:700;font-size:.9rem">⚙ Timetable &amp; targets setup</summary>'
-      +'<div style="margin-top:10px"><div class="section-title">Weekly timetable</div><div style="overflow-x:auto"><div style="min-width:620px">'+ttHead+rows+'</div></div><button type="button" class="btn btn-xs btn-outline" style="margin-top:4px" onclick="_ssSlotAdd()">+ Add time row</button><p style="font-size:.72rem;color:var(--muted);margin-top:6px">Enter the time once on the left, then type each day’s subject. Blank = no class that period. Rows sort by time; morning/lunch/afternoon set from the time.</p></div>'
+    _setupH='<div class="card">'
+      +'<div><div class="section-title">Weekly timetable</div><div style="overflow-x:auto"><div style="min-width:620px">'+ttHead+rows+'</div></div><button type="button" class="btn btn-xs btn-outline" style="margin-top:4px" onclick="_ssSlotAdd()">+ Add time row</button><p style="font-size:.72rem;color:var(--muted);margin-top:6px">Enter the time once on the left, then type each day’s subject. Blank = no class that period. Rows sort by time; morning/lunch/afternoon set from the time.</p></div>'
       +'<div style="margin-top:14px"><div class="section-title">School targets (first trial or rating)</div>'+(tgtChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline" onclick="_ssTargetModal()">+ Add target</button></div>'
       +'<div style="margin-top:14px"><div class="section-title">NET targets (% correct)</div>'+(netChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No NET targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline" onclick="_ssNetModal()">+ Add NET target</button></div>'
-      +'</details>';
+      +'</div>';
   }
   // v-DL: a past day also shows the periods / targets / NET targets that have data that day (even if the timetable changed or the target is no longer active)
   const _dayCells=((ss.log&&ss.log[date])||{}).cells||{};const _dayNet=((ss.netLog&&ss.netLog[date])||{}).data||{};
@@ -784,7 +784,8 @@ function renderSchoolShadowTab(){
   var _recDates=Array.from(new Set([].concat(Object.keys(ss.log||{}),Object.keys(ss.netLog||{})))).filter(Boolean).sort().reverse();
   var _recBy=(entry&&entry.tx)?('<span style="font-size:.72rem;color:#234b63;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 9px;white-space:nowrap">✎ Recorded by '+esc((''+entry.tx).split(' ')[0])+(entry.edBy?(' \u00b7 edited by '+esc((''+entry.edBy).split(' ')[0])):'')+'</span>'):'';
   var _dpick=(!active&&!editing)?('<div class="no-print" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><input type="date" value="'+date+'" max="'+_todayStr+'" onchange="_ssSetViewDate(this.value)" style="width:auto;font-size:.8rem;padding:2px 6px">'+(_recDates.length?('<select onchange="if(this.value)_ssSetViewDate(this.value)" style="width:auto;font-size:.78rem;padding:2px 6px"><option value="">Recorded days\u2026</option>'+_recDates.map(function(dk){return '<option value="'+dk+'"'+(dk===date?' selected':'')+'>'+esc(fmtDateShort(dk))+((ss.log&&ss.log[dk]&&ss.log[dk].tx)?(' \u00b7 '+esc((''+ss.log[dk].tx).split(' ')[0])):'')+'</option>';}).join('')+'</select>'):'')+((date!==_todayStr)?'<button type="button" class="btn btn-xs btn-outline" onclick="_ssSetViewDate(\'\')">Today</button>':'')+'</div>'):'';
-  h+='<div class="card" id="ss-daylog"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0">Daily log</div>'+_recBy+'<span style="font-size:.85rem;font-weight:600;color:#234b63">'+(_SS_DAYLABEL[wd]||wd)+', '+fmtDateShort(date)+'</span></div>'+_dpick;
+  var _head=h;h='';
+  h+='<div class="card" id="ss-daylog"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:'+(_recBy?'10':'0')+'px"><div style="flex:1"></div>'+_recBy+'</div>'+_dpick;
   if(editing)h+='<div class="no-print" style="background:#fff7e0;border:1px solid #f0d58a;color:#7a5a00;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">\u270f <b>Editing '+fmtDateShort(date)+'</b>. Tap boxes or change NET numbers below, then press <b>Save changes</b>. Only what you change is updated.'+_ssEditBtns()+'</div>';
   else if(!active&&date!==_todayStr)h+='<div class="no-print" style="background:#eef6fb;border:1px solid #cfe6f5;color:#234b63;border-radius:8px;padding:6px 10px;font-size:.8rem;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1">Viewing '+fmtDateShort(date)+' \u2014 past day, read only.</span>'+((!_sess.started&&_ssCanEditDay(date)&&_ssDayHasData(date))?'<button type="button" class="btn btn-xs btn-outline" onclick="_ssGridEditGo(\''+date+'\')">\u270f Edit this day</button>':'')+'</div>';
   if(!active&&!editing)h+='<div style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">'+(_isTherapist?'▶ Start a session with Type = School Shadow to record data. You can still review below.':((['supervisor','director'].includes(currentUser.role)&&(!isViewOnly()||_coverMode(selectedClientId)==='record'))?'▶ To record school shadow data, press Start Session (as therapist) and choose Shadow. You can still review below.':'👁 Read only — school shadow data is recorded by therapists during a School Shadow session.'))+'</div>';
@@ -809,20 +810,52 @@ function renderSchoolShadowTab(){
     else if(editing)h+=_ssEditBtns();
   }
   h+='</div>';
-  h+=_ssSchoolNotesCard(ss);
+  var _dayH=h;h='';var _tnH=_ssSchoolNotesCard(ss);
   var _netToday=(ss.netLog&&ss.netLog[date])?(ss.netLog[date].data||{}):{};
   var _netBy=(ss.netLog&&ss.netLog[date]&&ss.netLog[date].tx)?(' <span style="font-size:.7rem;color:#234b63;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:1px 8px;font-weight:600;white-space:nowrap;vertical-align:middle">\u270e '+esc((''+ss.netLog[date].tx).split(' ')[0])+'</span>'):'';
-  h+='<div class="card"><div class="section-title">NET targets (% correct) — '+(_SS_DAYLABEL[wd]||wd)+_netBy+'</div>';
+  h+='<div class="card"><div class="section-title">'+(_SS_DAYLABEL[wd]||wd)+', '+fmtDateShort(date)+_netBy+'</div>';
   if(!activeNet.length){h+='<p style="color:var(--muted);font-size:.85rem">'+((ss.net||[]).length?'No active NET targets — all mastered or on hold.':'No NET targets yet.'+(canSetup?' Add them in setup above.':''))+'</p>';}
   else{
-    var _netCards=activeNet.map(function(nn){var d=_netToday[nn.id]||{};var ea=_cellsOn?('<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Correct <input class="ssn-c" data-id="'+nn.id+'" type="number" min="0" value="'+(d.c!=null?d.c:'')+'" oninput="_ssNetCalc(this)" style="width:64px"></label><span style="color:#c0c7ce">/</span><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Total <input class="ssn-t" data-id="'+nn.id+'" type="number" min="0" value="'+(d.t!=null?d.t:'')+'" oninput="_ssNetCalc(this)" style="width:64px"></label><span style="margin-left:auto;font-size:.85rem;font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:3px 12px;white-space:nowrap">= <span id="ssn-p-'+nn.id+'">'+(d.pct!=null?d.pct+'%':'–')+'</span></span></div>'):('<div style="font-size:.82rem;color:#374151">'+(d.pct!=null?('<span style="font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 11px">'+d.pct+'% correct</span> <span style="color:#6b7280;margin-left:4px">'+d.c+' of '+d.t+'</span>'):'<span style="color:var(--muted)">no entry yet</span>')+'</div>');var _graph=(function(){var pts=Object.keys(ss.netLog||{}).sort().map(function(dk){var dd=(ss.netLog[dk].data||{})[nn.id];return (dd&&dd.pct!=null)?{date:dk,y:dd.pct}:null;}).filter(Boolean);return pts.length?('<div style="margin-top:10px;border-top:1px solid #f2f4f6;padding-top:8px"><div style="font-size:.68rem;color:#94a0ae;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px">Trend · % correct over time</div>'+_svgChart(pts,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:80,color:'#1f8ec4'})+'<div style="font-size:.68rem;color:#6b7280;margin-top:2px"><span style="color:#22c55e;font-weight:700">– –</span> 80% mastery</div></div>'):'';})();return '<div style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:10px;overflow:hidden"><div style="background:#f7f9fb;border-bottom:1px solid #eef1f4;padding:8px 12px"><div style="font-weight:700;font-size:.9rem">'+esc(nn.name)+'</div>'+(nn.sd?'<div style="font-size:.74rem;color:#6b7280;margin-top:2px">SD: '+esc(nn.sd)+(nn.r?' · R: '+esc(nn.r):'')+'</div>':'')+'</div><div style="padding:10px 12px">'+_ssNotesBlock(ss,nn,'net')+ea+_graph+'</div></div>';}).join('');
+    var _netCards=activeNet.map(function(nn){var d=_netToday[nn.id]||{};var ea=_cellsOn?('<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Correct <input class="ssn-c" data-id="'+nn.id+'" type="number" min="0" value="'+(d.c!=null?d.c:'')+'" oninput="_ssNetCalc(this)" style="width:64px"></label><span style="color:#c0c7ce">/</span><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Total <input class="ssn-t" data-id="'+nn.id+'" type="number" min="0" value="'+(d.t!=null?d.t:'')+'" oninput="_ssNetCalc(this)" style="width:64px"></label><span style="margin-left:auto;font-size:.85rem;font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:3px 12px;white-space:nowrap">= <span id="ssn-p-'+nn.id+'">'+(d.pct!=null?d.pct+'%':'–')+'</span></span></div>'):('<div style="font-size:.82rem;color:#374151">'+(d.pct!=null?('<span style="font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 11px">'+d.pct+'% correct</span> <span style="color:#6b7280;margin-left:4px">'+d.c+' of '+d.t+'</span>'):'<span style="color:var(--muted)">no entry yet</span>')+'</div>');var _graph=(function(){var pts=Object.keys(ss.netLog||{}).sort().map(function(dk){var dd=(ss.netLog[dk].data||{})[nn.id];return (dd&&dd.pct!=null)?{date:dk,y:dd.pct}:null;}).filter(Boolean);return pts.length?('<div style="margin-top:10px;border-top:1px solid #f2f4f6;padding-top:8px"><div style="font-size:.68rem;color:#94a0ae;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px">Trend · % correct over time</div>'+_svgChart(pts,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:80,color:'#1f8ec4'})+'<div style="font-size:.68rem;color:#6b7280;margin-top:2px"><span style="color:#22c55e;font-weight:700">– –</span> 80% mastery</div></div>'):'';})();return '<div style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:10px;overflow:hidden"><div class="ss-sdh"><div style="font-weight:700;font-size:.9rem;color:#234b63">'+esc(nn.name)+'</div>'+(nn.sd?'<div style="font-size:.74rem;color:#6b7280;margin-top:2px">SD: '+esc(nn.sd)+(nn.r?' · R: '+esc(nn.r):'')+'</div>':'')+'</div><div style="padding:10px 12px">'+_ssNotesBlock(ss,nn,'net')+ea+_graph+'</div></div>';}).join('');
     h+=_netCards;if(active)h+='<button type="button" class="btn btn-primary" style="margin-top:6px" onclick="_ssSaveAll()">Save NET</button>';else if(editing)h+=_ssEditBtns();
   }
   h+=_ssStatusLists(ss.net,'net');
   h+='</div>';
-  if(active)h+='<div class="card"><div class="section-title">📝 Session note (for the team)</div><p style="font-size:.76rem;color:var(--muted);margin:0 0 6px">A note about today’s shadow — saved to Team Notes when you End &amp; Save.</p><textarea id="ss-sess-notes" rows="3" placeholder="How today went, anything the team should know..." style="font-size:.84rem" oninput="var _st=getSessState();_st._ssNote=this.value;setSessState(_st);">'+esc((getSessState()._ssNote)||'')+'</textarea></div>';
-  h+=_ssChecklist(ss);
-  h+=_ssMonthlyOverview(ss);
+  var _netH=h;h='';
+  if(active)h+='<div class="card"><p style="font-size:.76rem;color:var(--muted);margin:0 0 6px">A note about today’s shadow — saved to Team Notes when you End &amp; Save.</p><textarea id="ss-sess-notes" rows="3" placeholder="How today went, anything the team should know..." style="font-size:.84rem" oninput="var _st=getSessState();_st._ssNote=this.value;setSessState(_st);">'+esc((getSessState()._ssNote)||'')+'</textarea></div>';
+  var _sessH=h;h=_head;
+  // v-DR: one screen per role (look and order only; who may write what is unchanged)
+  var _sup=['admin','supervisor','director'].includes(currentUser.role)&&!_ssTxMode();
+  var _sv=getSupState();var _visit=!!(_sv&&_sv.started&&_sv.clientId===selectedClientId);
+  var m=_sup?(_visit?'sv':'s'):(active?'tl':'t');
+  var _sn=[].concat(ss.notes||[],_ssMapList(ss.recs)).map(function(x){return x&&x.date;}).filter(Boolean).sort();
+  var _snR=_sn.length?(_sn.length+' note'+(_sn.length!==1?'s':'')+' \u00b7 latest '+fmtDateShort(_sn[_sn.length-1])):'No notes yet';
+  var _dayT=(active||editing)?'\u270f School day \u2014 tap the boxes':'\uD83D\uDCC5 Daily log';
+  var _dayR=(_SS_DAYLABEL[wd]||wd)+', '+fmtDateShort(date);
+  var _subj=_ssSec('subj',m,'\uD83D\uDCDA Observation notes by subject','',_subjH,m==='sv',true);
+  var _prog=_ssSec('chk',m,'\uD83D\uDCCB School checklist','',_ssChecklist(ss),m!=='tl',true)+_ssSec('mo',m,'\uD83D\uDCCA Monthly overview','',_ssMonthlyOverview(ss),m!=='tl',true);
+  if(_sup){
+    h+=_ssSec('sup',m,'\uD83D\uDCA1 From the supervisor',_snR,_obsH+_recH,true,false,_ssHasFd(['ssn-note-in','ss-rec-in']));
+    h+=_ssSec('setup',m,'\u2699 Timetable &amp; targets setup','',_setupH,true);
+    h+=_ssSec('tn',m,'\uD83D\uDDD2 School target notes','',_tnH,false,true);
+    h+=_ssGrp('School days',_ssSec('day',m,_dayT,_dayR,_dayH,false,false,editing)+_ssSec('net',m,'\uD83C\uDFAF NET targets (% correct)','',_netH,false,false,editing));
+  }else{
+    h+=_ssSec('sup',m,'\uD83D\uDCA1 From the supervisor',_snR+' \u00b7 read only',_obsH+_recH+_tnH,false);
+    h+=_ssGrp(active?('Today \u00b7 '+_dayR):'School days',_ssSec('day',m,_dayT,active?'':_dayR,_dayH,true,false,editing)+_ssSec('net',m,'\uD83C\uDFAF NET targets (% correct)','',_netH,true,false,editing)+_ssSec('sess',m,'\uD83D\uDCDD Session note (for the team)','',_sessH,true,true));
+  }
+  h+=_ssGrp('Notes by subject',_subj);
+  h+=_ssGrp('Progress',_prog);
   h+='</div>';
   return h;
 }
+// v-DR: School Shadow sections look like the 1:1 lesson cards (blue bar, open / close). Open state is kept per screen (m) while the app is open.
+var _ssSecOpen={};
+function _ssSec(k,m,title,right,body,def,one,force){
+  if(!body)return '';var key=m+':'+k;var op=force?true:((key in _ssSecOpen)?_ssSecOpen[key]:def);
+  return '<details class="ss-sec'+(one?' ss-one':'')+'" data-k="'+key+'"'+(op?' open':'')+' ontoggle="_ssSecOpen[this.dataset.k]=this.open"><summary class="ss-sh"><span class="det-arrow">\u25b6</span><span class="ss-st">'+title+'</span>'+(right?'<span class="ss-sr">'+esc(right)+'</span>':'')+'</summary><div class="ss-sb">'+body+'</div></details>';
+}
+function _ssGrp(t,secs){return secs?('<div class="ss-grp">'+esc(t)+'</div>'+secs):'';}
+function _ssHasFd(ids){try{return ids.some(function(id){return !!localStorage.getItem('care_fd:'+selectedClientId+':'+id);});}catch(e){return false;}} // a typed note waiting in a box: open its section
+// printing shows every section; the open / closed state comes back afterwards
+window.addEventListener('beforeprint',function(){Array.prototype.forEach.call(document.querySelectorAll('details.ss-sec:not([open])'),function(d){d.open=true;d.setAttribute('data-pc','1');});});
+window.addEventListener('afterprint',function(){Array.prototype.forEach.call(document.querySelectorAll('details.ss-sec[data-pc]'),function(d){d.removeAttribute('data-pc');d.open=false;});});
