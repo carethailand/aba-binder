@@ -326,16 +326,18 @@ function _ssRtAgg(ss,t,inRange){
 function _ssAvg(o){return o&&o.n?o.s/o.n:null;}
 function _ssAvgTxt(x){return x==null?'–':String(Math.round(x*10)/10);}
 function _ssRBar(label,avg,sc){var frac=sc.max>sc.min?Math.max(0,Math.min(1,(avg-sc.min)/(sc.max-sc.min))):0;return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:2px"><span>'+esc(label)+'</span><span style="font-weight:700;color:#1b5f86">'+_ssAvgTxt(avg)+' / '+sc.max+'</span></div><div style="height:8px;background:#eef1f4;border-radius:4px;overflow:hidden"><div style="height:8px;width:'+Math.round(frac*100)+'%;background:#9ccbe6;border-radius:4px"></div></div></div>';}
-function _ssRtBody(a,t,graphsOn){
+function _ssRtBody(a,t,graphsOn,compact){
   var sc=_ssScale(t);
-  var sRows=Object.keys(a.subj).sort(function(x,y){return _ssAvg(a.subj[y])-_ssAvg(a.subj[x]);}).map(function(n){return _ssRBar(n,_ssAvg(a.subj[n]),sc);}).join('');
-  var bRows=['Morning','Lunch','Afternoon'].filter(function(b){return a.bucket[b].n>0;}).map(function(b){return _ssRBar(b,_ssAvg(a.bucket[b]),sc);}).join('');
+  var _rb=compact?_ssRRow:_ssRBar;
+  var sRows=Object.keys(a.subj).sort(function(x,y){return _ssAvg(a.subj[y])-_ssAvg(a.subj[x]);}).map(function(n){return _rb(n,_ssAvg(a.subj[n]),sc);}).join('');
+  var bRows=['Morning','Lunch','Afternoon'].filter(function(b){return a.bucket[b].n>0;}).map(function(b){return _rb(b,_ssAvg(a.bucket[b]),sc);}).join('');
   var lo=null,lv=1e9;Object.keys(a.subj).forEach(function(n){var x=_ssAvg(a.subj[n]);if(x<lv){lv=x;lo=n;}});
   var lb=null,lbv=1e9;['Morning','Lunch','Afternoon'].forEach(function(b){if(a.bucket[b].n>0){var x=_ssAvg(a.bucket[b]);if(x<lbv){lbv=x;lb=b;}}});
   var ticks=[];for(var v=sc.min;v<=sc.max;v++)ticks.push(v);
   var h='';
   if(graphsOn&&a.days.length)h+=_svgChart(a.days,{min:sc.min,max:sc.max,ticks:ticks,color:'#1b6f9e'});
-  if(sRows||bRows)h+='<div style="-webkit-print-color-adjust:exact;print-color-adjust:exact;display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0;page-break-inside:avoid"><div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:#94a0ae;margin-bottom:6px">By subject</div>'+(sRows||'<p style="color:#94a0ae">—</p>')+'</div><div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:#94a0ae;margin-bottom:6px">By time of day</div>'+(bRows||'<p style="color:#94a0ae">—</p>')+'</div></div>';
+  if((sRows||bRows)&&compact)h+=_ssMoStack(sRows,bRows);
+  else if(sRows||bRows)h+='<div style="-webkit-print-color-adjust:exact;print-color-adjust:exact;display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0;page-break-inside:avoid"><div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:#94a0ae;margin-bottom:6px">By subject</div>'+(sRows||'<p style="color:#94a0ae">—</p>')+'</div><div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:#94a0ae;margin-bottom:6px">By time of day</div>'+(bRows||'<p style="color:#94a0ae">—</p>')+'</div></div>';
   if(lo||lb)h+='<p style="-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#faeeda;border:1px solid #FAC775;border-radius:6px;padding:4px 10px;color:#633806">Lowest: '+(lo?'<strong>'+esc(lo)+' ('+_ssAvgTxt(lv)+' / '+sc.max+')</strong>':'')+(lo&&lb?' &amp; ':'')+(lb?'<strong>'+lb+' ('+_ssAvgTxt(lbv)+' / '+sc.max+')</strong>':'')+'</p>';
   h+='<p style="font-size:.72rem;color:#6b7280;margin:4px 0 0">Scale: '+esc(_ssKeyTxt(t))+'</p>';
   return h;
@@ -675,6 +677,25 @@ function _ssStampStatus(t,st){
   else if(st==='on_hold'){t.heldDate=_workDate();t.heldKind=_workKind();}
   else if(st==='active'&&prev!=='active'){t.resumedDate=_workDate();t.resumedKind=_workKind();}
 }
+// v-DP: Monthly overview target cards: By subject on top, By time of day below, short one-line bars, each target opens / closes.
+var _ssMoOpen={};
+function _ssMoAll(open){document.querySelectorAll('details.ss-mo').forEach(function(d){d.open=open;_ssMoOpen[d.dataset.k]=open;});}
+function _ssRow(label,pct){
+  var col=pct>=80?'#3b6d11':pct>=50?'#BA7517':'#A32D2D';
+  var bg=pct>=80?'#C0DD97':pct>=50?'#FAC775':'#F09595';
+  return '<div style="display:grid;grid-template-columns:minmax(110px,170px) minmax(60px,1fr) 42px;align-items:center;gap:8px;font-size:.8rem;margin-bottom:4px"><span>'+esc(label)+'</span><div style="height:6px;background:#eef1f4;border-radius:3px;overflow:hidden"><div style="height:6px;width:'+pct+'%;background:'+bg+';border-radius:3px"></div></div><span style="text-align:right;font-weight:700;color:'+col+'">'+pct+'%</span></div>';
+}
+function _ssRRow(label,avg,sc){
+  var frac=sc.max>sc.min?Math.max(0,Math.min(1,(avg-sc.min)/(sc.max-sc.min))):0;
+  return '<div style="display:grid;grid-template-columns:minmax(110px,170px) minmax(60px,1fr) 48px;align-items:center;gap:8px;font-size:.8rem;margin-bottom:4px"><span>'+esc(label)+'</span><div style="height:6px;background:#eef1f4;border-radius:3px;overflow:hidden"><div style="height:6px;width:'+Math.round(frac*100)+'%;background:#9ccbe6;border-radius:3px"></div></div><span style="text-align:right;font-weight:700;color:#1b5f86">'+_ssAvgTxt(avg)+' / '+sc.max+'</span></div>';
+}
+function _ssMoStack(sRows,bRows){
+  var hd=function(t,top){return '<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:#94a0ae;margin:'+(top?'10px':'0')+' 0 4px">'+t+'</div>';};
+  return '<div style="max-width:460px">'+hd('By subject')+(sRows||'<p style="font-size:.75rem;color:var(--muted);margin:0">—</p>')+hd('By time of day',1)+(bRows||'<p style="font-size:.75rem;color:var(--muted);margin:0">—</p>')+'</div>';
+}
+function _ssMoCard(key,titleHtml,body){
+  return '<details class="ss-mo" data-k="'+esc(key)+'"'+(_ssMoOpen[key]===false?'':' open')+' ontoggle="_ssMoOpen[this.dataset.k]=this.open" style="border:1px solid #e6e9ee;border-radius:8px;padding:8px 12px;margin-bottom:10px"><summary style="cursor:pointer;font-weight:700;font-size:.9rem">'+titleHtml+'</summary><div style="margin-top:8px">'+body+'</div></details>';
+}
 function _ssMonthlyOverview(ss){
   if(!_ssMonth)_ssMonth=_todayLocal().slice(0,7);
   var mon=_ssMonth;
@@ -698,16 +719,17 @@ function _ssMonthlyOverview(ss){
   var diff=targets.map(function(t){
     var a=agg[t.id];if(a.overall.op===0)return '';
     var ov=_ssPctOf(a.overall);
-    var subjRows=Object.keys(a.subj).sort(function(x,y){return _ssPctOf(a.subj[y])-_ssPctOf(a.subj[x]);}).map(function(nm){return _ssBar(nm,_ssPctOf(a.subj[nm]));}).join('')||'<p style="font-size:.75rem;color:var(--muted)">—</p>';
-    var bkRows=['Morning','Lunch','Afternoon'].filter(function(b){return a.bucket[b].op>0;}).map(function(b){return _ssBar(b,_ssPctOf(a.bucket[b]));}).join('')||'<p style="font-size:.75rem;color:var(--muted)">—</p>';
+    var subjRows=Object.keys(a.subj).sort(function(x,y){return _ssPctOf(a.subj[y])-_ssPctOf(a.subj[x]);}).map(function(nm){return _ssRow(nm,_ssPctOf(a.subj[nm]));}).join('');
+    var bkRows=['Morning','Lunch','Afternoon'].filter(function(b){return a.bucket[b].op>0;}).map(function(b){return _ssRow(b,_ssPctOf(a.bucket[b]));}).join('');
     var hs=101,hSubj=null;Object.keys(a.subj).forEach(function(nm){var pp=_ssPctOf(a.subj[nm]);if(pp<hs){hs=pp;hSubj=nm;}});
     var hb=101,hBk=null;['Morning','Lunch','Afternoon'].forEach(function(b){if(a.bucket[b].op>0){var pp=_ssPctOf(a.bucket[b]);if(pp<hb){hb=pp;hBk=b;}}});
     var hardest=(hSubj||hBk)?'<div style="background:#faeeda;border:1px solid #FAC775;border-radius:6px;padding:6px 10px;font-size:.8rem;color:#633806;margin-top:8px">Hardest: '+(hSubj?'<b>'+esc(hSubj)+' ('+hs+'%)</b>':'')+(hSubj&&hBk?' &amp; ':'')+(hBk?'<b>'+hBk+' ('+hb+'%)</b>':'')+'</div>':'';
-    return '<div style="border:1px solid #e6e9ee;border-radius:8px;padding:10px 12px;margin-bottom:10px"><div style="font-weight:700;font-size:.9rem;margin-bottom:8px">'+esc(t.name)+' <span style="color:#1f8ec4">— '+ov+'%</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px"><div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:#94a0ae;margin-bottom:6px">By subject</div>'+subjRows+'</div><div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:#94a0ae;margin-bottom:6px">By time of day</div>'+bkRows+'</div></div>'+hardest+'</div>';
+    return _ssMoCard('ft_'+t.id,esc(t.name)+' <span style="color:#1f8ec4">— '+ov+'%</span>',_ssMoStack(subjRows,bkRows)+hardest);
   }).join('');
-  var rdiff=targets.filter(_ssIsRt).map(function(t){var a=_ssRtAgg(ss,t,function(d){return d.slice(0,7)===mon;});if(!a.all.n)return '';return '<div style="border:1px solid #e6e9ee;border-radius:8px;padding:10px 12px;margin-bottom:10px"><div style="font-weight:700;font-size:.9rem;margin-bottom:8px">'+esc(t.name)+' <span style="color:#1f8ec4">— average '+_ssAvgTxt(_ssAvg(a.all))+' / '+_ssScale(t).max+'</span></div>'+_ssRtBody(a,t,false)+'</div>';}).join('');
+  var rdiff=targets.filter(_ssIsRt).map(function(t){var a=_ssRtAgg(ss,t,function(d){return d.slice(0,7)===mon;});if(!a.all.n)return '';return _ssMoCard('rt_'+t.id,esc(t.name)+' <span style="color:#1f8ec4">— average '+_ssAvgTxt(_ssAvg(a.all))+' / '+_ssScale(t).max+'</span>',_ssRtBody(a,t,false,true));}).join('');
+  var _moHas=!!(diff||rdiff);
   if(!diff&&!rdiff)diff='<p style="font-size:.85rem;color:var(--muted)">No school-shadow data recorded for this month.</p>';
-  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0">📊 Monthly overview</div><input type="month" value="'+mon+'" onchange="_ssSetMonth(this.value)" style="width:auto"></div>'
+  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0">📊 Monthly overview</div>'+(_moHas?'<button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(true)">Open all</button><button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(false)">Close all</button>':'')+'<input type="month" value="'+mon+'" onchange="_ssSetMonth(this.value)" style="width:auto"></div>'
     +(diff?'<div class="section-title" style="font-size:.8rem">First-trial difficulty</div>'+diff:'')+(rdiff?'<div class="section-title" style="font-size:.8rem">Ratings — average</div>'+rdiff:'')
     +'</div>';
 }
