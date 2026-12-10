@@ -167,6 +167,8 @@ details.mastered-drop[open]>summary>.det-arrow{transform:rotate(90deg);}
 .nf-add .btn{white-space:nowrap;}
 /* the locked/view-only rule for .ss-tab buttons sets a white background; keep the Add button visible (it was white-on-white) */
 .session-locked .ss-tab .nf-add .btn-primary,.view-only-mode .ss-tab .nf-add .btn-primary{background:#ec5f92;color:#fff;}
+/* v-DL: the Save changes button of a School day being edited (no session runs while editing) */
+.session-locked .ss-tab .ss-edit-btns .btn-primary,.view-only-mode .ss-tab .ss-edit-btns .btn-primary{background:#ec5f92;color:#fff;}
 @media print{.nf-box{max-height:none;overflow:visible;border:none;padding:0;}.nf-item{page-break-inside:avoid;}}
 /* Table */
 table{width:100%;border-collapse:collapse;font-size:.85rem;}

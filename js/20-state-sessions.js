@@ -230,7 +230,11 @@ async function seAddBIPLog(sessDate){
     if(!_h){toast('Type the session hours first, so the rate per hour is right','error',6000);return;}
     _rate=Math.round(_c/_h*10)/10;
   }
-  const entry={id:uid(),clientId:selectedClientId,bipId:bip.id,date:sessDate,function:func,count:_c,duration:duration,avgDuration:avgDuration,rate:_rate,notes:(notesEl&&notesEl.value.trim())||'',setting:setting,txId:currentUser.id,txName:currentUser.name};
+  // v-DL: a missed entry belongs to the session it is added to (its therapist), so it is not marked "different session"
+  // and its rate follows that session's hours; who added it is kept in the note when it was someone else.
+  const _own=!_sess||!_sess.txId||_sess.txId===currentUser.id;
+  const _nTxt=(notesEl&&notesEl.value.trim())||'';
+  const entry={id:uid(),clientId:selectedClientId,bipId:bip.id,date:sessDate,function:func,count:_c,duration:duration,avgDuration:avgDuration,rate:_rate,notes:_own?_nTxt:(_nTxt+(_nTxt?' ':'')+'(added later by '+currentUser.name+')'),setting:setting,txId:_own?currentUser.id:_sess.txId,txName:_own?currentUser.name:(_sess.txName||currentUser.name)};
   const r=await sbUpsert('behaviors',_bipRow(entry));
   if(r===null){toast('⚠ Save failed — check connection','error',5000);return;}
   if(!DB.behaviors)DB.behaviors=[];
@@ -281,6 +285,15 @@ function editLastSession(kind){
   }
 }
 
+// v-DL: in Edit School day, the grid boxes / NET numbers are changed on the School Shadow tab (_ssGridEditGo, js/70)
+function _seSchoolGridBlock(sess){
+  var c=(DB.clients||[]).find(function(x){return x.id===sess.clientId;});var ss=(c&&c.schoolShadow)||{};
+  var cl=(((ss.log||{})[sess.date])||{}).cells||{},dt=(((ss.netLog||{})[sess.date])||{}).data||{};
+  var has=Object.keys(cl).some(function(k){return !!cl[k];})||Object.keys(dt).length>0;
+  if(!has)return '<div style="font-size:.76rem;color:var(--muted);background:#f5f6f8;border-radius:6px;padding:6px 10px;margin-bottom:8px">No School grid boxes or NET numbers were saved for this day.</div>';
+  var can=typeof _ssCanEditDay==='function'&&_ssCanEditDay(sess.date);
+  return '<div style="background:#f0faed;border:1px solid #cfe9c9;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:180px;font-size:.8rem;color:#2f6b2c">\uD83C\uDFEB The School grid boxes and NET numbers are changed on the School Shadow tab.'+(can?' Save any changes in this window first.':' Only a supervisor or the therapist who recorded the day can change them.')+'</div>'+(can?'<button class="btn btn-sm btn-outline" onclick="_ssGridEditGo(\''+sess.date+'\')">✏ Edit grid &amp; NET</button>':'')+'</div>';
+}
 function _doEditSession(sess){
   // Non-destructive inline editor — shows session data in a modal, saves back via upsert
   const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId).slice().sort((a,b)=>a.name.localeCompare(b.name));
@@ -386,7 +399,7 @@ function _doEditSession(sess){
     +'</div>'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><label style="font-size:.85rem;font-weight:600">Session time (hrs)</label><input type="number" class="se-sess-time" step=".5" min=".5" max="12" value="'+(sess.sessTime||4)+'" style="width:70px"></div>'
     // v-DK: a School day shows hours, its School BIP logs and notes (lesson rows only for an OLD-style School session, setting 'school', that has lesson data)
-    +((_sessIsSchool(sess)&&!(sess.setting==='school'&&_sessionHasData(sess)))?'<div style="font-size:.76rem;color:var(--muted);background:#f5f6f8;border-radius:6px;padding:6px 10px;margin-bottom:8px">The School grid boxes and NET numbers of a past day can\u2019t be changed here yet.</div>':buildLessonRows(sess))
+    +((_sessIsSchool(sess)&&!(sess.setting==='school'&&_sessionHasData(sess)))?_seSchoolGridBlock(sess):buildLessonRows(sess))
     +'<div id="se-bip-section" data-sess-id="'+sess.id+'">'
     +buildBIPRows(sess)
     +'</div>'

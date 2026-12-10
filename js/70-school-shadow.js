@@ -1,6 +1,6 @@
 const _SS_DAYS=['mon','tue','wed','thu','fri'];
 const _SS_DAYLABEL={mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday'};
-var _ssDate='';var _ssViewDate='';var _ssSetupOpen=true;var _ssMonth='';
+var _ssDate='';var _ssViewDate='';var _ssEditDay=null;var _ssSetupOpen=true;var _ssMonth='';
 const _SS_CODES=[['C','C'],['P','P'],['-','−'],['/','N/A']];
 // v-CX: School Shadow RATING targets (t.kind==='rating', t.scale={min:0|1,max,labels}). A target's type and scale never change after it is created.
 // A rating cell stores the number as text ('0'..'5'); '/' = N/A; '' = not recorded. 0 is a real rating and counts as data.
@@ -41,11 +41,11 @@ function _ssCellHtml(tid,pid,v,active,tg){
   if(!active)return '<div class="ss-cell"'+at+' style="display:flex"><div style="'+st+'">'+esc(f.t)+'</div></div>';
   return '<div class="ss-cell"'+at+' style="display:flex"><button type="button" onclick="_ssPick(this)" style="'+st+';cursor:pointer;padding:0">'+esc(f.t)+'</button></div>';
 }
-function _ssDraftKey(){return 'care_ss_draft:'+(typeof selectedClientId!=='undefined'&&selectedClientId||'')+':'+_ssDate;}
+function _ssDraftKey(){if(_ssEditOn())return _ssEditKey(selectedClientId,_ssDate);return 'care_ss_draft:'+(typeof selectedClientId!=='undefined'&&selectedClientId||'')+':'+_ssDate;}
 function _ssApplyCellValue(cell,v){try{var rt=cell.dataset.k==='r';v=v||'';if(v&&_ssCycle(rt,+cell.dataset.lo,+cell.dataset.hi).indexOf(v)<0)return;cell.dataset.v=v;var f=_ssFace(rt,v);var b=cell.querySelector('button');if(b){b.textContent=f.t;b.style.background=f.bg;b.style.color=f.c;b.style.borderColor=f.b;b.style.fontWeight=f.w;}}catch(e){}}
-function _ssSaveShadowDraft(){try{if(!(typeof _ssCanRecord==='function'&&_ssCanRecord()))return;var grid=document.getElementById('ss-grid');var hasNet=document.querySelector('.ssn-c');if(!grid&&!hasNet)return;var d={cells:{},net:{}};if(grid){document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){d.cells[b.dataset.t+'_'+b.dataset.p]=b.dataset.v||'';});}if(hasNet){document.querySelectorAll('.ssn-c').forEach(function(cel){var id=cel.dataset.id;var t=document.querySelector('.ssn-t[data-id="'+id+'"]');d.net[id]={c:(cel.value||''),t:(t?(t.value||''):'')};});}try{localStorage.setItem(_ssDraftKey(),JSON.stringify(d));}catch(e){}}catch(e){}}
+function _ssSaveShadowDraft(){try{if(!((typeof _ssCanRecord==='function'&&_ssCanRecord())||_ssEditOn()))return;var grid=document.getElementById('ss-grid');var hasNet=document.querySelector('.ssn-c');if(!grid&&!hasNet)return;var d={cells:{},net:{}};if(grid){document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){d.cells[b.dataset.t+'_'+b.dataset.p]=b.dataset.v||'';});}if(hasNet){document.querySelectorAll('.ssn-c').forEach(function(cel){var id=cel.dataset.id;var t=document.querySelector('.ssn-t[data-id="'+id+'"]');d.net[id]={c:(cel.value||''),t:(t?(t.value||''):'')};});}try{localStorage.setItem(_ssDraftKey(),JSON.stringify(d));}catch(e){}}catch(e){}}
 function _ssClearShadowDraft(){try{localStorage.removeItem(_ssDraftKey());}catch(e){}}
-function _ssRestoreShadowDraft(){try{var grid=document.getElementById('ss-grid');var netc=document.querySelector('.ssn-c');var editable=(grid&&grid.querySelector('button'))||netc;if(!editable)return;var raw=null;try{raw=localStorage.getItem(_ssDraftKey());}catch(e){}if(!raw)return;var d=null;try{d=JSON.parse(raw);}catch(e){return;}if(!d)return;if(grid&&grid.querySelector('button')&&d.cells){document.querySelectorAll('#ss-grid .ss-cell').forEach(function(cell){var k=cell.dataset.t+'_'+cell.dataset.p;if(Object.prototype.hasOwnProperty.call(d.cells,k)&&d.cells[k]!==(cell.dataset.v||'')){_ssApplyCellValue(cell,d.cells[k]);}});try{_ssRecalc();}catch(e){}}if(netc&&d.net){Object.keys(d.net).forEach(function(id){var c=document.querySelector('.ssn-c[data-id="'+id+'"]');var t=document.querySelector('.ssn-t[data-id="'+id+'"]');var dv=d.net[id]||{};if(c&&dv.c!=null&&dv.c!==''&&(''+(c.value||''))===''){c.value=dv.c;}if(t&&dv.t!=null&&dv.t!==''&&(''+(t.value||''))===''){t.value=dv.t;}if(c&&typeof _ssNetCalc==='function'){try{_ssNetCalc(c);}catch(e){}}});}}catch(e){}}
+function _ssRestoreShadowDraft(){try{var grid=document.getElementById('ss-grid');var netc=document.querySelector('.ssn-c');var editable=(grid&&grid.querySelector('button'))||netc;if(!editable)return;var raw=null;try{raw=localStorage.getItem(_ssDraftKey());}catch(e){}if(!raw)return;var d=null;try{d=JSON.parse(raw);}catch(e){return;}if(!d)return;if(grid&&grid.querySelector('button')&&d.cells){document.querySelectorAll('#ss-grid .ss-cell').forEach(function(cell){var k=cell.dataset.t+'_'+cell.dataset.p;if(Object.prototype.hasOwnProperty.call(d.cells,k)&&d.cells[k]!==(cell.dataset.v||'')){_ssApplyCellValue(cell,d.cells[k]);}});try{_ssRecalc();}catch(e){}}if(netc&&d.net){Object.keys(d.net).forEach(function(id){var c=document.querySelector('.ssn-c[data-id="'+id+'"]');var t=document.querySelector('.ssn-t[data-id="'+id+'"]');var dv=d.net[id]||{};if(_ssEditOn()){if(c&&dv.c!=null)c.value=dv.c;if(t&&dv.t!=null)t.value=dv.t;}else{if(c&&dv.c!=null&&dv.c!==''&&(''+(c.value||''))===''){c.value=dv.c;}if(t&&dv.t!=null&&dv.t!==''&&(''+(t.value||''))===''){t.value=dv.t;}}if(c&&typeof _ssNetCalc==='function'){try{_ssNetCalc(c);}catch(e){}}});}}catch(e){}}
 document.addEventListener('input',function(ev){try{var el=ev.target;if(el&&el.classList&&(el.classList.contains('ssn-c')||el.classList.contains('ssn-t')))_ssSaveShadowDraft();}catch(e){}},true);
 function _ssPick(btn){var cell=btn.parentNode;var rt=cell.dataset.k==='r';var seq=_ssCycle(rt,+cell.dataset.lo,+cell.dataset.hi);var i=seq.indexOf(cell.dataset.v||'');_ssApplyCellValue(cell,seq[(i+1)%seq.length]);_ssRecalc();_ssSaveShadowDraft();}
 function _ssDayTxt(vals,rt,hi){
@@ -113,6 +113,7 @@ function _ssCaptureAll(){
   // v-DB: a day with no boxes tapped / no NET numbers is NOT written (it could replace a day already saved).
   // Returns false when nothing was written, otherwise the save (a promise: true = database confirmed).
   if(!_ssCanRecord())return false;
+  if(_ssEditOn())return false; // v-DL: a past School day being edited is saved only by its own Save changes button
   var ss=_ssGet();var changed=false;
   if(document.getElementById('ss-grid')){var cells={};document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){if(b.dataset.v)cells[b.dataset.t+'_'+b.dataset.p]=b.dataset.v;});if(Object.keys(cells).length){ss.log[_ssDate]={tx:currentUser.name,cells:cells,ts:new Date().toISOString()};changed=true;}}
   if(document.querySelector('.ssn-c')){var day={};(ss.net||[]).forEach(function(nt){var c=parseFloat((document.querySelector('.ssn-c[data-id="'+nt.id+'"]')||{}).value);var t=parseFloat((document.querySelector('.ssn-t[data-id="'+nt.id+'"]')||{}).value);if(t>0&&c>=0){if(c>t)c=t;day[nt.id]={c:c,t:t,pct:Math.round(c/t*100)};}});if(Object.keys(day).length){ss.netLog[_ssDate]={tx:currentUser.name,data:day,ts:new Date().toISOString()};changed=true;}}
@@ -125,6 +126,79 @@ function _ssNetMissingTotal(){var miss=false;document.querySelectorAll('.ssn-c')
 // nothing was tapped in the meantime (the copy still equals what was saved).
 function _ssDraftSnap(){var k=_ssDraftKey(),v=null;try{v=localStorage.getItem(k);}catch(e){}return {k:k,v:v};}
 function _ssClearDraftIfSaved(sn){try{if(!sn||sn.v===null)return;if(localStorage.getItem(sn.k)===sn.v)localStorage.removeItem(sn.k);}catch(e){}}
+// ── v-DL: edit a past School day (grid boxes + NET numbers) on the School Shadow tab ──
+// Same people as the ✏ on the Program Checklist: supervisors/directors on any day (not view-only, not a limited
+// cover day); a therapist on a day they recorded. Never while a session runs on this device (End & Save reads
+// this screen). Only the boxes/NET rows shown are changed; everything else saved for that day is kept.
+// Unsaved edit taps are kept on the device under their own key (care_ss_edit:), never the live session's key.
+function _ssEditKey(cid,d){return 'care_ss_edit:'+(cid||'')+':'+(d||'');}
+function _ssEditOn(){var s=getSessState();return !!(_ssEditDay&&_ssEditDay.cid===selectedClientId&&_ssEditDay.date===_ssDate&&!(s&&s.started));}
+function _ssDayHasData(d){var ss=_ssGet();var cl=(((ss.log||{})[d])||{}).cells||{},dt=(((ss.netLog||{})[d])||{}).data||{};return Object.keys(cl).some(function(k){return !!cl[k];})||Object.keys(dt).length>0;}
+function _ssDayOwn(d){var ss=_ssGet();var me=currentUser||{};var lg=(ss.log||{})[d]||{},nl=(ss.netLog||{})[d]||{};if((lg.tx&&lg.tx===me.name)||(nl.tx&&nl.tx===me.name))return true;return (DB.sessions||[]).some(function(s){return s.clientId===selectedClientId&&s.date===d&&_sessIsSchool(s)&&(s.txId||'')===(me.id||'');});}
+function _ssCanEditDay(d){var r=currentUser&&currentUser.role;if(isViewOnly())return false;if(['supervisor','director'].includes(r))return !_coverSupLimited();if(['junior','senior'].includes(r))return _ssDayOwn(d);return false;}
+// ✏ on a School checklist day: open that day's Edit School day window (hours, School BIP logs, notes)
+function _ssEditDayOpen(d){
+  var list=(DB.sessions||[]).filter(function(s){return s.clientId===selectedClientId&&s.date===d&&_sessIsSchool(s);});
+  if(list.length===1){_doEditSession(list[0]);return;}
+  if(!list.length){_ssGridEditGo(d);return;}
+  modal('<div><h3 style="margin-bottom:4px">✏ Edit School day — '+esc(fmtDateShort(d))+'</h3><p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">More than one School Shadow session was saved on this day. Choose one to edit its hours, School BIP logs and notes.</p>'
+    +list.map(function(s){return '<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px"><div style="flex:1;font-size:.85rem"><b>'+esc(s.txName||'Unknown TX')+'</b>'+(s.sessTime?' · '+esc(String(s.sessTime))+'h':'')+'</div><button class="btn btn-sm btn-outline" onclick="closeModal();setTimeout(function(){_editSessById(\''+s.id+'\');},80)">Select</button></div>';}).join('')
+    +(_ssDayHasData(d)?'<button class="btn btn-sm btn-outline" style="margin-top:4px" onclick="_ssGridEditGo(\''+d+'\')">✏ Edit grid &amp; NET for this day</button>':'')
+    +'<div style="margin-top:12px;text-align:right"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+}
+function _ssGridEditGo(d){
+  var s=getSessState();
+  if(s&&s.started){modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">⚠️</div><h3 style="margin-bottom:8px">A session is running</h3><p style="color:var(--muted);margin-bottom:16px">End &amp; Save (or cancel) the session that is running on this device first, then edit past School days.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');return;}
+  if(!_ssCanEditDay(d)){toast('You can edit School days you recorded. Ask a supervisor to change other days.','error',5000);return;}
+  if(!_ssDayHasData(d)){toast('No School grid boxes or NET numbers were saved on this day.','error',5000);return;}
+  closeModal();
+  _ssEditDay={cid:selectedClientId,date:d};_ssViewDate=d;
+  if(selectedTab!=='schoolshadow')setTab('schoolshadow');else render();
+  setTimeout(function(){var el=document.getElementById('ss-daylog');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});},150);
+}
+function _ssEditBtns(){return '<div class="no-print ss-edit-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn btn-primary" onclick="_ssSaveDayEdit()">\uD83D\uDCBE Save changes</button><button type="button" class="btn btn-outline" onclick="_ssEditCancel()">Cancel</button></div>';}
+function _ssEditCancel(force){
+  if(!_ssEditDay){render();return;}
+  var k=_ssEditKey(_ssEditDay.cid,_ssEditDay.date),has=null;try{has=localStorage.getItem(k);}catch(e){}
+  if(has&&!force){modal('<div style="text-align:center;padding:10px"><h3 style="margin-bottom:8px">Discard your changes?</h3><p style="color:var(--muted);margin-bottom:16px">The boxes and NET numbers you changed for this day will not be saved.</p><div style="display:flex;gap:8px;justify-content:center"><button class="btn btn-outline" onclick="closeModal()">Keep editing</button><button class="btn btn-primary" style="background:#a3392b;border-color:#a3392b" onclick="closeModal();_ssEditCancel(true)">Discard changes</button></div></div>');return;}
+  try{localStorage.removeItem(k);}catch(e){}
+  _ssEditDay=null;render();
+}
+var _ssEditBusy=false;
+async function _ssSaveDayEdit(){
+  if(_ssEditBusy)return;
+  if(!_ssEditOn()){toast('Nothing to save.','error');return;}
+  var d=_ssEditDay.date,cid=_ssEditDay.cid;
+  if(!_ssCanEditDay(d)){toast('You can edit School days you recorded. Ask a supervisor to change other days.','error',5000);return;}
+  if(_ssNetMissingTotal()){modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">⚠️</div><h3 style="margin-bottom:8px">NET total missing</h3><p style="color:var(--muted);margin-bottom:16px">A NET target has <strong>Correct</strong> but no <strong>Total</strong>, so its % can’t be saved.<br>Add the Total (or clear the Correct box), then press Save changes again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');return;}
+  var ss=_ssGet();if(!ss.log)ss.log={};if(!ss.netLog)ss.netLog={};
+  var now=new Date().toISOString(),me=currentUser.name;
+  var oldL=ss.log[d]||null,oldN=ss.netLog[d]||null;
+  // start from everything saved for the day, then change only the boxes / NET rows on screen
+  var cells=Object.assign({},(oldL&&oldL.cells)||{});
+  document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){var k=b.dataset.t+'_'+b.dataset.p;if(b.dataset.v)cells[k]=b.dataset.v;else delete cells[k];});
+  var data=Object.assign({},(oldN&&oldN.data)||{});
+  document.querySelectorAll('.ssn-c').forEach(function(cel){var id=cel.dataset.id;var tEl=document.querySelector('.ssn-t[data-id="'+id+'"]');var cv=(''+(cel.value||'')).trim(),tv=tEl?(''+(tEl.value||'')).trim():'';if(cv===''&&tv===''){delete data[id];return;}var c=parseFloat(cv),t=parseFloat(tv);if(t>0&&c>=0){if(c>t)c=t;data[id]={c:c,t:t,pct:Math.round(c/t*100)};}});
+  var J=JSON.stringify;
+  var cellsCh=J(cells)!==J((oldL&&oldL.cells)||{}),netCh=J(data)!==J((oldN&&oldN.data)||{});
+  if(!cellsCh&&!netCh){try{localStorage.removeItem(_ssEditKey(cid,d));}catch(e){}_ssEditDay=null;toast('No changes to save.');render();return;}
+  // keep who recorded the day; add who edited it
+  if(cellsCh)ss.log[d]=Object.assign({},oldL||{tx:me,ts:now},{cells:cells,edBy:me,edAt:now});
+  if(netCh)ss.netLog[d]=Object.assign({},oldN||{tx:me,ts:now},{data:data,edBy:me,edAt:now});
+  _ssEditBusy=true;showSaveStatus('saving','Saving School day...');
+  var ok=false;try{ok=await _ssSave();}catch(e){ok=false;}
+  _ssEditBusy=false;
+  if(ok!==true){
+    // not confirmed: put the day back as it was (so a later save can't send a change nobody confirmed);
+    // the changed boxes stay on screen and on this device, so pressing Save changes again sends them
+    if(cellsCh){if(oldL)ss.log[d]=oldL;else delete ss.log[d];}
+    if(netCh){if(oldN)ss.netLog[d]=oldN;else delete ss.netLog[d];}
+    toast('⚠ Not saved — your changes are still here. Check the connection and press Save changes again.','error',7000);
+    return;
+  }
+  try{localStorage.removeItem(_ssEditKey(cid,d));}catch(e){}
+  _ssEditDay=null;toast('School day updated ✓','success');render();
+}
 // v-DB: End & Save in a School Shadow session (called on the School Shadow tab by confirmEndSession)
 var _ssEndBusy=false;
 async function _ssEndAndSave(){
@@ -269,7 +343,7 @@ function _ssChecklist(ss){
   var _edBtn=(!isViewOnly()&&(DB.sessions||[]).some(function(x){return x.clientId===selectedClientId&&(x.setting==='shadow'||x.setting==='school');}))?'<button class="btn btn-outline btn-sm no-print" onclick="editLastSession(\'school\')" title="Edit a recent School Shadow day: hours, School BIP logs, notes">✏ Edit a School day</button>':'';
   var head='<div style="display:flex;align-items:center;gap:8px"><div class="section-title" style="flex:1;margin-bottom:0">📋 School checklist</div>'+_edBtn+'</div><div style="height:8px"></div>';
   if(!cols.length||(!tg.length&&!net.length))return '<div class="card">'+head+'<p style="font-size:.82rem;color:var(--muted);margin:0">No school days recorded yet.</p></div>';
-  var hdr='<tr><td style="background:#e2f0f7;font-weight:700;min-width:150px;padding:7px 10px;position:sticky;left:0;z-index:3">Target</td>'+cols.map(function(d){var tx=((log[d]||{}).tx)||((nlog[d]||{}).tx)||'';return '<td style="text-align:center;background:#e2f0f7;padding:4px 6px;min-width:52px;vertical-align:middle"><div style="white-space:nowrap;font-size:.72rem;font-weight:600;line-height:1.5">'+_drFmtD(d)+'<br>'+esc(tx.split(' ')[0])+'</div></td>';}).join('')+'</tr>';
+  var hdr='<tr><td style="background:#e2f0f7;font-weight:700;min-width:150px;padding:7px 10px;position:sticky;left:0;z-index:3">Target</td>'+cols.map(function(d){var tx=((log[d]||{}).tx)||((nlog[d]||{}).tx)||'';return '<td style="text-align:center;background:#e2f0f7;padding:4px 6px;min-width:52px;vertical-align:middle"><div style="white-space:nowrap;font-size:.72rem;font-weight:600;line-height:1.5">'+_drFmtD(d)+'<br>'+esc(tx.split(' ')[0])+'</div>'+(_ssCanEditDay(d)?'<div class="no-print" style="white-space:nowrap;margin-top:2px"><span onclick="_ssEditDayOpen(\''+d+'\')" title="Edit this School day" style="cursor:pointer;font-size:.74rem;color:#1f8ec4;padding:0 3px">✏</span></div>':'')+'</td>';}).join('')+'</tr>';
   var cell=function(on,title,bg){return '<td style="text-align:center;background:'+bg+';padding:6px"'+(title?' title="'+esc(title)+'"':'')+'>'+(on?'<div style="width:22px;height:22px;background:#4fa14a;border-radius:4px;display:flex;align-items:center;justify-content:center;margin:0 auto;color:#fff;font-size:.8rem">✓</div>':'<div style="width:22px;height:22px;border:2px solid #d5dae1;border-radius:4px;margin:0 auto"></div>')+'</td>';};
   var sec=function(label){return '<tr><td style="background:#eef1f4;font-size:.72rem;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;padding:5px 10px;position:sticky;left:0;z-index:2">'+label+'</td><td colspan="'+cols.length+'" style="background:#eef1f4"></td></tr>';};
   var name=function(t,bg){return '<td style="padding:7px 10px;font-size:.87rem;background:'+bg+';border-right:2px solid #b8dcef;position:sticky;left:0;z-index:2;min-width:150px">'+esc(t.name)+((t.status||'active')!=='active'?' <span style="font-size:.72rem;color:var(--muted)">(retired)</span>':'')+'</td>';};
@@ -571,6 +645,8 @@ function renderSchoolShadowTab(){
   const _todayStr=_todayLocal();
   const date=(!active&&_ssViewDate)?_ssViewDate:_liveDate;
   _ssDate=date;const wd=_ssWeekday(date);
+  // v-DL: editing a past School day (grid boxes + NET) — see _ssGridEditGo
+  const editing=!active&&_ssEditOn()&&_ssCanEditDay(date);const _cellsOn=active||editing;
   const slots=_ssSortSlots(ss.slots);const targets=ss.targets||[];
   const ttGtc='84px repeat(5,minmax(96px,1fr)) 26px';
   let h='<div class="ss-tab"><h3 style="margin-bottom:12px">🏫 School Shadow — '+esc(c.name)+'</h3>';
@@ -594,23 +670,26 @@ function renderSchoolShadowTab(){
       +'<div style="margin-top:14px"><div class="section-title">NET targets (% correct)</div>'+(netChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No NET targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline" onclick="_ssNetModal()">+ Add NET target</button></div>'
       +'</details>';
   }
-  const periods=slots.filter(function(s){return (((ss.grid[wd]||{})[s.id])||'').trim();}).map(function(s){return {id:s.id,time:s.time,subject:(ss.grid[wd]||{})[s.id]};});
-  const dTargets=targets.filter(function(t){return (t.status||'active')==='active';});
-  const activeNet=(ss.net||[]).filter(function(x){return (x.status||'active')==='active';});
+  // v-DL: a past day also shows the periods / targets / NET targets that have data that day (even if the timetable changed or the target is no longer active)
+  const _dayCells=((ss.log&&ss.log[date])||{}).cells||{};const _dayNet=((ss.netLog&&ss.netLog[date])||{}).data||{};
+  const periods=slots.filter(function(s){return (((ss.grid[wd]||{})[s.id])||'').trim()||(!active&&Object.keys(_dayCells).some(function(k){return _dayCells[k]&&k.slice(-(s.id.length+1))==='_'+s.id;}));}).map(function(s){return {id:s.id,time:s.time,subject:(ss.grid[wd]||{})[s.id]};});
+  const dTargets=targets.filter(function(t){return (t.status||'active')==='active'||(!active&&Object.keys(_dayCells).some(function(k){return _dayCells[k]&&k.indexOf(t.id+'_')===0;}));});
+  const activeNet=(ss.net||[]).filter(function(x){return (x.status||'active')==='active'||(!active&&!!_dayNet[x.id]);});
   const entry=(ss.log&&ss.log[date])||{cells:{}};const cells=entry.cells||{};
   var _recDates=Array.from(new Set([].concat(Object.keys(ss.log||{}),Object.keys(ss.netLog||{})))).filter(Boolean).sort().reverse();
-  var _recBy=(entry&&entry.tx)?('<span style="font-size:.72rem;color:#234b63;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 9px;white-space:nowrap">✎ Recorded by '+esc((''+entry.tx).split(' ')[0])+'</span>'):'';
-  var _dpick=(!active)?('<div class="no-print" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><input type="date" value="'+date+'" max="'+_todayStr+'" onchange="_ssSetViewDate(this.value)" style="width:auto;font-size:.8rem;padding:2px 6px">'+(_recDates.length?('<select onchange="if(this.value)_ssSetViewDate(this.value)" style="width:auto;font-size:.78rem;padding:2px 6px"><option value="">Recorded days\u2026</option>'+_recDates.map(function(dk){return '<option value="'+dk+'"'+(dk===date?' selected':'')+'>'+esc(fmtDateShort(dk))+((ss.log&&ss.log[dk]&&ss.log[dk].tx)?(' \u00b7 '+esc((''+ss.log[dk].tx).split(' ')[0])):'')+'</option>';}).join('')+'</select>'):'')+((date!==_todayStr)?'<button type="button" class="btn btn-xs btn-outline" onclick="_ssSetViewDate(\'\')">Today</button>':'')+'</div>'):'';
-  h+='<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0">Daily log</div>'+_recBy+'<span style="font-size:.85rem;font-weight:600;color:#234b63">'+(_SS_DAYLABEL[wd]||wd)+', '+fmtDateShort(date)+'</span></div>'+_dpick;
-  if(!active&&date!==_todayStr)h+='<div class="no-print" style="background:#eef6fb;border:1px solid #cfe6f5;color:#234b63;border-radius:8px;padding:6px 10px;font-size:.8rem;margin-bottom:10px">Viewing '+fmtDateShort(date)+' \u2014 past day, read only.</div>';
-  if(!active)h+='<div style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">'+(_isTherapist?'▶ Start a session with Type = School Shadow to record data. You can still review below.':((['supervisor','director'].includes(currentUser.role)&&(!isViewOnly()||_coverMode(selectedClientId)==='record'))?'▶ To record school shadow data, press Start Session (as therapist) and choose Shadow. You can still review below.':'👁 Read only — school shadow data is recorded by therapists during a School Shadow session.'))+'</div>';
+  var _recBy=(entry&&entry.tx)?('<span style="font-size:.72rem;color:#234b63;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 9px;white-space:nowrap">✎ Recorded by '+esc((''+entry.tx).split(' ')[0])+(entry.edBy?(' \u00b7 edited by '+esc((''+entry.edBy).split(' ')[0])):'')+'</span>'):'';
+  var _dpick=(!active&&!editing)?('<div class="no-print" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><input type="date" value="'+date+'" max="'+_todayStr+'" onchange="_ssSetViewDate(this.value)" style="width:auto;font-size:.8rem;padding:2px 6px">'+(_recDates.length?('<select onchange="if(this.value)_ssSetViewDate(this.value)" style="width:auto;font-size:.78rem;padding:2px 6px"><option value="">Recorded days\u2026</option>'+_recDates.map(function(dk){return '<option value="'+dk+'"'+(dk===date?' selected':'')+'>'+esc(fmtDateShort(dk))+((ss.log&&ss.log[dk]&&ss.log[dk].tx)?(' \u00b7 '+esc((''+ss.log[dk].tx).split(' ')[0])):'')+'</option>';}).join('')+'</select>'):'')+((date!==_todayStr)?'<button type="button" class="btn btn-xs btn-outline" onclick="_ssSetViewDate(\'\')">Today</button>':'')+'</div>'):'';
+  h+='<div class="card" id="ss-daylog"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0">Daily log</div>'+_recBy+'<span style="font-size:.85rem;font-weight:600;color:#234b63">'+(_SS_DAYLABEL[wd]||wd)+', '+fmtDateShort(date)+'</span></div>'+_dpick;
+  if(editing)h+='<div class="no-print" style="background:#fff7e0;border:1px solid #f0d58a;color:#7a5a00;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">\u270f <b>Editing '+fmtDateShort(date)+'</b>. Tap boxes or change NET numbers below, then press <b>Save changes</b>. Only what you change is updated.'+_ssEditBtns()+'</div>';
+  else if(!active&&date!==_todayStr)h+='<div class="no-print" style="background:#eef6fb;border:1px solid #cfe6f5;color:#234b63;border-radius:8px;padding:6px 10px;font-size:.8rem;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1">Viewing '+fmtDateShort(date)+' \u2014 past day, read only.</span>'+((!_sess.started&&_ssCanEditDay(date)&&_ssDayHasData(date))?'<button type="button" class="btn btn-xs btn-outline" onclick="_ssGridEditGo(\''+date+'\')">\u270f Edit this day</button>':'')+'</div>';
+  if(!active&&!editing)h+='<div style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">'+(_isTherapist?'▶ Start a session with Type = School Shadow to record data. You can still review below.':((['supervisor','director'].includes(currentUser.role)&&(!isViewOnly()||_coverMode(selectedClientId)==='record'))?'▶ To record school shadow data, press Start Session (as therapist) and choose Shadow. You can still review below.':'👁 Read only — school shadow data is recorded by therapists during a School Shadow session.'))+'</div>';
   if(!dTargets.length){h+='<p style="color:var(--muted);font-size:.85rem">'+(targets.length?'No active targets — all mastered or on hold.':'No school targets yet.'+(canSetup?' Add them in setup above.':''))+'</p>';}
   else if(!periods.length){h+='<p style="color:var(--muted);font-size:.85rem">No timetable for '+(_SS_DAYLABEL[wd]||wd)+' yet.'+(canSetup?' Add it in setup above.':'')+'</p>';}
   else{
     const gtc='1.5fr repeat('+dTargets.length+',minmax(125px,1fr))';
     var head='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;background:#eef6fb;padding:7px 8px;font-size:.72rem;font-weight:700;color:#234b63;border-radius:6px 6px 0 0"><span>Period</span>'+dTargets.map(_ssHeadCell).join('')+'</div>';
     var lastB='';var body='';
-    periods.forEach(function(pp){var b=_ssBucket(pp.time);if(b!==lastB){body+='<div style="background:#fafbfc;padding:3px 8px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#94a0ae;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4">'+b+'</div>';lastB=b;}var cc=dTargets.map(function(t){return _ssCellHtml(t.id,pp.id,cells[t.id+'_'+pp.id]||'',active,t);}).join('');body+='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;align-items:center;padding:4px 8px;border-bottom:1px solid #f2f4f6"><span style="font-size:.78rem"><strong style="color:#1f2733">'+esc(pp.time||'')+'</strong> <span style="color:#4b5563">'+esc(pp.subject||'')+'</span></span>'+cc+'</div>';});
+    periods.forEach(function(pp){var b=_ssBucket(pp.time);if(b!==lastB){body+='<div style="background:#fafbfc;padding:3px 8px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#94a0ae;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4">'+b+'</div>';lastB=b;}var cc=dTargets.map(function(t){return _ssCellHtml(t.id,pp.id,cells[t.id+'_'+pp.id]||'',_cellsOn,t);}).join('');body+='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;align-items:center;padding:4px 8px;border-bottom:1px solid #f2f4f6"><span style="font-size:.78rem"><strong style="color:#1f2733">'+esc(pp.time||'')+'</strong> <span style="color:#4b5563">'+esc(pp.subject||'')+'</span></span>'+cc+'</div>';});
     var pctRow='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;background:#f5f6f8;padding:7px 8px;font-weight:700;border-radius:0 0 6px 6px"><span style="font-size:.78rem" title="Independent (C) ÷ opportunities (C + P + −). N/A is not counted.">Daily % <span style="color:#94a0ae;font-weight:400">ⓘ</span></span>'+dTargets.map(function(t){return '<span class="ss-pct" data-t="'+t.id+'" style="text-align:center;font-size:.82rem;color:#1f8ec4">'+_ssPct(cells,t,periods)+'</span>';}).join('')+'</div>';
     h+='<div style="overflow-x:auto"><div id="ss-grid" style="min-width:'+(170+dTargets.length*130)+'px;border:1px solid #e6e9ee;border-radius:8px;overflow:hidden">'+head+body+pctRow+'</div></div>'
       +'<div style="margin-top:8px"><div style="display:flex;gap:12px 18px;font-size:.74rem;color:#4b5563;flex-wrap:wrap;align-items:center">'
@@ -620,8 +699,9 @@ function renderSchoolShadowTab(){
         +'<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:20px;border-radius:4px;font-weight:700;font-size:.66rem;background:#eef1f4;color:#6b7280;border:1px solid #d5dae1">N/A</span>no opportunity</span>'
       +'</div>'
       +_ssRtLegend(dTargets)
-      +'<div style="font-size:.72rem;color:#6b7280;margin-top:6px"><b style="color:#1f8ec4">Daily %</b> = independent (C) ÷ opportunities (C + P + −). N/A doesn’t count. Rating targets show the average rating instead (blank and N/A don’t count).</div>'+(active?'<div class="no-print" style="font-size:.72rem;color:#6b7280;margin-top:4px">Tap a box to change it, and keep tapping to go round: blank → C → P → − → N/A → blank. Rating boxes go blank → numbers → N/A → blank.</div>':'')+'</div>';
+      +'<div style="font-size:.72rem;color:#6b7280;margin-top:6px"><b style="color:#1f8ec4">Daily %</b> = independent (C) ÷ opportunities (C + P + −). N/A doesn’t count. Rating targets show the average rating instead (blank and N/A don’t count).</div>'+(_cellsOn?'<div class="no-print" style="font-size:.72rem;color:#6b7280;margin-top:4px">Tap a box to change it, and keep tapping to go round: blank → C → P → − → N/A → blank. Rating boxes go blank → numbers → N/A → blank.</div>':'')+'</div>';
     if(active)h+='<button type="button" class="btn btn-primary" style="margin-top:10px" onclick="_ssSaveAll()">Save day</button>';
+    else if(editing)h+=_ssEditBtns();
   }
   h+='</div>';
   h+=_ssSchoolNotesCard(ss);
@@ -630,8 +710,8 @@ function renderSchoolShadowTab(){
   h+='<div class="card"><div class="section-title">NET targets (% correct) — '+(_SS_DAYLABEL[wd]||wd)+_netBy+'</div>';
   if(!activeNet.length){h+='<p style="color:var(--muted);font-size:.85rem">'+((ss.net||[]).length?'No active NET targets — all mastered or on hold.':'No NET targets yet.'+(canSetup?' Add them in setup above.':''))+'</p>';}
   else{
-    var _netCards=activeNet.map(function(nn){var d=_netToday[nn.id]||{};var ea=active?('<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Correct <input class="ssn-c" data-id="'+nn.id+'" type="number" min="0" value="'+(d.c!=null?d.c:'')+'" oninput="_ssNetCalc(this)" style="width:64px"></label><span style="color:#c0c7ce">/</span><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Total <input class="ssn-t" data-id="'+nn.id+'" type="number" min="0" value="'+(d.t!=null?d.t:'')+'" oninput="_ssNetCalc(this)" style="width:64px"></label><span style="margin-left:auto;font-size:.85rem;font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:3px 12px;white-space:nowrap">= <span id="ssn-p-'+nn.id+'">'+(d.pct!=null?d.pct+'%':'–')+'</span></span></div>'):('<div style="font-size:.82rem;color:#374151">'+(d.pct!=null?('<span style="font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 11px">'+d.pct+'% correct</span> <span style="color:#6b7280;margin-left:4px">'+d.c+' of '+d.t+'</span>'):'<span style="color:var(--muted)">no entry yet</span>')+'</div>');var _graph=(function(){var pts=Object.keys(ss.netLog||{}).sort().map(function(dk){var dd=(ss.netLog[dk].data||{})[nn.id];return (dd&&dd.pct!=null)?{date:dk,y:dd.pct}:null;}).filter(Boolean);return pts.length?('<div style="margin-top:10px;border-top:1px solid #f2f4f6;padding-top:8px"><div style="font-size:.68rem;color:#94a0ae;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px">Trend · % correct over time</div>'+_svgChart(pts,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:80,color:'#1f8ec4'})+'<div style="font-size:.68rem;color:#6b7280;margin-top:2px"><span style="color:#22c55e;font-weight:700">– –</span> 80% mastery</div></div>'):'';})();return '<div style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:10px;overflow:hidden"><div style="background:#f7f9fb;border-bottom:1px solid #eef1f4;padding:8px 12px"><div style="font-weight:700;font-size:.9rem">'+esc(nn.name)+'</div>'+(nn.sd?'<div style="font-size:.74rem;color:#6b7280;margin-top:2px">SD: '+esc(nn.sd)+(nn.r?' · R: '+esc(nn.r):'')+'</div>':'')+'</div><div style="padding:10px 12px">'+_ssNotesBlock(ss,nn,'net')+ea+_graph+'</div></div>';}).join('');
-    h+=_netCards;if(active)h+='<button type="button" class="btn btn-primary" style="margin-top:6px" onclick="_ssSaveAll()">Save NET</button>';
+    var _netCards=activeNet.map(function(nn){var d=_netToday[nn.id]||{};var ea=_cellsOn?('<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Correct <input class="ssn-c" data-id="'+nn.id+'" type="number" min="0" value="'+(d.c!=null?d.c:'')+'" oninput="_ssNetCalc(this)" style="width:64px"></label><span style="color:#c0c7ce">/</span><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Total <input class="ssn-t" data-id="'+nn.id+'" type="number" min="0" value="'+(d.t!=null?d.t:'')+'" oninput="_ssNetCalc(this)" style="width:64px"></label><span style="margin-left:auto;font-size:.85rem;font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:3px 12px;white-space:nowrap">= <span id="ssn-p-'+nn.id+'">'+(d.pct!=null?d.pct+'%':'–')+'</span></span></div>'):('<div style="font-size:.82rem;color:#374151">'+(d.pct!=null?('<span style="font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 11px">'+d.pct+'% correct</span> <span style="color:#6b7280;margin-left:4px">'+d.c+' of '+d.t+'</span>'):'<span style="color:var(--muted)">no entry yet</span>')+'</div>');var _graph=(function(){var pts=Object.keys(ss.netLog||{}).sort().map(function(dk){var dd=(ss.netLog[dk].data||{})[nn.id];return (dd&&dd.pct!=null)?{date:dk,y:dd.pct}:null;}).filter(Boolean);return pts.length?('<div style="margin-top:10px;border-top:1px solid #f2f4f6;padding-top:8px"><div style="font-size:.68rem;color:#94a0ae;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px">Trend · % correct over time</div>'+_svgChart(pts,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:80,color:'#1f8ec4'})+'<div style="font-size:.68rem;color:#6b7280;margin-top:2px"><span style="color:#22c55e;font-weight:700">– –</span> 80% mastery</div></div>'):'';})();return '<div style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:10px;overflow:hidden"><div style="background:#f7f9fb;border-bottom:1px solid #eef1f4;padding:8px 12px"><div style="font-weight:700;font-size:.9rem">'+esc(nn.name)+'</div>'+(nn.sd?'<div style="font-size:.74rem;color:#6b7280;margin-top:2px">SD: '+esc(nn.sd)+(nn.r?' · R: '+esc(nn.r):'')+'</div>':'')+'</div><div style="padding:10px 12px">'+_ssNotesBlock(ss,nn,'net')+ea+_graph+'</div></div>';}).join('');
+    h+=_netCards;if(active)h+='<button type="button" class="btn btn-primary" style="margin-top:6px" onclick="_ssSaveAll()">Save NET</button>';else if(editing)h+=_ssEditBtns();
   }
   h+=_ssStatusLists(ss.net,'net');
   h+='</div>';

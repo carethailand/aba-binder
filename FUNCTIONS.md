@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day.)
 
 | Function | File |
 |---|---|
@@ -426,6 +426,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `seDeleteBIPLog` | js/20-state-sessions.js |
 | `selectClient` | js/50-login-shell.js |
 | `sendPasswordReset` | js/95-admin.js |
+| `_seSchoolGridBlock` | js/20-state-sessions.js |
 | `_sessCmp` | js/99-helpers.js |
 | `_sessCoverage` | js/80-session-entry.js |
 | `_sessHrsChange` | js/20-state-sessions.js |
@@ -476,6 +477,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssBar` | js/70-school-shadow.js |
 | `_ssBtnStyle` | js/70-school-shadow.js |
 | `_ssBucket` | js/70-school-shadow.js |
+| `_ssCanEditDay` | js/70-school-shadow.js |
 | `_ssCanRecord` | js/70-school-shadow.js |
 | `_ssCanSetup` | js/70-school-shadow.js |
 | `_ssCaptureAll` | js/70-school-shadow.js |
@@ -488,6 +490,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssClient` | js/70-school-shadow.js |
 | `_ssCM` | js/70-school-shadow.js |
 | `_ssCycle` | js/70-school-shadow.js |
+| `_ssDayHasData` | js/70-school-shadow.js |
+| `_ssDayOwn` | js/70-school-shadow.js |
 | `_ssDayTxt` | js/70-school-shadow.js |
 | `_ssDelNote` | js/70-school-shadow.js |
 | `_ssDelNoteAsk` | js/70-school-shadow.js |
@@ -496,11 +500,17 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssDelTNoteAsk` | js/70-school-shadow.js |
 | `_ssDraftKey` | js/70-school-shadow.js |
 | `_ssDraftSnap` | js/70-school-shadow.js |
+| `_ssEditBtns` | js/70-school-shadow.js |
+| `_ssEditCancel` | js/70-school-shadow.js |
+| `_ssEditDayOpen` | js/70-school-shadow.js |
+| `_ssEditKey` | js/70-school-shadow.js |
+| `_ssEditOn` | js/70-school-shadow.js |
 | `_ssEditTNote` | js/70-school-shadow.js |
 | `_ssEndAndSave` | js/70-school-shadow.js |
 | `_ssFace` | js/70-school-shadow.js |
 | `_ssFmt` | js/70-school-shadow.js |
 | `_ssGet` | js/70-school-shadow.js |
+| `_ssGridEditGo` | js/70-school-shadow.js |
 | `_ssGridSet` | js/70-school-shadow.js |
 | `_ssHeadCell` | js/70-school-shadow.js |
 | `_ssIsData` | js/70-school-shadow.js |
@@ -546,6 +556,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssRtTag` | js/70-school-shadow.js |
 | `_ssSave` | js/70-school-shadow.js |
 | `_ssSaveAll` | js/70-school-shadow.js |
+| `_ssSaveDayEdit` | js/70-school-shadow.js |
 | `_ssSaveEntry` | js/70-school-shadow.js |
 | `_ssSaveNet` | js/70-school-shadow.js |
 | `_ssSaveNetDay` | js/70-school-shadow.js |
