@@ -1,6 +1,40 @@
+// v-DM: who may edit an ABC entry = the Program Checklist rule: supervisor/director (not view-only, not a limited
+// cover day) any entry; junior/senior their own entries. Works any time (no session needed), like Edit Session.
+function _abcCanEdit(a){if(!a||isViewOnly())return false;var r=currentUser&&currentUser.role;if(['supervisor','director'].includes(r))return !_coverSupLimited();if(['junior','senior'].includes(r))return (a.txId||'')===((currentUser&&currentUser.id)||'');return false;}
+function _abcEdit(id){
+  var a=(DB.abcData||[]).find(function(x){return x.id===id;});if(!a)return;
+  if(!_abcCanEdit(a)){toast('You can edit your own ABC entries. Ask a supervisor to change others.','error',5000);return;}
+  modal('<div style="max-width:520px"><h3 style="margin-bottom:4px">\u270f Edit ABC entry</h3>'
+    +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">'+esc(fmtDateShort(a.date))+' \u00b7 '+esc(a.txName||'')+((a.setting==='shadow'||a.setting==='school')?' \u00b7 \ud83c\udfeb School':' \u00b7 \ud83e\udde9 1:1')+'</p>'
+    +'<div class="form-row"><div class="fg"><label>A \u2014 Antecedent</label><input type="text" id="abce-a" value="'+esc(a.a||'')+'"></div></div>'
+    +'<div class="form-row"><div class="fg"><label>B \u2014 Behavior</label><input type="text" id="abce-b" value="'+esc(a.b||'')+'"></div></div>'
+    +'<div class="form-row"><div class="fg"><label>C \u2014 Consequence</label><input type="text" id="abce-c" value="'+esc(a.c||'')+'"></div></div>'
+    +'<div class="form-row"><div class="fg-sm"><label>Frequency (count)</label><input type="number" id="abce-freq" min="0" value="'+(a.frequency!=null?a.frequency:'')+'" style="width:90px"></div><div class="fg-sm"><label>Duration (min)</label><input type="number" id="abce-dur" min="0" step="1" value="'+(a.duration!=null?a.duration:'')+'" style="width:90px"></div></div>'
+    +'<div class="form-row"><div class="fg"><label>Narrative</label><textarea id="abce-n" rows="3">'+esc(a.narrative||'')+'</textarea></div></div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="abce-save" onclick="_abcSaveEdit(\''+a.id+'\')">\ud83d\udcbe Save changes</button></div></div>');
+}
+var _abcEditBusy=false;
+async function _abcSaveEdit(id){
+  if(_abcEditBusy)return;
+  var a=(DB.abcData||[]).find(function(x){return x.id===id;});if(!a){closeModal();return;}
+  if(!_abcCanEdit(a)){toast('You can edit your own ABC entries. Ask a supervisor to change others.','error',5000);return;}
+  var g=function(k){var el=document.getElementById(k);return el?el.value:'';};
+  var A=g('abce-a').trim(),B=g('abce-b').trim(),C=g('abce-c').trim();
+  if(!A&&!B&&!C){toast('Fill in at least A, B, or C.','error');return;}
+  // change a copy; the entry on screen is updated only after the database confirmed the save
+  var copy=Object.assign({},a,{a:A,b:B,c:C,narrative:g('abce-n').trim()});
+  var f=g('abce-freq'),d=g('abce-dur');
+  if(f!=='')copy.frequency=parseInt(f);else delete copy.frequency;
+  if(d!=='')copy.duration=Math.round(parseFloat(d));else delete copy.duration;
+  _abcEditBusy=true;var r=null;try{r=await sbSaveABC(copy);}catch(e){r=null;}_abcEditBusy=false;
+  if(r===null){toast('\u26a0 Not saved \u2014 check your connection and press Save changes again.','error',6000);return;}
+  Object.keys(a).forEach(function(k){delete a[k];});Object.assign(a,copy);
+  closeModal();toast('ABC entry updated \u2713','success');render();
+}
 function renderABCTab(){
   const isSup=['supervisor','director'].includes(currentUser.role);
   const abcs=DB.abcData.filter(x=>x.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date));
+  const _abcEd=abcs.slice(0,50).some(_abcCanEdit);
   const rows=abcs.slice(0,50).map(a=>'<tr>'
     +'<td>'+fmtDateShort(a.date)+'</td>'
     +'<td>'+esc(a.txName)+'</td>'
@@ -10,7 +44,7 @@ function renderABCTab(){
     +'<td>'+(a.frequency!=null?a.frequency+' count':'—')+'</td>'
     +'<td>'+(a.duration!=null?a.duration+' min':'—')+'</td>'
     +'<td style="font-size:.78rem;max-width:160px;white-space:normal">'+(a.narrative?esc(a.narrative):'—')+'</td>'
-    +(isSup?'<td><button class="btn btn-xs btn-danger no-print" onclick="deleteABCEntry(\''+a.id+'\')">✕</button></td>':'')
+    +((isSup||_abcEd)?'<td style="white-space:nowrap">'+(_abcCanEdit(a)?'<button class="btn btn-xs btn-outline no-print unlock-exempt" title="Edit this ABC entry" onclick="_abcEdit(\''+a.id+'\')">\u270f</button> ':'')+(isSup?'<button class="btn btn-xs btn-danger no-print" onclick="deleteABCEntry(\''+a.id+'\')">✕</button>':'')+'</td>':'')
     +'</tr>').join('')||'<tr><td colspan="9" style="text-align:center;color:var(--muted)">No data yet.</td></tr>';
   const _abcSS=getSessState();
   const defaultDate=_abcSS.date||_todayLocal();
@@ -25,7 +59,7 @@ function renderABCTab(){
     +'</div>'
     +'<div class="form-row"><div class="fg"><label>Narrative</label><textarea id="abc-narrative" rows="2" placeholder="Free-form description of the episode..."></textarea></div></div>'
     +'<button class="btn btn-primary" onclick="logABC()">Save ABC Entry</button></div>'
-    +'<div class="card"><h2>ABC Log</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Tx</th><th>A</th><th>B</th><th>C</th><th>Freq</th><th>Dur</th><th>Narrative</th>'+(isSup?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+    +'<div class="card"><h2>ABC Log</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Tx</th><th>A</th><th>B</th><th>C</th><th>Freq</th><th>Dur</th><th>Narrative</th>'+((isSup||_abcEd)?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
 }
 
 function logABC(){
@@ -39,7 +73,9 @@ function logABC(){
   const b=document.getElementById('abc-b').value.trim();
   const c=document.getElementById('abc-c').value.trim();
   if(!a&&!b&&!c){toast('Fill in at least A, B, or C.','error');return;}
-  const entry={id:uid(),clientId:selectedClientId,date:entryDate,setting:_finalSS.setting||'therapy',parentNote:_finalSS.parentNote||'',txId:currentUser.id,txName:currentUser.name,a,b,c,
+  // v-DM: setting = the session running on this case, else a supervisor's visit on this case (School observation -> School)
+  var _abcSet='therapy';if(_finalSS.started&&_finalSS.clientId===selectedClientId)_abcSet=_finalSS.setting||'therapy';else if(['supervisor','director'].includes(currentUser.role)){var _sv=getSupState();if(_sv.started&&_sv.clientId===selectedClientId)_abcSet=_sv.setting||'therapy';}
+  const entry={id:uid(),clientId:selectedClientId,date:entryDate,setting:_abcSet,parentNote:_finalSS.parentNote||'',txId:currentUser.id,txName:currentUser.name,a,b,c,
     narrative:document.getElementById('abc-narrative').value.trim()};
   if(freq!=='')entry.frequency=parseInt(freq);
   if(dur!=='')entry.duration=Math.round(parseFloat(dur));

@@ -622,10 +622,11 @@ function _sessionHasData(sess){
   var hasAbc=(DB.abcData||[]).some(_mA);
   return !!(hasLesson||hasLnote||hasNotes||hasBip||hasAbc);
 }
-async function _reallyDeleteSession(sess){
-  if(!sess)return;
+// v-DM: the deleting itself, shared by Delete session (1:1) and Delete School day. Returns null when the database
+// did not confirm the session is gone (then nothing changed), else {nB,nA,left}.
+async function _delSessCore(sess){
   // v-CI: the database must confirm the session is gone BEFORE anything changes on screen
-  if(!(await _sbDel('sessions',sess.id))){toast('⚠ Could not delete this session. Nothing was changed — please check your connection and try again.','error',6000);return;}
+  if(!(await _sbDel('sessions',sess.id)))return null;
   DB.sessions=DB.sessions.filter(function(s){return s.id!==sess.id;});
   _undoSessionFirstTrials(sess);
   // Scope ABC + BIP deletion to THIS session only (same date + therapist + context)
@@ -644,6 +645,13 @@ async function _reallyDeleteSession(sess){
   DB.behaviors=(DB.behaviors||[]).filter(function(b){return !_gB[b.id];});
   var _nB=behaviorsToDelete.length-behaviorsToDelete.filter(function(b){return !_gB[b.id];}).length;
   var _nA=abcsToDelete.length-abcsToDelete.filter(function(a){return !_gA[a.id];}).length;
+  return {nB:_nB,nA:_nA,left:_left};
+}
+async function _reallyDeleteSession(sess){
+  if(!sess)return;
+  var r=await _delSessCore(sess);
+  if(!r){toast('⚠ Could not delete this session. Nothing was changed — please check your connection and try again.','error',6000);return;}
+  var _nB=r.nB,_nA=r.nA,_left=r.left;
   window._pendingDelSess=null;
   closeModal();
   if(_left)toast('⚠ Session deleted, but '+_left+' linked BIP/ABC record(s) could not be removed and remain saved. Please tell your supervisor.','error',9000);

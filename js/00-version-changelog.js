@@ -1,5 +1,5 @@
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-12-10-DL';
+const APP_VERSION='v2026-12-10-DM';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[

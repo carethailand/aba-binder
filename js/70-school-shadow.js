@@ -199,6 +199,68 @@ async function _ssSaveDayEdit(){
   try{localStorage.removeItem(_ssEditKey(cid,d));}catch(e){}
   _ssEditDay=null;toast('School day updated ✓','success');render();
 }
+// ── v-DM: Delete a School day (🗑 on the School checklist) ──
+// Removes that day's School Shadow session(s) with their own School BIP logs and ABC entries (_delSessCore, the same
+// scoped delete as a 1:1 session), THEN the day's grid boxes and NET numbers. Sessions go first so that, if anything
+// fails, the day is still on the checklist and 🗑 can be pressed again. Team notes and observation notes are kept.
+// Who: supervisor/director (not view-only, not a limited cover day) any day; junior/senior only a day that is all theirs.
+function _ssDaySessions(d){return (DB.sessions||[]).filter(function(s){return s.clientId===selectedClientId&&s.date===d&&_sessIsSchool(s);});}
+function _ssCanDeleteDay(d){
+  var r=currentUser&&currentUser.role;if(isViewOnly())return false;
+  if(['supervisor','director'].includes(r))return !_coverSupLimited();
+  if(!['junior','senior'].includes(r))return false;
+  var me=currentUser||{},ss=_ssGet(),lg=(ss.log||{})[d]||{},nl=(ss.netLog||{})[d]||{},list=_ssDaySessions(d);
+  if(lg.tx&&lg.tx!==me.name)return false;if(nl.tx&&nl.tx!==me.name)return false;
+  if(list.some(function(s){return (s.txId||'')!==(me.id||'');}))return false;
+  return list.length>0||!!(lg.tx||nl.tx);
+}
+function _ssDeleteDay(d){
+  var s=getSessState();
+  if(s&&s.started){modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">\u26a0\ufe0f</div><h3 style="margin-bottom:8px">A session is running</h3><p style="color:var(--muted);margin-bottom:16px">End &amp; Save (or cancel) the session that is running on this device first, then delete School days.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');return;}
+  if(!_ssCanDeleteDay(d)){toast('You can delete only your own School days. Ask a supervisor.','error',5000);return;}
+  var list=_ssDaySessions(d),grid=_ssDayHasData(d);
+  var _m=function(sess,x){return x.clientId===sess.clientId&&x.date===sess.date&&(x.txId||'')===(sess.txId||'')&&(x.setting||'therapy')===(sess.setting||'therapy');};
+  var nB=0,nA=0;list.forEach(function(sess){nB+=(DB.behaviors||[]).filter(function(x){return _m(sess,x);}).length;nA+=(DB.abcData||[]).filter(function(x){return _m(sess,x);}).length;});
+  var names=Array.from(new Set(list.map(function(x){return x.txName||'';}).concat([((_ssGet().log||{})[d]||{}).tx||'']).filter(Boolean)));
+  var what=[];if(grid)what.push('the School grid boxes and NET numbers of this day');if(list.length)what.push(list.length+' School Shadow session'+(list.length>1?'s':'')+' (hours and session notes)');if(nB)what.push(nB+' School BIP log'+(nB>1?'s':''));if(nA)what.push(nA+' ABC entr'+(nA>1?'ies':'y'));
+  if(!what.length){toast('Nothing is saved for this day.','error');return;}
+  var head='<div style="max-width:460px"><h3 style="margin-bottom:6px;color:#a3392b">\uD83D\uDDD1 Delete School day</h3><p style="font-size:.85rem;color:var(--muted);margin-bottom:6px">'+esc(fmtDateShort(d))+(names.length?' \u00b7 '+esc(names.join(', ')):'')+'</p><p style="font-size:.83rem;margin-bottom:6px">This removes '+what.join(', ')+'.</p><p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Team notes and observation notes are kept. 1:1 sessions on this date are not touched. <strong style="color:#a3392b">This cannot be undone.</strong></p>';
+  var easy=!grid&&!nB&&!nA&&!list.some(_sessionHasData);
+  if(easy){modal(head+'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-danger" onclick="_ssReallyDeleteDay(\''+d+'\')">Delete</button></div></div>');return;}
+  modal(head+'<label style="font-weight:600;font-size:.82rem;display:block;margin-bottom:4px">Type <strong>DELETE</strong> to confirm</label><input id="ssdel-confirm" type="text" autocomplete="off" style="width:100%" placeholder="DELETE"><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-danger" onclick="var i=document.getElementById(\'ssdel-confirm\');if(!i||i.value.trim().toUpperCase()!==\'DELETE\'){toast(\'Type DELETE to confirm.\');return;}_ssReallyDeleteDay(\''+d+'\')">Delete</button></div></div>');
+}
+var _ssDelBusy=false;
+async function _ssReallyDeleteDay(d){
+  if(_ssDelBusy)return;
+  if(!_ssCanDeleteDay(d)){toast('You can delete only your own School days. Ask a supervisor.','error',5000);return;}
+  var s=getSessState();if(s&&s.started){toast('End & Save (or cancel) the running session first.','error',5000);return;}
+  _ssDelBusy=true;showSaveStatus('saving','Deleting School day...');
+  try{
+    var list=_ssDaySessions(d),nB=0,nA=0,left=0;
+    for(var i=0;i<list.length;i++){
+      var r=await _delSessCore(list[i]);
+      if(!r){closeModal();toast('\u26a0 Could not delete this School day. '+(i?'Part of it was removed \u2014 press \uD83D\uDDD1 again to finish.':'Nothing was changed.')+' Check your connection and try again.','error',8000);render();return;}
+      nB+=r.nB;nA+=r.nA;left+=r.left;
+    }
+    var ss=_ssGet(),cid=selectedClientId;if(!ss.log)ss.log={};if(!ss.netLog)ss.netLog={};
+    var oldL=ss.log[d],oldN=ss.netLog[d];
+    if(oldL!==undefined||oldN!==undefined){
+      delete ss.log[d];delete ss.netLog[d];
+      var ok=false;try{ok=await _ssSave();}catch(e){ok=false;}
+      if(ok!==true){
+        if(oldL!==undefined)ss.log[d]=oldL;if(oldN!==undefined)ss.netLog[d]=oldN;
+        closeModal();toast('\u26a0 The School grid of this day could not be removed (connection). '+(list.length?'Its session was deleted. ':'')+'Press \uD83D\uDDD1 again to finish.','error',9000);render();return;
+      }
+    }
+    try{localStorage.removeItem(_ssEditKey(cid,d));localStorage.removeItem('care_ss_draft:'+cid+':'+d);}catch(e){}
+    if(_ssEditDay&&_ssEditDay.cid===cid&&_ssEditDay.date===d)_ssEditDay=null;
+    if(_ssViewDate===d)_ssViewDate='';
+    closeModal();
+    if(left)toast('\u26a0 School day deleted, but '+left+' linked BIP/ABC record(s) could not be removed and remain saved. Please tell your supervisor.','error',9000);
+    else toast('School day deleted \u2713'+(nB?' ('+nB+' BIP log'+(nB>1?'s':'')+' removed)':'')+(nA?' ('+nA+' ABC removed)':''),'success');
+    render();
+  }finally{_ssDelBusy=false;}
+}
 // v-DB: End & Save in a School Shadow session (called on the School Shadow tab by confirmEndSession)
 var _ssEndBusy=false;
 async function _ssEndAndSave(){
@@ -333,6 +395,8 @@ function _ssChecklist(ss){
   var log=ss.log||{},nlog=ss.netLog||{},dates={};
   Object.keys(log).forEach(function(d){var cl=(log[d]||{}).cells||{};if(Object.keys(cl).some(function(k){var v=cl[k];return _ssIsData(v);}))dates[d]=1;});
   Object.keys(nlog).forEach(function(d){var dt=(nlog[d]||{}).data||{};if(Object.keys(dt).length)dates[d]=1;});
+  // v-DM: a School Shadow session with no boxes saved is shown too (empty column), like every session on the 1:1 checklist
+  var _sTx={};(DB.sessions||[]).forEach(function(s){if(s.clientId===selectedClientId&&_sessIsSchool(s)&&s.sessType!=='maintenance'&&s.date){dates[s.date]=1;if(!_sTx[s.date])_sTx[s.date]=s.txName||'';}});
   var cols=Object.keys(dates).sort().slice(-30);
   var cnt=function(t,d){var cl=(log[d]||{}).cells||{},n={C:0,P:0,'-':0,R:[]};Object.keys(cl).forEach(function(k){if(k.indexOf(t.id+'_')!==0)return;var v=cl[k];if(v==='C'||v==='P'||v==='-')n[v]++;else if(/^\d+$/.test(v||''))n.R.push(+v);});return n;};
   var hasT=function(t){return cols.some(function(d){var n=cnt(t,d);return n.C+n.P+n['-']+n.R.length>0;});};
@@ -343,7 +407,7 @@ function _ssChecklist(ss){
   var _edBtn=(!isViewOnly()&&(DB.sessions||[]).some(function(x){return x.clientId===selectedClientId&&(x.setting==='shadow'||x.setting==='school');}))?'<button class="btn btn-outline btn-sm no-print" onclick="editLastSession(\'school\')" title="Edit a recent School Shadow day: hours, School BIP logs, notes">✏ Edit a School day</button>':'';
   var head='<div style="display:flex;align-items:center;gap:8px"><div class="section-title" style="flex:1;margin-bottom:0">📋 School checklist</div>'+_edBtn+'</div><div style="height:8px"></div>';
   if(!cols.length||(!tg.length&&!net.length))return '<div class="card">'+head+'<p style="font-size:.82rem;color:var(--muted);margin:0">No school days recorded yet.</p></div>';
-  var hdr='<tr><td style="background:#e2f0f7;font-weight:700;min-width:150px;padding:7px 10px;position:sticky;left:0;z-index:3">Target</td>'+cols.map(function(d){var tx=((log[d]||{}).tx)||((nlog[d]||{}).tx)||'';return '<td style="text-align:center;background:#e2f0f7;padding:4px 6px;min-width:52px;vertical-align:middle"><div style="white-space:nowrap;font-size:.72rem;font-weight:600;line-height:1.5">'+_drFmtD(d)+'<br>'+esc(tx.split(' ')[0])+'</div>'+(_ssCanEditDay(d)?'<div class="no-print" style="white-space:nowrap;margin-top:2px"><span onclick="_ssEditDayOpen(\''+d+'\')" title="Edit this School day" style="cursor:pointer;font-size:.74rem;color:#1f8ec4;padding:0 3px">✏</span></div>':'')+'</td>';}).join('')+'</tr>';
+  var hdr='<tr><td style="background:#e2f0f7;font-weight:700;min-width:150px;padding:7px 10px;position:sticky;left:0;z-index:3">Target</td>'+cols.map(function(d){var tx=((log[d]||{}).tx)||((nlog[d]||{}).tx)||_sTx[d]||'';return '<td style="text-align:center;background:#e2f0f7;padding:4px 6px;min-width:52px;vertical-align:middle"><div style="white-space:nowrap;font-size:.72rem;font-weight:600;line-height:1.5">'+_drFmtD(d)+'<br>'+esc(tx.split(' ')[0])+'</div>'+((_ssCanEditDay(d)||_ssCanDeleteDay(d))?'<div class="no-print" style="white-space:nowrap;margin-top:2px">'+(_ssCanEditDay(d)?'<span onclick="_ssEditDayOpen(\''+d+'\')" title="Edit this School day" style="cursor:pointer;font-size:.74rem;color:#1f8ec4;padding:0 3px">✏</span>':'')+(_ssCanDeleteDay(d)?'<span onclick="_ssDeleteDay(\''+d+'\')" title="Delete this School day" style="cursor:pointer;font-size:.74rem;color:#a3392b;padding:0 3px">🗑</span>':'')+'</div>':'')+'</td>';}).join('')+'</tr>';
   var cell=function(on,title,bg){return '<td style="text-align:center;background:'+bg+';padding:6px"'+(title?' title="'+esc(title)+'"':'')+'>'+(on?'<div style="width:22px;height:22px;background:#4fa14a;border-radius:4px;display:flex;align-items:center;justify-content:center;margin:0 auto;color:#fff;font-size:.8rem">✓</div>':'<div style="width:22px;height:22px;border:2px solid #d5dae1;border-radius:4px;margin:0 auto"></div>')+'</td>';};
   var sec=function(label){return '<tr><td style="background:#eef1f4;font-size:.72rem;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;padding:5px 10px;position:sticky;left:0;z-index:2">'+label+'</td><td colspan="'+cols.length+'" style="background:#eef1f4"></td></tr>';};
   var name=function(t,bg){return '<td style="padding:7px 10px;font-size:.87rem;background:'+bg+';border-right:2px solid #b8dcef;position:sticky;left:0;z-index:2;min-width:150px">'+esc(t.name)+((t.status||'active')!=='active'?' <span style="font-size:.72rem;color:var(--muted)">(retired)</span>':'')+'</td>';};

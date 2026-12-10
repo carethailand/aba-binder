@@ -242,10 +242,13 @@ function logBIP(bipId){
   const allFns=Array.isArray(bip.functions)&&bip.functions.length?bip.functions:['unknown'];
   const fnEl=document.getElementById('bxfn_'+bipId);
   const fn=fnEl?fnEl.value:(allFns[0]||'unknown');
+  // v-DM: same order as the screen (_behSessCtx / getActiveState): a session running on this case first (also a
+  // supervisor's as-therapist session), then a supervision visit. Before, a supervisor's as-therapist School Shadow
+  // log took the visit's setting (none -> 'therapy'), so it was saved as 1:1 and missing from the School graph.
   const _logSetting=(()=>{
-    const isSup3=['supervisor','director'].includes(currentUser.role);
-    if(isSup3){const sv=getSupState();return sv.started&&sv.clientId===selectedClientId?(sv.setting||'therapy'):'therapy';}
-    const ss=getSessState();return ss.started&&ss.clientId===selectedClientId?(ss.setting||'therapy'):'therapy';
+    const ss=getSessState();if(ss.started&&ss.clientId===selectedClientId)return ss.setting||'therapy';
+    if(['supervisor','director'].includes(currentUser.role)){const sv=getSupState();if(sv.started&&sv.clientId===selectedClientId)return sv.setting||'therapy';}
+    return 'therapy';
   })();
   const entry={id:uid(),clientId:selectedClientId,bipId,date,function:fn,txId:currentUser.id,txName:currentUser.name,setting:_logSetting,notes};
   const freqEl=document.getElementById('bxfreq_'+bipId);
