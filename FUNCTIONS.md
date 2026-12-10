@@ -1,10 +1,13 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit.)
 
 | Function | File |
 |---|---|
+| `_abcCanEdit` | js/92-abc-notes-report.js |
+| `_abcEdit` | js/92-abc-notes-report.js |
+| `_abcSaveEdit` | js/92-abc-notes-report.js |
 | `abcToRow` | js/10-data-layer.js |
 | `_acDraw` | js/95-admin.js |
 | `_acHtml` | js/95-admin.js |
@@ -189,6 +192,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `deleteUser` | js/95-admin.js |
 | `delSDChange` | js/90-behavior.js |
 | `_delSessById` | js/20-state-sessions.js |
+| `_delSessCore` | js/20-state-sessions.js |
 | `discardSession` | js/20-state-sessions.js |
 | `dismissSupNotif` | js/30-supervision.js |
 | `_doDeleteBIP` | js/90-behavior.js |
@@ -477,6 +481,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssBar` | js/70-school-shadow.js |
 | `_ssBtnStyle` | js/70-school-shadow.js |
 | `_ssBucket` | js/70-school-shadow.js |
+| `_ssCanDeleteDay` | js/70-school-shadow.js |
 | `_ssCanEditDay` | js/70-school-shadow.js |
 | `_ssCanRecord` | js/70-school-shadow.js |
 | `_ssCanSetup` | js/70-school-shadow.js |
@@ -492,7 +497,9 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssCycle` | js/70-school-shadow.js |
 | `_ssDayHasData` | js/70-school-shadow.js |
 | `_ssDayOwn` | js/70-school-shadow.js |
+| `_ssDaySessions` | js/70-school-shadow.js |
 | `_ssDayTxt` | js/70-school-shadow.js |
+| `_ssDeleteDay` | js/70-school-shadow.js |
 | `_ssDelNote` | js/70-school-shadow.js |
 | `_ssDelNoteAsk` | js/70-school-shadow.js |
 | `_ssDelSubject` | js/70-school-shadow.js |
@@ -545,6 +552,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssPctOf` | js/70-school-shadow.js |
 | `_ssPick` | js/70-school-shadow.js |
 | `_ssRBar` | js/70-school-shadow.js |
+| `_ssReallyDeleteDay` | js/70-school-shadow.js |
 | `_ssRecalc` | js/70-school-shadow.js |
 | `_ssRecsCard` | js/70-school-shadow.js |
 | `_ssReportSummary` | js/70-school-shadow.js |
