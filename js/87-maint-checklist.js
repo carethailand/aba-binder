@@ -94,7 +94,7 @@ function renderProgramChecklist(){
   const mSess=DB.sessions.filter(s=>s.clientId===selectedClientId&&s.sessType==='maintenance'&&(s.setting||'therapy')!=='shadow').sort(_sessCmp).slice(-20);
   const _secHead=function(txt,color){return '<div style="font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:'+color+';margin:18px 0 8px;border-top:1px solid var(--border);padding-top:14px">'+txt+'</div>';};
 
-  let out='<div class="card"><div class="chk-head" style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><h2 style="flex:1;min-width:0">Program Checklist</h2>'+(!isViewOnly()?'<button class="btn btn-outline btn-sm no-print unlock-exempt" onclick="editLastSession()" title="Edit a recent session (works any time)">✏ Edit Last</button>':'')+'</div>';
+  let out='<div class="card"><div class="chk-head" style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><h2 style="flex:1;min-width:0">Program Checklist</h2>'+(!isViewOnly()?'<button class="btn btn-outline btn-sm no-print unlock-exempt" onclick="editLastSession()" title="Edit a recent 1:1 session (works any time). School days are edited in the School Shadow tab.">✏ Edit 1:1 session</button>':'')+'</div>';
 
   out+='<div style="font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#2f6b2c;margin:2px 0 8px">▶ In-progress lessons ('+inProg.length+')</div>';
   out+= inProg.length ? (inSess.length?_grid(inProg,inSess,{allowEdit:true}):'<p style="color:var(--muted);font-size:.85rem">No 1:1 sessions recorded yet.</p>') : '<p style="color:var(--muted);font-size:.85rem">No in-progress lessons.</p>';

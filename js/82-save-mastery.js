@@ -20,6 +20,60 @@ function getPendingBIPLogs(clientId,date){
   const draft=getBIPDraft();
   return(draft.pending||[]).filter(function(e){return e.clientId===clientId&&e.date===date;});
 }
+// v-DK: a waiting (not yet sent) BIP log leaves this device ONLY after the database has confirmed THAT log.
+// Before v-DK one log sent OK removed every waiting log of the same child + date (clearBIPDraft), so on a day
+// with a School and a Home session a School log could silently wipe an unsent Home log. clearBIPDraft is no
+// longer called anywhere; never go back to clearing waiting logs by child + date.
+function _bipDraftDrop(id){
+  const draft=getBIPDraft();if(!draft.pending)return;
+  draft.pending=draft.pending.filter(function(e){return e.id!==id;});
+  try{if(!draft.pending.length)localStorage.removeItem(BIP_DRAFT_KEY);else localStorage.setItem(BIP_DRAFT_KEY,JSON.stringify(draft));}catch(e){console.warn('BIP draft update failed',e);}
+}
+function _bipPendingCount(){return (getBIPDraft().pending||[]).length;}
+// Send ONE waiting log. A new log is only ADDED: if it already reached the database (e.g. the first send
+// timed out but arrived, then a supervisor corrected it) the database copy is kept. A log whose rate was redone
+// for new session hours (_rr, from _bipRerateSession) replaces its row.
+async function _bipSendOne(pe,quiet){
+  var r=await sbUpsert('behaviors',_bipRow(pe),{quiet:!!quiet,ignoreDup:!pe._rr});
+  if(r===null)return false;
+  _bipDraftDrop(pe.id);
+  try{if(DB&&DB.behaviors&&_clientLoaded[pe.clientId]&&!DB.behaviors.some(function(x){return x.id===pe.id;})){var c=JSON.parse(JSON.stringify(pe));delete c._rr;DB.behaviors.push(c);}}catch(e){}
+  return true;
+}
+// Send every waiting log on this device (any child, any date), quietly. Runs by itself: 20 s after the page
+// opens, every 2 minutes, when the connection comes back, when the app is opened again, and after a log is
+// sent OK. Nobody has to log out, log in or press anything.
+var _bipSending=false;
+async function _bipSendPending(){
+  if(_bipSending)return null;
+  if(typeof currentUser==='undefined'||!currentUser)return null;
+  var list=(getBIPDraft().pending||[]).slice();
+  if(!list.length){_bipPendingNote();return {sent:0,left:0};}
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){_bipPendingNote();return {sent:0,left:list.length};}
+  _bipSending=true;var sent=0;
+  try{for(const pe of list){if(await _bipSendOne(pe,true))sent++;}}
+  catch(e){console.warn('BIP re-send',e);}
+  finally{_bipSending=false;}
+  var left=_bipPendingCount();
+  if(sent)showSaveStatus(left?'pending':'saved',left?(sent+' BIP log'+(sent>1?'s':'')+' sent, '+left+' still waiting'):(sent+' waiting BIP log'+(sent>1?'s':'')+' sent \u2713'));
+  _bipPendingNote();
+  return {sent:sent,left:left};
+}
+async function _bipSendNow(){
+  var r=await _bipSendPending();
+  if(r&&r.left)toast('Still waiting \u2014 no connection yet. The app keeps trying by itself.','error',6000);
+  else if(r&&!r.left)toast('All BIP logs sent \u2713');
+}
+// The "waiting to send" line (BIP tab). Look only: it never changes the waiting logs.
+function _bipWaitTxt(n){return '\u23F3 <strong>'+n+' BIP log'+(n>1?'s are':' is')+' waiting to send</strong> from this device (no connection when '+(n>1?'they were':'it was')+' logged). '+(n>1?'They send':'It sends')+' by '+(n>1?'themselves':'itself')+' when the connection is back \u2014 no need to log out or do anything. <button class="btn btn-xs btn-outline" onclick="_bipSendNow()">Send now</button>';}
+function _bipWaitHtml(){var n=_bipPendingCount();return '<div id="bip-wait-note" class="no-print" style="'+(n?'':'display:none;')+'font-size:.8rem;color:#8a3a2e;background:#fdeae4;border:1px solid #f3c6b8;border-radius:8px;padding:8px 10px;margin-bottom:12px;line-height:1.5">'+(n?_bipWaitTxt(n):'')+'</div>';}
+function _bipPendingNote(){try{var el=document.getElementById('bip-wait-note');if(!el)return;var n=_bipPendingCount();el.style.display=n?'':'none';el.innerHTML=n?_bipWaitTxt(n):'';}catch(e){}}
+try{
+  window.addEventListener('online',function(){setTimeout(_bipSendPending,1500);});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(_bipSendPending,1500);});
+  setInterval(function(){_bipSendPending();},120000);
+  setTimeout(function(){_bipSendPending();},20000);
+}catch(e){}
 
 // ── Save status indicator ──
 function showSaveStatus(state,msg){
@@ -340,15 +394,12 @@ async function saveSession(){
     // Retry any pending BIP logs that failed to save during session
     const _pendingBIP=getPendingBIPLogs(newSess.clientId,newSess.date);
     if(_pendingBIP.length){
-      showSaveStatus('saving','Syncing '+_pendingBIP.length+' pending BIP log(s)...');
+      showSaveStatus('saving','Sending '+_pendingBIP.length+' waiting BIP log(s)...');
       let _failCount=0;
-      for(const _pe of _pendingBIP){
-        const _r=await sbUpsert('behaviors',{id:_pe.id,client_id:_pe.clientId,bip_id:_pe.bipId,date:_pe.date,func:_pe.function,count:_pe.count!=null?_pe.count:null,duration:_pe.duration!=null?_pe.duration:null,avg_duration:_pe.avgDuration!=null?_pe.avgDuration:null,rate:_pe.rate!=null?_pe.rate:null,notes:JSON.stringify({text:_pe.notes||'',setting:_pe.setting||'therapy'}),tx_id:_pe.txId||null,tx_name:_pe.txName||null});
-        if(_r!==null){clearBIPDraft(_pe.clientId,_pe.date);}
-        else{_failCount++;}
-      }
-      if(_failCount>0){showSaveStatus('error',_failCount+' BIP log(s) still failed — check connection');}
-      else{showSaveStatus('saved','All BIP logs synced ✓');}
+      // v-DK: each log leaves the device only when THAT log is confirmed (never by child + date)
+      for(const _pe of _pendingBIP){if(!(await _bipSendOne(_pe,true)))_failCount++;}
+      if(_failCount>0){showSaveStatus('pending',_failCount+' BIP log(s) still waiting \u2014 kept on this device, they send by themselves when the connection is back');}
+      else{showSaveStatus('saved','All BIP logs sent \u2713');}
     } else {
       showSaveStatus('saved','Session saved ✓');
     }

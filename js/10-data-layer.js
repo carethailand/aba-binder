@@ -55,13 +55,16 @@ async function sbFetch(table,method='GET',body=null,params=''){
   if(method==='DELETE'||r.status===204)return true;
   return r.json();
 }
-async function sbUpsert(table,body){
+// opt (v-DK, optional): quiet = no toast (background re-sends); ignoreDup = add the row only if its id is not in
+// the database yet, never change an existing row (re-sending a BIP log that may already have arrived).
+async function sbUpsert(table,body,opt){
+  opt=opt||{};
   const url=SUPABASE_URL+'/rest/v1/'+table;
   try{
-    const r=await fetch(url,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':await _sbAuth(),'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=representation'},body:JSON.stringify(body)});
-    if(!r.ok){console.error('sbUpsert error',table,r.status);toast('⚠ Could not save just now. Please keep this page open, check your connection and try again.','error',6000);return null;}
+    const r=await fetch(url,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':await _sbAuth(),'Content-Type':'application/json','Prefer':(opt.ignoreDup?'resolution=ignore-duplicates':'resolution=merge-duplicates')+',return=representation'},body:JSON.stringify(body)});
+    if(!r.ok){console.error('sbUpsert error',table,r.status);if(!opt.quiet)toast('⚠ Could not save just now. Please keep this page open, check your connection and try again.','error',6000);return null;}
     return r.json();
-  }catch(e){console.error('sbUpsert fetch failed',table,e);toast('⚠ No connection — could not save. Please keep this page open and try again when you are back online.','error',6000);return null;}
+  }catch(e){console.error('sbUpsert fetch failed',table,e);if(!opt.quiet)toast('⚠ No connection — could not save. Please keep this page open and try again when you are back online.','error',6000);return null;}
 }
 
 // ── Map DB <-> Supabase ──

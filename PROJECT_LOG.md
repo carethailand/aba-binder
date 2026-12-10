@@ -281,3 +281,8 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - Next: nothing left in this lane from the HOLIDAY LIST walkthrough.
 - LIVE 9 Dec 2026 (commit 4f238f3; first publish run failed at deploy-pages on GitHub's side, empty-commit re-run aeb959c green; live BUILD + all 25 files byte-identical).
 - Waiting on Songg: nothing.
+
+## Behaviour & Breaks hand-off: BIP logs on School + Home days, Edit split by setting (10 Dec 2026)
+- v2026-12-10-DK released: waiting BIP logs leave a device only by their own id and send by themselves (js/82 `_bipSendOne`/`_bipSendPending`, js/10 `sbUpsert` opt quiet/ignoreDup, js/90, js/30, js/20 discard keeps logs); Edit 1:1 session (Program Checklist) shows only 1:1 sessions/logs, new "Edit a School day" in the School Shadow tab (js/20, 70, 87). Kit smoke PASS x2, same-day School-then-Home replay OK. SAFEGUARDS v-DK bullet added.
+- Next: Step 2 = edit a past School day's grid/NET; supervisor-as-therapist logBIP setting; "different session" label on a supervisor-added missed entry.
+- Waiting on Songg: go for Step 2. Missing home BIP logs for one case were added by SQL Songg ran (10 Dec).

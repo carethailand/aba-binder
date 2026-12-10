@@ -225,7 +225,7 @@ function renderBehaviorTab(){
       +'</details>';
   }).join('')||(['supervisor','director'].includes(currentUser.role)?'<p style="color:var(--muted)">No BIPs yet. Add one above.</p>':'<p style="color:var(--muted)">No behaviors tracked.</p>');
 
-  return _behaviorNotesCard()+'<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><h2 style="flex:1;margin:0">🔴 Behavior Intervention Plans</h2>'+_ctxToggle+addBipBtn+'</div>'+bipCards+'</div>';
+  return _behaviorNotesCard()+'<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><h2 style="flex:1;margin:0">🔴 Behavior Intervention Plans</h2>'+_ctxToggle+addBipBtn+'</div>'+_bipWaitHtml()+bipCards+'</div>';
 }
 
 // ═══════════════════════════════════════════════════════
@@ -291,12 +291,14 @@ function logBIP(bipId){
   sbUpsert('behaviors',{id:entry.id,client_id:entry.clientId,bip_id:entry.bipId,date:entry.date,func:entry.function,count:entry.count!=null?entry.count:null,duration:entry.duration!=null?entry.duration:null,avg_duration:entry.avgDuration!=null?entry.avgDuration:null,rate:entry.rate!=null?entry.rate:null,notes:JSON.stringify({text:entry.notes||'',setting:entry.setting||'therapy'}),tx_id:entry.txId||null,tx_name:entry.txName||null})
     .then(function(r){
       if(r===null){
-        // Keep in draft — will retry at End Session
-        showSaveStatus('pending','BIP log saved locally — will sync at End Session');
+        // Kept on this device; it sends by itself (_bipSendPending, js/82) and again at End & Save
+        showSaveStatus('pending','BIP log kept on this device \u2014 it sends by itself when the connection is back');
+        _bipPendingNote();
       } else {
-        // Successfully saved to Supabase — remove from pending draft
-        clearBIPDraft(entry.clientId,entry.date);
+        // v-DK: saved \u2014 remove THIS log from the device copy only (never other waiting logs of the same day)
+        _bipDraftDrop(entry.id);
         showSaveStatus('saved','BIP log saved');
+        if(_bipPendingCount())_bipSendPending();
       }
     });
   toast('Logged '+esc(bip.name)+' ('+bipFnLabel(fn)+')');
@@ -314,7 +316,7 @@ function _bipRerateSession(h){
   var draft=getBIPDraft();var dCh=false;var changed=[];var bipIds={};
   ids.forEach(function(id){
     var r=Math.round((+m[id]||0)/h*10)/10;
-    (draft.pending||[]).forEach(function(p){if(p.id===id&&p.rate!=null&&p.rate!==r){p.rate=r;dCh=true;}});
+    (draft.pending||[]).forEach(function(p){if(p.id===id&&p.rate!=null&&p.rate!==r){p.rate=r;p._rr=1;dCh=true;}});
     var e=(DB.behaviors||[]).find(function(x){return x.id===id;});
     if(!e||e.rate==null||e.rate===r)return;
     e.rate=r;changed.push(e);bipIds[e.bipId]=1;
@@ -324,9 +326,9 @@ function _bipRerateSession(h){
   showSaveStatus('saving','Updating BIP rates for the new hours...');
   Promise.all(changed.map(function(e){
     return sbUpsert('behaviors',_bipRow(e)).then(function(res){
-      if(res===null){var d2=getBIPDraft();if(!(d2.pending||[]).some(function(p){return p.id===e.id;}))saveBIPDraft(JSON.parse(JSON.stringify(e)));return false;}
+      if(res===null){var d2=getBIPDraft();if(!(d2.pending||[]).some(function(p){return p.id===e.id;}))saveBIPDraft(Object.assign(JSON.parse(JSON.stringify(e)),{_rr:1}));return false;}
       return true;
-    },function(){var d2=getBIPDraft();if(!(d2.pending||[]).some(function(p){return p.id===e.id;}))saveBIPDraft(JSON.parse(JSON.stringify(e)));return false;});
+    },function(){var d2=getBIPDraft();if(!(d2.pending||[]).some(function(p){return p.id===e.id;}))saveBIPDraft(Object.assign(JSON.parse(JSON.stringify(e)),{_rr:1}));return false;});
   })).then(function(oks){
     if(oks.every(function(x){return x;}))showSaveStatus('saved','BIP rates updated for '+h+' h');
     else showSaveStatus('pending','BIP rates kept on this device \u2014 will sync at End Session');

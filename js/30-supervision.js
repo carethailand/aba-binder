@@ -9,7 +9,7 @@ function confirmCancelSupervision(){
   modal('<div style="text-align:center;padding:10px;max-width:420px">'
     +'<h3 style="margin-bottom:8px">Cancel this visit?</h3>'
     +'<p style="color:var(--muted);margin-bottom:10px;line-height:1.5">The visit ends with no Finish &amp; Preview summary, and the team does not get the \u201cSupervisor updated\u201d notice. Notes and changes you already saved stay saved.</p>'
-    +(n?'<p style="color:#b23a2a;font-weight:600;margin-bottom:10px;line-height:1.5">'+n+' BIP log'+(n>1?'s are':' is')+' not sent to the database yet. Use Finish &amp; Preview to send '+(n>1?'them':'it')+'.</p>':'')
+    +(n?'<p style="color:#b23a2a;font-weight:600;margin-bottom:10px;line-height:1.5">'+n+' BIP log'+(n>1?'s are':' is')+' not sent to the database yet. '+(n>1?'They stay':'It stays')+' on this device and '+(n>1?'send':'sends')+' by '+(n>1?'themselves':'itself')+' when the connection is back.</p>':'')
     +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px">'
     +'<button class="btn btn-primary" onclick="closeModal()">Keep the visit</button>'
     +'<button class="btn btn-danger" onclick="closeModal();cancelSupervision()">Yes, cancel visit</button>'
@@ -345,11 +345,11 @@ async function printSupPDF(){
   const _pendingSupBIP=getPendingBIPLogs(_svState.clientId||selectedClientId,_svState.date||'');
   if(_pendingSupBIP.length){
     showSaveStatus('saving','Syncing '+_pendingSupBIP.length+' pending BIP log(s)...');
-    for(const _pe of _pendingSupBIP){
-      const _r=await sbUpsert('behaviors',{id:_pe.id,client_id:_pe.clientId,bip_id:_pe.bipId,date:_pe.date,func:_pe.function,count:_pe.count!=null?_pe.count:null,duration:_pe.duration!=null?_pe.duration:null,avg_duration:_pe.avgDuration!=null?_pe.avgDuration:null,rate:_pe.rate!=null?_pe.rate:null,notes:JSON.stringify({text:_pe.notes||'',setting:_pe.setting||'therapy'}),tx_id:_pe.txId||null,tx_name:_pe.txName||null});
-      if(_r!==null)clearBIPDraft(_pe.clientId,_pe.date);
-    }
-    showSaveStatus('saved','BIP logs synced ✓');
+    // v-DK: each log leaves the device only when THAT log is confirmed (never by child + date)
+    let _supFail=0;
+    for(const _pe of _pendingSupBIP){if(!(await _bipSendOne(_pe,true)))_supFail++;}
+    if(_supFail)showSaveStatus('pending',_supFail+' BIP log(s) still waiting \u2014 kept on this device, they send by themselves when the connection is back');
+    else showSaveStatus('saved','BIP logs sent \u2713');
   }
   closeModal();
   clearSupState();

@@ -90,7 +90,7 @@ function confirmDiscard(){
   modal('<div style="text-align:center;padding:10px">'
     +'<div style="font-size:2rem;margin-bottom:10px">🗑️</div>'
     +'<h3 style="margin-bottom:8px">Discard Session?</h3>'
-    +'<p style="color:var(--muted);margin-bottom:16px">All data entered this session will be lost.</p>'
+    +'<p style="color:var(--muted);margin-bottom:16px">All data entered this session will be lost.<br><span style="font-size:.85em">BIP logs you already pressed <strong>Log</strong> on are kept.</span></p>'
     +'<div style="display:flex;gap:8px;justify-content:center">'
     +'<button class="btn btn-danger" onclick="closeModal();discardSession()">Yes, Discard</button>'
     +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button>'
@@ -99,7 +99,7 @@ function confirmDiscard(){
 function discardSession(){
   hideUnsavedBanner();
   const _ss=getSessState();
-  if(_ss.clientId&&_ss.date)clearBIPDraft(_ss.clientId,_ss.date);
+  // v-DK: BIP logs that were Logged are kept, like the ones already sent: a waiting log still sends by itself.
   try{_ssClearShadowDraft();}catch(e){}
   if(_ss.clientId)_stimDraftClear(_ss.clientId);
   clearSessState();clearSessionDraft();render();
@@ -124,7 +124,7 @@ function _sessionPickerRows(sessions){
   // Returns HTML rows for session picker modal — most recent first
   return sessions.map(function(s,i){
     const lessons=(s.lessonData||[]).length;
-    const setting=s.setting==='school'?'🏫 School':'🏠 1:1';
+    const setting=_sessIsSchool(s)?'🏫 School Shadow':'🏠 1:1';
     const time=s.sessTime?s.sessTime+'h':'';
     return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:var(--card)">'
       +'<div style="flex:1">'
@@ -138,13 +138,22 @@ function _sessionPickerRows(sessions){
 
 // ── Edit-session helpers (outer scope) ────────────────────────────────────
 // Build editable BIP behavior log rows for this session's date
+// v-DK: Edit Session shows ONLY the BIP logs of this session's setting (1:1 or School Shadow) on its date;
+// the other setting's logs are edited from their own tab (1:1 = Program Checklist, School = School Shadow tab).
+function _sessIsSchool(s){return !!s&&(s.setting==='shadow'||s.setting==='school');}
+function _seCtxTag(st){return _ctx(st)==='shadow'?'<span style="font-size:.68rem;font-weight:700;background:#fbeecb;color:#8a6410;border-radius:4px;padding:0 6px;margin-left:8px">🏫 School</span>':'<span style="font-size:.68rem;font-weight:700;background:#e2f0f7;color:#234b63;border-radius:4px;padding:0 6px;margin-left:8px">🧩 1:1</span>';}
 function buildBIPRows(sess){
   const bips=(DB.bips||[]).filter(function(b){return b.clientId===selectedClientId;});
   if(!bips.length)return'';
-  const logsOnDate=(DB.behaviors||[]).filter(function(b){return b.clientId===selectedClientId&&b.date===sess.date;});
-  if(!logsOnDate.length)return'<div style="font-weight:700;font-size:.88rem;margin:14px 0 6px;padding:6px 10px;background:#fdeae4;border-radius:6px;border-left:3px solid #d84a3a">🔔 Behavior (BIP)</div><div style="font-size:.78rem;color:var(--muted);padding:0 10px 8px">No BIP logs recorded on this date.</div>'+_seAddBipForm(sess.date);
-  var _nSameDate=(DB.sessions||[]).filter(function(x){return x.clientId===selectedClientId&&x.date===sess.date;}).length;
-  let html='<div style="font-weight:700;font-size:.88rem;margin:14px 0 6px;padding:6px 10px;background:#fdeae4;border-radius:6px;border-left:3px solid #d84a3a">🔔 Behavior (BIP)</div>';
+  const _sCtx=_ctx(sess.setting);
+  const _allOnDate=(DB.behaviors||[]).filter(function(b){return b.clientId===selectedClientId&&b.date===sess.date;});
+  const logsOnDate=_allOnDate.filter(function(b){return _ctx(b.setting)===_sCtx;});
+  const _nOther=_allOnDate.length-logsOnDate.length;
+  const _otherNote=_nOther?'<div style="font-size:.74rem;color:var(--muted);padding:0 10px 6px">'+_nOther+' '+(_sCtx==='shadow'?'1:1':'School Shadow')+' BIP log'+(_nOther>1?'s':'')+' on this date '+(_nOther>1?'are':'is')+' not shown here \u2014 '+(_sCtx==='shadow'?'edit 1:1 sessions from the Program Checklist.':'edit School days from the School Shadow tab.')+'</div>':'';
+  const _hdr='<div style="font-weight:700;font-size:.88rem;margin:14px 0 6px;padding:6px 10px;background:#fdeae4;border-radius:6px;border-left:3px solid #d84a3a">🔔 Behavior (BIP) '+_seCtxTag(sess.setting)+'</div>';
+  if(!logsOnDate.length)return _hdr+'<div style="font-size:.78rem;color:var(--muted);padding:0 10px 8px">No '+(_sCtx==='shadow'?'School Shadow':'1:1')+' BIP logs recorded on this date.</div>'+_otherNote+_seAddBipForm(sess);
+  var _nSameDate=(DB.sessions||[]).filter(function(x){return x.clientId===selectedClientId&&x.date===sess.date&&_ctx(x.setting)===_sCtx;}).length;
+  let html=_hdr+_otherNote;
   html+='<div style="font-size:.74rem;color:var(--muted);padding:0 10px 6px">Rate (per hour) is recalculated from this session’s time when you save.</div>';
   if(_nSameDate>1)html+='<div style="font-size:.76rem;color:#8a3a2e;background:#fdeae4;border-radius:6px;padding:6px 10px;margin:0 0 6px;border-left:3px solid #d84a3a">⚠ There is more than one session on this date. Only logs from this session (same therapist and context) will have their rate recalculated — others are left as they are.</div>';
   logsOnDate.forEach(function(log){
@@ -155,7 +164,7 @@ function buildBIPRows(sess){
     const hasDur=allMeas.includes('duration');
     html+='<div style="padding:7px 10px;border-bottom:1px solid #eef1f4">'
       +'<div style="font-size:.82rem;font-weight:600;margin-bottom:6px">'+esc(bipName)
-      +'<span style="font-size:.72rem;font-weight:400;color:var(--muted);margin-left:8px">'+esc(log.txName||'')+'</span>'
+      +'<span style="font-size:.72rem;font-weight:400;color:var(--muted);margin-left:8px">'+esc(log.txName||'')+'</span>'+_seCtxTag(log.setting)
       +((log.rate!=null)?'<span style="font-size:.72rem;font-weight:400;color:#1a6f94;margin-left:8px">'+log.rate+'/hr</span>':'')
       +(((log.txId||'')!==(sess.txId||'')||(log.setting||'therapy')!==(sess.setting||'therapy'))?'<span style="font-size:.7rem;font-weight:400;color:#8a3a2e;margin-left:8px">· different session — rate unchanged</span>':'')+'</div>'
       +'<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">'
@@ -166,10 +175,12 @@ function buildBIPRows(sess){
       +'</div>'
       +'</div>';
   });
-  return html+_seAddBipForm(sess.date);
+  return html+_seAddBipForm(sess);
 }
-function _seAddBipForm(sessDate){
-  const bips=(DB.bips||[]).filter(function(b){return b.clientId===selectedClientId;});
+function _seAddBipForm(sess){
+  // v-DK: only the plans that show in this session's setting, so an added log always lands on a graph
+  const sessDate=sess.date;const _sCtx=_ctx(sess.setting);
+  const bips=(DB.bips||[]).filter(function(b){return b.clientId===selectedClientId&&bipAppears(b,_sCtx);});
   if(!bips.length)return'';
   const bipOpts=bips.map(function(b){return'<option value="'+b.id+'">'+esc(b.name)+'</option>';}).join('');
   const fns=(bips[0].functions&&bips[0].functions.length?bips[0].functions:['unknown']);
@@ -211,8 +222,16 @@ async function seAddBIPLog(sessDate){
   const _cont=document.getElementById('se-bip-section');
   const _sess=_cont?(DB.sessions||[]).find(function(s){return s.id===_cont.dataset.sessId;}):null;
   const setting=_sess?(_sess.setting||'therapy'):'therapy';
-  const entry={id:uid(),clientId:selectedClientId,bipId:bip.id,date:sessDate,function:func,count:_c,duration:duration,avgDuration:avgDuration,rate:null,notes:(notesEl&&notesEl.value.trim())||'',setting:setting,txId:currentUser.id,txName:currentUser.name};
-  const r=await sbUpsert('behaviors',{id:entry.id,client_id:entry.clientId,bip_id:entry.bipId,date:entry.date,func:entry.function,count:entry.count!=null?entry.count:null,duration:entry.duration!=null?entry.duration:null,avg_duration:entry.avgDuration!=null?entry.avgDuration:null,rate:null,notes:JSON.stringify({text:entry.notes||'',setting:entry.setting||'therapy'}),tx_id:entry.txId||null,tx_name:entry.txName||null});
+  // v-DK: a rate plan gets its rate now (count / this session's hours), whoever adds it; before, a missed entry had
+  // no rate unless the session's own therapist pressed Save, so it never showed on the Rate graph.
+  var _rate=null;
+  if(_c!=null&&bipMeasList(bip).includes('rate')){
+    var _stEl=document.querySelector('.se-sess-time');var _h=_hrsOk(_stEl&&_stEl.value)||(_sess?_hrsOk(_sess.sessTime):0);
+    if(!_h){toast('Type the session hours first, so the rate per hour is right','error',6000);return;}
+    _rate=Math.round(_c/_h*10)/10;
+  }
+  const entry={id:uid(),clientId:selectedClientId,bipId:bip.id,date:sessDate,function:func,count:_c,duration:duration,avgDuration:avgDuration,rate:_rate,notes:(notesEl&&notesEl.value.trim())||'',setting:setting,txId:currentUser.id,txName:currentUser.name};
+  const r=await sbUpsert('behaviors',_bipRow(entry));
   if(r===null){toast('⚠ Save failed — check connection','error',5000);return;}
   if(!DB.behaviors)DB.behaviors=[];
   DB.behaviors.push(entry);
@@ -233,15 +252,18 @@ async function seDeleteBIPLog(logId){
   toast('BIP log deleted.','success');
 }
 
-function editLastSession(){
-  const sessions=DB.sessions.filter(s=>s.clientId===selectedClientId&&s.sessType!=='maintenance').sort(function(a,b){return _sessCmp(b,a);}).slice(0,10);
-  if(!sessions.length){toast('No previous sessions found.','error');return;}
+// v-DK: kind 'school' = School Shadow sessions (School Shadow tab button); anything else = 1:1 sessions only
+// (Program Checklist / Edit Last). Before v-DK one list mixed both and labelled School Shadow sessions as 1:1.
+function editLastSession(kind){
+  const _sch=kind==='school';
+  const sessions=DB.sessions.filter(s=>s.clientId===selectedClientId&&s.sessType!=='maintenance'&&_sessIsSchool(s)===_sch).sort(function(a,b){return _sessCmp(b,a);}).slice(0,10);
+  if(!sessions.length){toast(_sch?'No School Shadow sessions found.':'No 1:1 sessions found.','error');return;}
   if(sessions.length===1){
     _doEditSession(sessions[0]);
   } else {
     // Show picker modal — list recent sessions, let TX choose which to edit
     modal('<div>'
-      +'<h3 style="margin-bottom:4px">✏ Edit a Session</h3>'
+      +'<h3 style="margin-bottom:4px">'+(_sch?'✏ Edit a School day':'✏ Edit a 1:1 Session')+'</h3>'
       +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:14px">Select the session to edit. You can update individual values without losing any other data.</p>'
       +_sessionPickerRows(sessions)
       +'<div style="margin-top:12px;text-align:right"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>'
@@ -356,14 +378,15 @@ function _doEditSession(sess){
 
   modal('<div style="max-height:75vh;overflow-y:auto">'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">'
-    +'<h3 style="flex:1;margin:0">✏ Edit Session — '+fmtDateShort(sessDate)+'</h3>'
+    +'<h3 style="flex:1;margin:0">'+(_sessIsSchool(sess)?'✏ Edit School day':'✏ Edit 1:1 Session')+' — '+fmtDateShort(sessDate)+'</h3>'
     +'<span style="font-size:.78rem;color:var(--muted)">'+esc(sess.txName||'')+'</span>'
     +'</div>'
     +'<div style="background:#eef6fb;border:1px solid #b8dcef;border-radius:6px;padding:7px 12px;font-size:.8rem;color:#1a5276;margin-bottom:10px">'
     +'✏ Edit individual values below. Only changed fields are updated — nothing is deleted.'
     +'</div>'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><label style="font-size:.85rem;font-weight:600">Session time (hrs)</label><input type="number" class="se-sess-time" step=".5" min=".5" max="12" value="'+(sess.sessTime||4)+'" style="width:70px"></div>'
-    +buildLessonRows(sess)
+    // v-DK: a School day shows hours, its School BIP logs and notes (lesson rows only for an OLD-style School session, setting 'school', that has lesson data)
+    +((_sessIsSchool(sess)&&!(sess.setting==='school'&&_sessionHasData(sess)))?'<div style="font-size:.76rem;color:var(--muted);background:#f5f6f8;border-radius:6px;padding:6px 10px;margin-bottom:8px">The School grid boxes and NET numbers of a past day can\u2019t be changed here yet.</div>':buildLessonRows(sess))
     +'<div id="se-bip-section" data-sess-id="'+sess.id+'">'
     +buildBIPRows(sess)
     +'</div>'

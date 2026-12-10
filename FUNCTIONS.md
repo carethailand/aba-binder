@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting.)
 
 | Function | File |
 |---|---|
@@ -57,14 +57,22 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `bipAppears` | js/90-behavior.js |
 | `_bipBlock` | js/40-reports-print.js |
 | `_bipCtxList` | js/90-behavior.js |
+| `_bipDraftDrop` | js/82-save-mastery.js |
 | `bipFnColor` | js/90-behavior.js |
 | `bipFnLabel` | js/90-behavior.js |
 | `bipMeasList` | js/90-behavior.js |
+| `_bipPendingCount` | js/82-save-mastery.js |
+| `_bipPendingNote` | js/82-save-mastery.js |
 | `_bipRerateSession` | js/90-behavior.js |
 | `_bipRow` | js/90-behavior.js |
+| `_bipSendNow` | js/82-save-mastery.js |
+| `_bipSendOne` | js/82-save-mastery.js |
+| `_bipSendPending` | js/82-save-mastery.js |
 | `bipToRow` | js/10-data-layer.js |
 | `bipVal` | js/90-behavior.js |
 | `bipValForMeas` | js/90-behavior.js |
+| `_bipWaitHtml` | js/82-save-mastery.js |
+| `_bipWaitTxt` | js/82-save-mastery.js |
 | `_bLogTs` | js/90-behavior.js |
 | `_brkAdd` | js/32-breaks.js |
 | `_brkAfterStart` | js/32-breaks.js |
@@ -414,6 +422,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_seAddBipForm` | js/20-state-sessions.js |
 | `_seAddBipFuncUpdate` | js/20-state-sessions.js |
 | `seAddBIPLog` | js/20-state-sessions.js |
+| `_seCtxTag` | js/20-state-sessions.js |
 | `seDeleteBIPLog` | js/20-state-sessions.js |
 | `selectClient` | js/50-login-shell.js |
 | `sendPasswordReset` | js/95-admin.js |
@@ -423,6 +432,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_sessionHasData` | js/20-state-sessions.js |
 | `_sessionPickerRows` | js/20-state-sessions.js |
 | `sessionToRow` | js/10-data-layer.js |
+| `_sessIsSchool` | js/20-state-sessions.js |
 | `_sessSavedAt` | js/99-helpers.js |
 | `setAdminSection` | js/95-admin.js |
 | `_setBehCtx` | js/90-behavior.js |

@@ -265,7 +265,9 @@ function _ssChecklist(ss){
   var hasN=function(nt){return cols.some(function(d){return !!(((nlog[d]||{}).data||{})[nt.id]);});};
   var tg=(ss.targets||[]).filter(function(t){return (t.status||'active')==='active'||hasT(t);});
   var net=(ss.net||[]).filter(function(t){return (t.status||'active')==='active'||hasN(t);});
-  var head='<div class="section-title">📋 School checklist</div>';
+  // v-DK: School days are edited here (hours, School BIP logs, notes); 1:1 sessions from the Program Checklist
+  var _edBtn=(!isViewOnly()&&(DB.sessions||[]).some(function(x){return x.clientId===selectedClientId&&(x.setting==='shadow'||x.setting==='school');}))?'<button class="btn btn-outline btn-sm no-print" onclick="editLastSession(\'school\')" title="Edit a recent School Shadow day: hours, School BIP logs, notes">✏ Edit a School day</button>':'';
+  var head='<div style="display:flex;align-items:center;gap:8px"><div class="section-title" style="flex:1;margin-bottom:0">📋 School checklist</div>'+_edBtn+'</div><div style="height:8px"></div>';
   if(!cols.length||(!tg.length&&!net.length))return '<div class="card">'+head+'<p style="font-size:.82rem;color:var(--muted);margin:0">No school days recorded yet.</p></div>';
   var hdr='<tr><td style="background:#e2f0f7;font-weight:700;min-width:150px;padding:7px 10px;position:sticky;left:0;z-index:3">Target</td>'+cols.map(function(d){var tx=((log[d]||{}).tx)||((nlog[d]||{}).tx)||'';return '<td style="text-align:center;background:#e2f0f7;padding:4px 6px;min-width:52px;vertical-align:middle"><div style="white-space:nowrap;font-size:.72rem;font-weight:600;line-height:1.5">'+_drFmtD(d)+'<br>'+esc(tx.split(' ')[0])+'</div></td>';}).join('')+'</tr>';
   var cell=function(on,title,bg){return '<td style="text-align:center;background:'+bg+';padding:6px"'+(title?' title="'+esc(title)+'"':'')+'>'+(on?'<div style="width:22px;height:22px;background:#4fa14a;border-radius:4px;display:flex;align-items:center;justify-content:center;margin:0 auto;color:#fff;font-size:.8rem">✓</div>':'<div style="width:22px;height:22px;border:2px solid #d5dae1;border-radius:4px;margin:0 auto"></div>')+'</td>';};
