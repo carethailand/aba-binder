@@ -1,8 +1,9 @@
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-12-10-DP';
+const APP_VERSION='v2026-12-10-DQ';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[
+  {version:'v2026-12-10-DQ',date:'10 Dec 2026',added:'',improved:'School checklist: only active targets have tick boxes now. Mastered and on-hold targets (School and NET) are listed under the table in two side-by-side lists, each with its date, like the Hold lessons on the 1:1 checklist. Monthly overview: each target has a ring with its overall result, and By subject / By time of day use both sides of the screen (one column on a phone).',fixed:''},
   {version:'v2026-12-10-DP',date:'10 Dec 2026',added:'',improved:'The School Shadow Monthly overview has a new layout. For each target, By subject now sits on top and By time of day below it, with shorter one-line bars so it takes less space. Each target can be opened or closed (tap its name), and there are Open all / Close all buttons next to the month box. Rating targets use the same layout. Printed reports are not changed.',fixed:''},
   {version:'v2026-12-10-DO',date:'10 Dec 2026',added:'',improved:'The School checklist now keeps finished targets out of the way, like the 1:1 Program Checklist. Active School and NET targets come first; targets that are mastered or on hold (and still have ticks in the last 30 school days) sit in their own sections below: ✓ Mastered and ⏸ On hold, each split into school targets and NET targets, with a count. The ticks, the hover counts, and the ✏ and 🗑 under each day work exactly as before.',fixed:''},
   {version:'v2026-12-10-DN',date:'10 Dec 2026',added:'',improved:'The Start button now says which session it starts: ▶ Start 1:1 session or ▶ Start Shadow session, following the 1:1 / Shadow switch next to it (also for supervisors covering as therapist), so a wrong switch is easy to spot. Edit BIP: un-ticking 🧩 1:1 or 🏫 School Shadow on a plan that already has logs of that setting now shows a warning with how many logs would stop showing on the graphs (they stay saved). Pressing Save asks once more with a Save anyway button.',fixed:''},
