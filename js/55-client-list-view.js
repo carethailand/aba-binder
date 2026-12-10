@@ -179,7 +179,7 @@ function renderClientView(){
           +'<button type="button" class="'+(_ssSetting==='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'shadow\');render()">Shadow</button>'
         +'</div>'
         +'<select id="ss-setting" onchange="updateSessState(\'setting\',this.value)" style="display:none"><option value="therapy"'+(_ssSetting!=='shadow'?' selected':'')+'>🧩 1:1 Therapy</option><option value="shadow"'+(_ssSetting==='shadow'?' selected':'')+'>🏫 School Shadow</option></select>'
-        +'<button class="sb-btn sb-go" onclick="startSessionFromBar()">▶ Start session</button>'
+        +'<button class="sb-btn sb-go" onclick="startSessionFromBar()" title="'+(_ssSetting==='shadow'?'Start a School Shadow session':'Start a 1:1 session')+'">'+(_ssSetting==='shadow'?'▶ Start Shadow session':'▶ Start 1:1 session')+'</button>'
         +'</div>';
     } else {
       const _ssSettingActive=ss.setting||'therapy';
@@ -214,7 +214,7 @@ function renderClientView(){
         +'<div class="sb-panel"><span class="sb-pt">Cover as therapist</span><div class="sb-two sb-three">'
           +'<div class="sb-sw unlock-exempt" role="group" aria-label="Session type"><button type="button" class="unlock-exempt'+(_supSessSetting!=='shadow'?' on':'')+'" onclick="_supSessSetting=\'therapy\';render()">1:1</button><button type="button" class="unlock-exempt'+(_supSessSetting==='shadow'?' on':'')+'" onclick="_supSessSetting=\'shadow\';render()">Shadow</button></div>'
           +'<label class="sb-cell sb-hrs"><small>Hours</small><input type="number" id="sv-hrs" class="unlock-exempt" value="'+esc(String(_supSessHrs||''))+'" placeholder="hrs" step=".5" min=".5" max="12" oninput="_supSessHrs=this.value" onchange="_supSessHrs=this.value;this.closest(\'.sb-cell\').classList.remove(\'sb-need\')"></label>'
-          +'<button class="sb-btn sb-cov unlock-exempt" onclick="startSessionAsSup()">▶ Start session</button>'
+          +'<button class="sb-btn sb-cov unlock-exempt" onclick="startSessionAsSup()" title="'+(_supSessSetting==='shadow'?'Start a School Shadow session as therapist':'Start a 1:1 session as therapist')+'">'+(_supSessSetting==='shadow'?'▶ Start Shadow session':'▶ Start 1:1 session')+'</button>'
         +'</div></div>'
         +'</div>';
     } else {

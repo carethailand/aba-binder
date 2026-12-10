@@ -581,12 +581,27 @@ function editBIP(bipId){if(!requireActiveSession())return;
     +'</div>'
     +'<label style="margin-top:8px">Baseline<input id="eb-base" type="text" value="'+esc(bip.baseline||'')+'"></label>'
     +'<label style="margin-top:8px">Goal value (numeric, for graph line)<input id="eb-gval" type="number" step="0.1" value="'+(bip.goalValue!=null?bip.goalValue:'')+'"></label>'
-    +'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Appears in</label><div style="display:flex;gap:16px;margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-1" '+(_ecx.indexOf('1:1')>=0?'checked':'')+'> 🧩 1:1</label><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-s" '+(_ecx.indexOf('shadow')>=0?'checked':'')+'> 🏫 School Shadow</label></div>'
+    +'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Appears in</label><div style="display:flex;gap:16px;margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-1" onchange="_bipCtxWarn(\''+bipId+'\')" '+(_ecx.indexOf('1:1')>=0?'checked':'')+'> 🧩 1:1</label><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-s" onchange="_bipCtxWarn(\''+bipId+'\')" '+(_ecx.indexOf('shadow')>=0?'checked':'')+'> 🏫 School Shadow</label></div><div id="eb-ctx-warn"></div>'
     +'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-green" onclick="saveEditBIP(\''+bipId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>',{tall:true});
 }
 
+// v-DN: un-ticking 1:1 or School Shadow on a plan that already has logs of that setting hides those logs from every
+// graph (they stay saved). Warn while ticking, and ask once more on Save. Look only: never changes or moves logs.
+function _bipCtxNew(){var a=[];if((document.getElementById('eb-ctx-1')||{}).checked)a.push('1:1');if((document.getElementById('eb-ctx-s')||{}).checked)a.push('shadow');return a.length?a:['1:1'];}
+function _bipCtxHidden(bipId,list){var by={'1:1':0,shadow:0};(DB.behaviors||[]).forEach(function(b){if(b.bipId===bipId&&list.indexOf(_ctx(b.setting))<0)by[_ctx(b.setting)]++;});return by;}
+function _bipCtxWarnTxt(by){var p=[];if(by['1:1'])p.push(by['1:1']+' 🧩 1:1 log'+(by['1:1']>1?'s':''));if(by.shadow)p.push(by.shadow+' 🏫 School log'+(by.shadow>1?'s':''));return p.length?('⚠ '+p.join(' and ')+' of this plan will stop showing on every graph. They stay saved, but nobody will see them. Tick the setting again to keep them visible.'):'';}
+function _bipCtxWarn(bipId,ask){
+  var el=document.getElementById('eb-ctx-warn');if(!el)return 0;
+  var list=_bipCtxNew(),by=_bipCtxHidden(bipId,list),t=_bipCtxWarnTxt(by),n=by['1:1']+by.shadow;
+  el.innerHTML=n?('<div style="margin-top:8px;background:#fdeae4;border:1px solid #f0b8aa;border-left:3px solid #d84a3a;border-radius:6px;padding:7px 10px;font-size:.8rem;color:#8a3a2e">'+esc(t)
+    +(ask?'<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-outline" onclick="window._ebCtxOk=\''+bipId+':'+list.join(',')+'\';saveEditBIP(\''+bipId+'\')">Save anyway</button></div>':'')+'</div>'):'';
+  return n;
+}
 function saveEditBIP(bipId){if(!requireActiveSession())return;
   const bip=DB.bips.find(b=>b.id===bipId);if(!bip)return;
+  // v-DN: ask once more before a change of the ticks hides saved logs (see _bipCtxWarn)
+  if(document.getElementById('eb-ctx-warn')){var _ckList=_bipCtxNew();if(window._ebCtxOk!==bipId+':'+_ckList.join(',')&&_bipCtxWarn(bipId,true)>0){try{document.getElementById('eb-ctx-warn').scrollIntoView({block:'nearest'});}catch(e){}return;}}
+  window._ebCtxOk=null;
   const _beforeBIP=JSON.stringify({name:bip.name,description:bip.description||'',measurements:bip.measurements||[],functions:bip.functions||[],goal:bip.goal||'',goalDeadline:bip.goalDeadline||'',goalValue:(bip.goalValue==null?null:bip.goalValue),baseline:bip.baseline||''});
   bip.name=document.getElementById('eb-n').value.trim()||bip.name;
   bip.description=document.getElementById('eb-d').value.trim();

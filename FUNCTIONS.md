@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning.)
 
 | Function | File |
 |---|---|
@@ -59,7 +59,11 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_behSessCtx` | js/90-behavior.js |
 | `bipAppears` | js/90-behavior.js |
 | `_bipBlock` | js/40-reports-print.js |
+| `_bipCtxHidden` | js/90-behavior.js |
 | `_bipCtxList` | js/90-behavior.js |
+| `_bipCtxNew` | js/90-behavior.js |
+| `_bipCtxWarn` | js/90-behavior.js |
+| `_bipCtxWarnTxt` | js/90-behavior.js |
 | `_bipDraftDrop` | js/82-save-mastery.js |
 | `bipFnColor` | js/90-behavior.js |
 | `bipFnLabel` | js/90-behavior.js |
