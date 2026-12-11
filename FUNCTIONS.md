@@ -569,6 +569,11 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssSec` | js/70-school-shadow.js |
 | `_ssGrp` | js/70-school-shadow.js |
 | `_ssHasFd` | js/70-school-shadow.js |
+| `_ssTxs` | js/70-school-shadow.js |
+| `_ssByNames` | js/70-school-shadow.js |
+| `_ssWithTx` | js/70-school-shadow.js |
+| `_ssMergeDay` | js/70-school-shadow.js |
+| `_ssMergeDays` | js/70-school-shadow.js |
 | `_ssSave` | js/70-school-shadow.js |
 | `_ssSaveAll` | js/70-school-shadow.js |
 | `_ssSaveDayEdit` | js/70-school-shadow.js |
