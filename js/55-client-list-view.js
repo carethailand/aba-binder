@@ -157,11 +157,13 @@ function renderClientView(){
   const tabHtml=tabs.map(t=>'<button class="tab unlock-exempt '+(selectedTab===t.id?'active':'')+'" onclick="setTab(\''+t.id+'\')">' +t.l+'</button>').join('');
   // Session sticky bar — TX only, always visible (red=idle, green=active)
   let stickyBar='';
+  let _bandShadow=null; // v-DW: null = no band; true = School Shadow; false = 1:1 (look only: read from the same state the strip already shows)
   if((!isSup||_supSessMode)&&!isViewOnly()){
     const ss0=getSessState();
     if(!ss0.clientId||ss0.clientId!==selectedClientId){setSessState({clientId:selectedClientId,date:_todayLocal(),sessTime:null,started:false,sessType:'individual'});}
     const ss=getSessState();
     const _ssSetting=ss.setting||'therapy';
+    _bandShadow=(_ssSetting==='shadow');
     const sessTypeOpts='<option value="individual">1:1 Therapy</option>';
     if(!ss.started){
       const _lastSess=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -170,27 +172,27 @@ function renderClientView(){
         '<button style="background:#4f46e5;color:#fff;border:none;padding:6px 14px;border-radius:7px;font-weight:700;font-size:.83rem;cursor:pointer;margin-left:4px" onclick="editLastSession()" title="Edit the most recent session data">✏ Edit Last</button>'
         
         :'';
-      stickyBar='<div id="sess-sticky" class="sb sb-idle sb-tx">'
+      stickyBar='<div id="sess-sticky" class="sb sb-idle sb-tx '+(_ssSetting==='shadow'?'sb-ms':'sb-m1')+'">'
         +'<div class="sb-cell sb-st"><small>NOT STARTED</small><b><span class="sb-nm">'+esc(c.name)+'</span></b></div>'
         +'<label class="sb-cell"><small>Date</small><input type="date" id="ss-date" value="'+ss.date+'" onchange="updateSessState(\'date\',this.value)"></label>'
         +'<label class="sb-cell sb-hrs"><small>Hours</small><input type="number" id="ss-time" value="'+(_hrsOk(ss.sessTime)||'')+'" placeholder="hrs" step=".5" min=".5" max="12" onchange="updateSessState(\'sessTime\',_hrsOk(this.value)||null);this.closest(\'.sb-cell\').classList.remove(\'sb-need\')"></label>'
         +'<div class="sb-sw" role="group" aria-label="Session type">'
-          +'<button type="button" class="'+(_ssSetting!=='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'therapy\');render()">1:1</button>'
-          +'<button type="button" class="'+(_ssSetting==='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'shadow\');render()">Shadow</button>'
+          +'<button type="button" class="'+(_ssSetting!=='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'therapy\');render()">'+ic('user',16)+'1:1</button>'
+          +'<button type="button" class="'+(_ssSetting==='shadow'?'on':'')+'" onclick="updateSessState(\'setting\',\'shadow\');render()">'+ic('school',16)+'Shadow</button>'
         +'</div>'
-        +'<select id="ss-setting" onchange="updateSessState(\'setting\',this.value)" style="display:none"><option value="therapy"'+(_ssSetting!=='shadow'?' selected':'')+'>🧩 1:1 Therapy</option><option value="shadow"'+(_ssSetting==='shadow'?' selected':'')+'>🏫 School Shadow</option></select>'
-        +'<button class="sb-btn sb-go" onclick="startSessionFromBar()" title="'+(_ssSetting==='shadow'?'Start a School Shadow session':'Start a 1:1 session')+'">'+(_ssSetting==='shadow'?'▶ Start Shadow session':'▶ Start 1:1 session')+'</button>'
+        +'<select id="ss-setting" onchange="updateSessState(\'setting\',this.value)" style="display:none"><option value="therapy"'+(_ssSetting!=='shadow'?' selected':'')+'>1:1 Therapy</option><option value="shadow"'+(_ssSetting==='shadow'?' selected':'')+'>School Shadow</option></select>'
+        +'<button class="sb-btn sb-go" onclick="startSessionFromBar()" title="'+(_ssSetting==='shadow'?'Start a School Shadow session':'Start a 1:1 session')+'">'+ic('player-play',16)+(_ssSetting==='shadow'?' Start Shadow session':' Start 1:1 session')+'</button>'
         +'</div>';
     } else {
       const _ssSettingActive=ss.setting||'therapy';
+      _bandShadow=(_ssSettingActive==='shadow');
       const sessTypeLabel=_ssSettingActive==='shadow'?'School Shadow':'1:1 Therapy';
-      const settingBadge=_ssSettingActive==='shadow'?'<span style="background:#fbeecb;color:#8a6410;border-radius:4px;padding:1px 8px;font-size:.75rem;font-weight:700">🏫 School Shadow</span>':'<span style="background:#e2f0f7;color:#234b63;border-radius:4px;padding:1px 8px;font-size:.75rem;font-weight:700">🧩 1:1</span>';
-      stickyBar='<div id="sess-sticky" class="sb sb-active sb-tx">'
-        +'<div class="sb-cell sb-st"><small>IN PROGRESS<span class="sb-sm"> · '+(_ssSettingActive==='shadow'?'SHADOW':'1:1')+'</span></small><b><span class="sb-nm">'+esc(c.name)+'</span>'+(_ssSettingActive==='shadow'?'<span class="sb-badge">🏫 School Shadow</span>':'<span class="sb-badge b11">🧩 1:1</span>')+'</b></div>'
+      stickyBar='<div id="sess-sticky" class="sb sb-active sb-tx '+(_ssSettingActive==='shadow'?'sb-ms':'sb-m1')+'">'
+        +'<div class="sb-cell sb-st"><small>IN PROGRESS<span class="sb-sm"> · '+(_ssSettingActive==='shadow'?'SHADOW':'1:1')+'</span></small><b><span class="sb-nm">'+esc(c.name)+'</span>'+(_ssSettingActive==='shadow'?'<span class="sb-badge">'+ic('school',14)+'School Shadow</span>':'<span class="sb-badge b11">'+ic('user',14)+'1:1</span>')+'</b></div>'
         +'<label class="sb-cell sb-hide-ph"><small>Date</small><input type="date" id="ss-date" value="'+ss.date+'" onchange="updateSessState(\'date\',this.value)"></label>'
         +'<label class="sb-cell sb-hrs"><small>Hours</small><input type="number" id="ss-time" value="'+(_hrsOk(ss.sessTime)||'')+'" placeholder="hrs" step=".5" min=".5" max="12" onchange="_sessHrsChange(this)"></label>'
         +'<button class="sb-btn sb-end" onclick="confirmEndSession()">End &amp; Save</button>'
-        +'<button class="sb-btn sb-out" onclick="confirmDiscard()" title="Discard this session"><span class="sb-t">Discard</span><span class="sb-x">✕</span></button>'
+        +'<button class="sb-btn sb-out" onclick="confirmDiscard()" title="Discard this session"><span class="sb-t">Discard</span><span class="sb-x">'+ic('x',20)+'</span></button>'
         +'</div>';
     }
   }
@@ -204,28 +206,29 @@ function renderClientView(){
     const supTypeOpts=['overlap','clinic','school'].map(v=>'<option value="'+v+'"'+(sv2.supType===v?' selected':'')+'>'+_supTypeLabels[v]+'</option>').join('');
     const _svSetting=sv2.setting||'therapy';
     if(!sv2.started){
-      supBar='<div id="sess-sticky" class="sb sb-idle sb-sup">'
+      supBar='<div id="sess-sticky" class="sb sb-idle sb-sup sb-mn">'
         +'<div class="sb-cell sb-st"><small>NOT STARTED</small><b><span class="sb-nm">'+esc(c.name)+'</span></b></div>'
         +'<label class="sb-cell"><small>Date</small><input type="date" id="sv-date" value="'+sv2.date+'" onchange="updateSupState(\'date\',this.value)"></label>'
-        +'<div class="sb-panel"><span class="sb-pt">Supervise</span><div class="sb-two">'
-          +'<label class="sb-cell"><small>Type</small><select id="sv-type" onchange="updateSupState(\'supType\',this.value);updateSupState(\'setting\',this.value===\'school\'?\'school\':\'therapy\')">'+supTypeOpts+'</select></label>'
-          +'<button class="sb-btn sb-go unlock-exempt" onclick="startSupervision()">▶ Start supervision</button>'
+        +'<div class="sb-panel '+(sv2.supType==='school'?'sb-ms':'sb-m1')+'"><span class="sb-pt">'+ic('eye',14)+'Supervise</span><div class="sb-two">'
+          +'<label class="sb-cell"><small>Type</small><select id="sv-type" onchange="updateSupState(\'supType\',this.value);updateSupState(\'setting\',this.value===\'school\'?\'school\':\'therapy\');var _p=this.closest(\'.sb-panel\');if(_p){_p.classList.toggle(\'sb-ms\',this.value===\'school\');_p.classList.toggle(\'sb-m1\',this.value!==\'school\');}">'+supTypeOpts+'</select></label>'
+          +'<button class="sb-btn sb-go unlock-exempt" onclick="startSupervision()">'+ic('player-play',16)+' Start supervision</button>'
         +'</div></div>'
-        +'<div class="sb-panel"><span class="sb-pt">Cover as therapist</span><div class="sb-two sb-three">'
-          +'<div class="sb-sw unlock-exempt" role="group" aria-label="Session type"><button type="button" class="unlock-exempt'+(_supSessSetting!=='shadow'?' on':'')+'" onclick="_supSessSetting=\'therapy\';render()">1:1</button><button type="button" class="unlock-exempt'+(_supSessSetting==='shadow'?' on':'')+'" onclick="_supSessSetting=\'shadow\';render()">Shadow</button></div>'
+        +'<div class="sb-panel '+(_supSessSetting==='shadow'?'sb-ms':'sb-m1')+'"><span class="sb-pt">'+_icSetting(_supSessSetting==='shadow',14)+'Cover as therapist</span><div class="sb-two sb-three">'
+          +'<div class="sb-sw unlock-exempt" role="group" aria-label="Session type"><button type="button" class="unlock-exempt'+(_supSessSetting!=='shadow'?' on':'')+'" onclick="_supSessSetting=\'therapy\';render()">'+ic('user',16)+'1:1</button><button type="button" class="unlock-exempt'+(_supSessSetting==='shadow'?' on':'')+'" onclick="_supSessSetting=\'shadow\';render()">'+ic('school',16)+'Shadow</button></div>'
           +'<label class="sb-cell sb-hrs"><small>Hours</small><input type="number" id="sv-hrs" class="unlock-exempt" value="'+esc(String(_supSessHrs||''))+'" placeholder="hrs" step=".5" min=".5" max="12" oninput="_supSessHrs=this.value" onchange="_supSessHrs=this.value;this.closest(\'.sb-cell\').classList.remove(\'sb-need\')"></label>'
-          +'<button class="sb-btn sb-cov unlock-exempt" onclick="startSessionAsSup()" title="'+(_supSessSetting==='shadow'?'Start a School Shadow session as therapist':'Start a 1:1 session as therapist')+'">'+(_supSessSetting==='shadow'?'▶ Start Shadow session':'▶ Start 1:1 session')+'</button>'
+          +'<button class="sb-btn sb-cov unlock-exempt" onclick="startSessionAsSup()" title="'+(_supSessSetting==='shadow'?'Start a School Shadow session as therapist':'Start a 1:1 session as therapist')+'">'+ic('player-play',16)+(_supSessSetting==='shadow'?' Start Shadow session':' Start 1:1 session')+'</button>'
         +'</div></div>'
         +'</div>';
     } else {
       const supTypeLabel=({overlap:'1:1 Overlap',clinic:'Clinic',school:'School Observation'})[sv2.supType||'overlap']||'1:1 Overlap';
       const _svSettingActive=sv2.setting||'therapy';
       const supSettingBadge='';
-      supBar='<div id="sess-sticky" class="sb sb-active sb-sup">'
-        +'<div class="sb-cell sb-st"><small><span class="sb-lg">SUPERVISION IN PROGRESS</span><span class="sb-sm">SUPERVISING · '+(({overlap:'1:1',clinic:'CLINIC',school:'SCHOOL'})[sv2.supType||'overlap']||'1:1')+'</span></small><b><span class="sb-nm">'+esc(c.name)+'</span><span class="sb-badge b11">'+supTypeLabel+'</span></b></div>'
+      _bandShadow=(_svSettingActive==='school'||sv2.supType==='school');
+      supBar='<div id="sess-sticky" class="sb sb-active sb-sup '+(_bandShadow?'sb-ms':'sb-m1')+'">'
+        +'<div class="sb-cell sb-st"><small><span class="sb-lg">SUPERVISION IN PROGRESS</span><span class="sb-sm">SUPERVISING · '+(({overlap:'1:1',clinic:'CLINIC',school:'SCHOOL'})[sv2.supType||'overlap']||'1:1')+'</span></small><b><span class="sb-nm">'+esc(c.name)+'</span><span class="sb-badge">'+_icSetting(_bandShadow,14)+supTypeLabel+'</span></b></div>'
         +'<div class="sb-cell sb-hide-ph"><small>Date</small><b>'+fmtDateShort(sv2.date)+'</b></div>'
-        +'<button class="sb-btn sb-cov unlock-exempt" onclick="finishSupervision()"><span class="sb-lg">📄 Finish &amp; Preview</span><span class="sb-sm">📄 Finish</span></button>'
-        +'<button class="sb-btn sb-out unlock-exempt" onclick="confirmCancelSupervision()" title="Cancel this supervision visit"><span class="sb-t">Cancel</span><span class="sb-x">✕</span></button>'
+        +'<button class="sb-btn sb-cov unlock-exempt" onclick="finishSupervision()"><span class="sb-lg">'+ic('file-text',16)+' Finish &amp; Preview</span><span class="sb-sm">'+ic('file-text',16)+' Finish</span></button>'
+        +'<button class="sb-btn sb-out unlock-exempt" onclick="confirmCancelSupervision()" title="Cancel this supervision visit"><span class="sb-t">Cancel</span><span class="sb-x">'+ic('x',20)+'</span></button>'
         +'</div>';
     }
     stickyBar=supBar;
@@ -236,7 +239,8 @@ function renderClientView(){
   const _lsInfo=_lsSess?'<span style="font-size:.72rem;color:var(--muted);white-space:nowrap" title="Most recent session recorded">🕒 '+_fmtWhen(_lsSess.createdAt||_lsSess.date)+(_lsSess.txName?' · '+esc(_lsSess.txName.split(' ')[0]):'')+'</span>':'';
   var _supU=(DB.users||[]).find(function(u){return u.id===c.supervisor;});
   var _chInfo=esc(_supU?_supU.name:'No supervisor')+(_lsSess?' \u00b7 last session '+_fmtWhen(_lsSess.createdAt||_lsSess.date)+(_lsSess.txName?', '+esc(_lsSess.txName.split(' ')[0]):''):' \u00b7 no sessions yet');
-  return stickyBar+'<div class="client-head2"><h2>'+esc(c.name)+'</h2><span class="badge badge-gray">'+esc(c.diagnosis)+'</span><span style="flex:1"></span>'+_chMenuHtml(c)+'</div><div class="ch-info">'+_chInfo+'</div>'+(_workDate()!==_todayLocal()?'<div class="alert alert-warn no-print" style="margin-bottom:10px">\uD83D\uDCC5 Recording for <strong>'+_drFmtD(_workDate())+'</strong> (not today) \u2014 everything you save in this visit is dated <strong>'+_drFmtD(_workDate())+'</strong>. Change the date in the bar above if that\u2019s not right.</div>':'')+flagBanner+txNotif+'<div class="tabs">'+tabHtml+'</div>'+(['schoolinfo','schoolshadow'].includes(selectedTab)?'':'<div class="no-print graph-month-row" style="display:flex;align-items:center;gap:6px;padding:0 2px 6px;justify-content:flex-end">'+'<span style="font-size:.72rem;color:var(--muted)">📅 Graphs:</span>'+'<input type="month" class="unlock-exempt" style="padding:3px 7px;border:1px solid var(--border);border-radius:6px;font-size:.8rem;width:auto" value="'+graphMonth+'" onchange="graphMonth=this.value;render()">'+'<button class="btn btn-sm '+(graphMonth===''?'btn-primary':'btn-outline')+' unlock-exempt" onclick="graphMonth=\'\';render()">All</button>'+'</div>')+'<div id="tab-content"'+(isViewOnly()?' class="view-only-mode"':(isSessionActive()?'':' class="session-locked"'))+'>'+(['schoolinfo','schoolshadow'].includes(selectedTab)?'':'<div class="view-only-banner">👁️ View only — '+_viewOnlyWhy()+'</div>')+renderTab()+'</div><div id="modal-area"></div>';
+  const modeBand=(_bandShadow===null)?'':'<div class="mode-band '+(_bandShadow?'sb-ms':'sb-m1')+'" id="mode-band" role="status">'+_icSetting(_bandShadow,18)+'<span>'+(_bandShadow?'SCHOOL SHADOW':'1:1 THERAPY')+'</span></div>';
+  return modeBand+stickyBar+'<div class="client-head2"><h2>'+esc(c.name)+'</h2><span class="badge badge-gray">'+esc(c.diagnosis)+'</span><span style="flex:1"></span>'+_chMenuHtml(c)+'</div><div class="ch-info">'+_chInfo+'</div>'+(_workDate()!==_todayLocal()?'<div class="alert alert-warn no-print" style="margin-bottom:10px">\uD83D\uDCC5 Recording for <strong>'+_drFmtD(_workDate())+'</strong> (not today) \u2014 everything you save in this visit is dated <strong>'+_drFmtD(_workDate())+'</strong>. Change the date in the bar above if that\u2019s not right.</div>':'')+flagBanner+txNotif+'<div class="tabs">'+tabHtml+'</div>'+(['schoolinfo','schoolshadow'].includes(selectedTab)?'':'<div class="no-print graph-month-row" style="display:flex;align-items:center;gap:6px;padding:0 2px 6px;justify-content:flex-end">'+'<span style="font-size:.72rem;color:var(--muted)">📅 Graphs:</span>'+'<input type="month" class="unlock-exempt" style="padding:3px 7px;border:1px solid var(--border);border-radius:6px;font-size:.8rem;width:auto" value="'+graphMonth+'" onchange="graphMonth=this.value;render()">'+'<button class="btn btn-sm '+(graphMonth===''?'btn-primary':'btn-outline')+' unlock-exempt" onclick="graphMonth=\'\';render()">All</button>'+'</div>')+'<div id="tab-content"'+(isViewOnly()?' class="view-only-mode"':(isSessionActive()?'':' class="session-locked"'))+'>'+(['schoolinfo','schoolshadow'].includes(selectedTab)?'':'<div class="view-only-banner">👁️ View only — '+_viewOnlyWhy()+'</div>')+renderTab()+'</div><div id="modal-area"></div>';
 }
 function _isDemoClient(cid){try{var c=(DB.clients||[]).find(function(x){return x.id===cid;});return !!c&&(c.name||'').trim().toLowerCase()==='demo client';}catch(e){return false;}}
 function isViewOnly(){

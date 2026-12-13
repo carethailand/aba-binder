@@ -27,7 +27,7 @@ To find a function: search `FUNCTIONS.md` (function -> file, in the repo), then 
 
 | File | Holds | Lane | Care |
 |---|---|---|---|
-| `css/app.css` | All colours, fonts, corners, phone layout, session banner (`sb` block) | Look & Feel | |
+| `css/app.css` | All colours (`:root` palette = redesign "feel E", plus one colour per setting: `--c11` blue = 1:1, `--csc` clay = School Shadow), fonts, corners, phone layout, session banner (`sb` block), setting band (`.mode-band`) | Look & Feel | |
 | `js/00-version-changelog.js` | `STORE_KEY`, `APP_VERSION`, CHANGELOG list (only data, no functions) | every release | |
 | `js/05-housekeeping.js` | Update button + 5-min check, daily sign-out, `_isBusy`, typed-note drafts (`_FD_INFO`, `_restoreFieldDrafts`, `_fdSweep`), logout warning, `_todayLocal` | Data & Safety | HIGH |
 | `js/10-data-layer.js` | Database address, `_sbAuth`, `sbFetch`/`sbUpsert`/`_sbDel`, row converters, **`sbSaveClient`, `_mergeClientRow`, `_mergeField`, `_ssIsEmptyish`, `flushSave`**, save baselines, per-client loading, start-up load | Data & Safety | HIGHEST |
@@ -50,6 +50,7 @@ To find a function: search `FUNCTIONS.md` (function -> file, in the repo), then 
 | `js/90-behavior.js` | Behaviour plans (BIP), `logBIP`, rate / hours watched | Behaviour & Breaks | |
 | `js/92-abc-notes-report.js` | ABC, notes tab, report tab | Behaviour & Breaks | |
 | `js/95-admin.js` | Admin page, Staff & Access (`_asPatchUser`, `_acSave`), storage bar | People & Access | HIGH |
+| `js/97-icons.js` | The Portal's Tabler outline icons as inline SVG: `ic(name,size)` (no emoji any more on redesigned screens), `_icSetting(isShadow,size)`, `_icInit` (fills `data-ic="name"` elements such as the top bar buttons). New icon = one line in `_IC`. Look only, no data | Look & Feel | |
 | `js/99-helpers.js` | Small shared helpers: `esc`, `uid`, `modal`, `toast` ... (used by almost every file) | any (ask first) | |
 
 HIGH / HIGHEST = touches saving, merging, drafts, login or access. Follow SAFEGUARDS.md, test the save path in the
@@ -64,6 +65,7 @@ test kit, and never change these as a side effect of another job.
 - The ONE "Note saved ✓" message for a new note (`_noteSaved`, `_noteSavedLesson`, v-DH) also lives in **85-lessons-view**; new add-note handlers must use it.
 - `_todayLocal` (Thailand date) is in **05-housekeeping**; `_workDate` / `_workKind` are in **20-state-sessions**.
 - `render()` (redraws the screen) is in **50-login-shell**.
+- The setting band ("1:1 THERAPY" / "SCHOOL SHADOW") and the tint of the session strip (`sb-m1` / `sb-ms` classes) are drawn by `renderClientView` in **55-client-list-view** (look only, read from the state the strip already shows); the colours and the band CSS are in css/app.css. Icons come from **97-icons**.
 - The offline archive page and print pages are built from text inside **15** and **40**; the `<style>` and
   `<script>` you see there belong to those generated pages, not to the binder.
 
@@ -78,7 +80,7 @@ test kit, and never change these as a side effect of another job.
 | 50, 52, 55, 95 | Log in as each role (`director@kit.test`, `supervisor@kit.test`, `senior@kit.test`, `junior@kit.test`, `qcd@kit.test`, `admin@kit.test`); view-only rules; cover day |
 | 60, 85, 86, 87 | Stimuli taps then End & Save; add/edit/delete lesson and target; notes edit/delete |
 | 70, 72 | School Shadow grid incl. rating targets; supervisor + therapist editing the same case (merge) |
-| css | Phone width and desktop screenshots of client list, client page, session banner |
+| css, 97 | Phone (390), tablet (768) and desktop (1280) screenshots of client list, client page, session banner (1:1 and Shadow, idle and in progress), as junior, supervisor, director, admin; no sideways scroll on any tab |
 
 ## Release checklist (every chat)
 
