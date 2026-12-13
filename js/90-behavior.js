@@ -37,16 +37,6 @@ function bipVal(b,meas){
 }
 
 // ═══════════════════════════════════════════════════════
-// BIP — tab switching
-// ═══════════════════════════════════════════════════════
-function switchBIPTab(bipId,tab){
-  const card=document.getElementById('bip_'+bipId);
-  if(!card)return;
-  card.querySelectorAll('.bip-tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
-  card.querySelectorAll('.bip-tab-pane').forEach(p=>p.classList.toggle('hidden',p.dataset.pane!==tab));
-}
-
-// ═══════════════════════════════════════════════════════
 // BIP — render
 // ═══════════════════════════════════════════════════════
 function _ctx(st){return (st==='shadow'||st==='school')?'shadow':'1:1';}
@@ -56,176 +46,144 @@ var _behViewCtx=null;
 function _behSessCtx(){var se=getSessState();if(se.started&&se.clientId===selectedClientId)return _ctx(se.setting);if(['supervisor','director'].includes(currentUser&&currentUser.role||'')){var sv=getSupState();if(sv.started&&sv.clientId===selectedClientId)return _ctx(sv.setting);}return null;}
 function _currentBehCtx(){return _behViewCtx||_behSessCtx()||'1:1';}
 function _setBehCtx(c){_behViewCtx=c;render();}
+// v-DY (redesign step B2): LOOK AND ORDER ONLY, plus ONE count box in the log form (see logBIP).
+// Each plan card = Log | Plan | Graphs. Which pane / card / section is open is kept in memory only (never saved) so a redraw keeps it.
+var _bipTabSel={},_bipOpenSel={},_bipSecOpen={};
+function _bipTog(id,el){_bipOpenSel[id]=!!el.open;}
+function _bipSecTog(k,el){_bipSecOpen[k]=!!el.open;}
+function _bipCtxNm(c){return _icSetting(c==='shadow',14)+' '+(c==='shadow'?'School Shadow':'1:1');}
+// Count box shared by the BIP log form and the ABC form: the same small - / + box as the Session screen (adjustTally, js/80)
+function _bipStep(id,after){return '<div class="bip-step"><button type="button" class="cpi-btn minus" aria-label="One less" onclick="adjustTally(\'dec_'+id+'\',\''+id+'\');'+(after||'')+'">−</button>'
+  +'<input type="number" id="'+id+'" min="0" inputmode="numeric" placeholder="0"'+(after?' oninput="'+after+'"':'')+'>'
+  +'<button type="button" class="cpi-btn plus" aria-label="One more" onclick="adjustTally(\'inc_'+id+'\',\''+id+'\');'+(after||'')+'">+</button></div>';}
+// Live "rate per hour" line under the count. Reads only: same hours source as logBIP (top bar hours, else the visit's Hours watched box).
+function _bipRatePrev(bipId){
+  var el=document.getElementById('bxrate_'+bipId);if(!el)return;
+  var c=parseInt((document.getElementById('bxcnt_'+bipId)||{}).value)||0;
+  var st=document.getElementById('ss-time'),hb=document.getElementById('bxhrs_'+bipId);
+  var h=st?_hrsOk(st.value):(hb?(parseFloat(hb.value)||0):0);
+  el.textContent=h>0?('Rate: '+(Math.round(c/h*10)/10)+' per hour ('+h+' h)'):'Rate = count ÷ hours. Type the hours first.';
+}
+function switchBIPTab(bipId,tab){
+  _bipTabSel[bipId]=tab;
+  const card=document.getElementById('bip_'+bipId);
+  if(!card)return;
+  card.querySelectorAll('.bip-seg-btn').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  card.querySelectorAll('.bip-tab-pane').forEach(p=>p.classList.toggle('hidden',p.dataset.pane!==tab));
+  if(tab==='gr'){var bp=(DB.bips||[]).find(function(x){return x.id===bipId;});if(bp)requestAnimationFrame(function(){drawBIPChart(bp);});}
+}
 function renderBehaviorTab(){
   if(!DB.bips)DB.bips=[];
-  // TX must have session started to log BIP data
-  const _isTX=currentUser&&['junior','senior'].includes(currentUser.role);
   const _ss=getSessState();
-  const _sessStarted=_ss&&_ss.started&&_ss.clientId===selectedClientId;
-  
+  const _sessStarted=_ss&&_ss.started&&_ss.clientId===selectedClientId;   // a therapist session (hours come from the top bar)
+  const isSup=['supervisor','director'].includes(currentUser.role);
   const behCtx=_currentBehCtx();
   const _bhSessCtx=_behSessCtx();
   const _canLog=(_bhSessCtx!=null)&&(_bhSessCtx===behCtx);
+  const _cxCls=function(c){return c==='shadow'?'sb-ms':'sb-m1';};
+  const _day=getActiveState().date||_todayLocal();   // same day logBIP writes
   // Viewing one setting during a session in the other: a log would land on the other graph, so offer a switch instead (v-BR)
-  const _ctxNm=function(c){return c==='shadow'?'🏫 School Shadow':'🧩 1:1';};
-  const _switchMsg=(_bhSessCtx!=null&&_bhSessCtx!==behCtx)?'<div class="no-print" style="font-size:.8rem;color:#6b4e0c;background:#fdf6e3;border:1px solid #f0dca8;border-radius:8px;padding:10px;margin-bottom:12px;line-height:1.5">You are looking at the <strong>'+_ctxNm(behCtx)+'</strong> graph, but this is a <strong>'+_ctxNm(_bhSessCtx)+'</strong> session. <button class="btn btn-xs btn-primary" style="margin-left:4px" onclick="_setBehCtx(\''+_bhSessCtx+'\')">Switch to '+_ctxNm(_bhSessCtx)+' to log</button></div>':'';
-  const _ctxToggle='<div style="display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-right:8px">'
-    +'<button class="btn btn-xs no-print" style="border:none;border-radius:0;'+(behCtx==='1:1'?'background:#1f8ec4;color:#fff':'background:#fff;color:#234b63')+'" onclick="_setBehCtx(\'1:1\')">🧩 1:1</button>'
-    +'<button class="btn btn-xs no-print" style="border:none;border-radius:0;'+(behCtx==='shadow'?'background:#c98a12;color:#fff':'background:#fff;color:#8a6410')+'" onclick="_setBehCtx(\'shadow\')">🏫 School Shadow</button></div>';
+  const _switchMsg=(_bhSessCtx!=null&&_bhSessCtx!==behCtx)?'<div class="bip-note bip-warn no-print">You are looking at the <strong>'+_bipCtxNm(behCtx)+'</strong> graph, but this is a <strong>'+_bipCtxNm(_bhSessCtx)+'</strong> session. <button class="btn btn-xs btn-primary" onclick="_setBehCtx(\''+_bhSessCtx+'\')">Switch to '+_bipCtxNm(_bhSessCtx)+' to log</button></div>':'';
+  const _ctxToggle='<div class="bip-ctx no-print">'
+    +'<button class="bip-ctx-b bip-c1'+(behCtx==='1:1'?' on':'')+'" onclick="_setBehCtx(\'1:1\')">'+ic('user',16)+' 1:1</button>'
+    +'<button class="bip-ctx-b bip-cs'+(behCtx==='shadow'?' on':'')+'" onclick="_setBehCtx(\'shadow\')">'+ic('school',16)+' School Shadow</button></div>';
   const bips=DB.bips.filter(b=>b.clientId===selectedClientId&&bipAppears(b,behCtx));
-  const today=_todayLocal();
-  const addBipBtn='<button class="btn btn-outline btn-sm no-print" onclick="openPrintBIP()">🖨 Print BIP</button>'+(['supervisor','director'].includes(currentUser.role)?' <button class="btn btn-green btn-sm no-print" onclick="showAddBIP()">+ Add BIP</button>':'');
+  const addBipBtn='<button class="btn btn-outline btn-sm no-print" onclick="openPrintBIP()">'+ic('printer',16)+' Print BIP</button>'+(isSup?' <button class="btn btn-green btn-sm no-print" onclick="showAddBIP()">'+ic('plus',16)+' Add BIP</button>':'');
   const measLabels={frequency:'Frequency (count)',duration:'Avg Duration (min)',rate:'Rate (per hr)'};
+  const measShort={frequency:'Frequency',duration:'Duration',rate:'Rate'};
   const measColors={frequency:'#d84a3a',duration:'#1f8ec4',rate:'#c98a12'};
-  const measYLabels={frequency:'Count',duration:'Avg Duration (min)',rate:'Rate/hr'};
 
   const bipCards=bips.map(bip=>{
     const allMeas=bipMeasList(bip);
     const allFns=Array.isArray(bip.functions)&&bip.functions.length?bip.functions:['unknown'];
-    const logs=DB.behaviors.filter(b=>b.clientId===selectedClientId&&b.bipId===bip.id&&_ctx(b.setting)===behCtx&&(!graphMonth||b.date.slice(0,7)===graphMonth)).sort((a,b)=>a.date.localeCompare(b.date));
-    const _isSup2=['supervisor','director'].includes(currentUser.role);
-    const _copySchBtn='';
-    const editBipBtn=_isSup2?'<button class="btn btn-xs btn-outline no-print" onclick="event.stopPropagation();editBIP(\''+bip.id+'\')">✏ Edit</button> <button class="btn btn-xs btn-danger no-print" onclick="event.stopPropagation();deleteBIP(\''+bip.id+'\')">✕</button> <button class="btn btn-xs btn-outline no-print" onclick="event.stopPropagation();markBIPBreak(\''+bip.id+'\')" title="Mark sick / absence break">⟋ Break</button> <button class="btn btn-xs btn-outline no-print" onclick="event.stopPropagation();markBIPChange(\''+bip.id+'\')" title="Mark a plan change on the graph">✎ Change</button> '+_copySchBtn:'';
-    const fnBadges=allFns.map(f=>'<span style="background:'+bipFnColor(f)+'22;color:'+bipFnColor(f)+';border:1px solid '+bipFnColor(f)+'44;border-radius:4px;padding:1px 7px;font-size:.74rem;font-weight:600">'+bipFnLabel(f)+'</span>').join(' ');
-    const bipSettingBadge=_bipCtxList(bip).map(function(cx){return cx==='shadow'?'<span style="background:#fbeecb;color:#8a6410;border-radius:4px;padding:1px 7px;font-size:.72rem;font-weight:600">🏫 Shadow</span>':'<span style="background:#e2f0f7;color:#234b63;border-radius:4px;padding:1px 7px;font-size:.72rem;font-weight:600">🧩 1:1</span>';}).join(' ');
+    const ctxLogs=DB.behaviors.filter(b=>b.clientId===selectedClientId&&b.bipId===bip.id&&_ctx(b.setting)===behCtx);
+    const logs=ctxLogs.filter(b=>(!graphMonth||b.date.slice(0,7)===graphMonth)).sort((a,b)=>a.date.localeCompare(b.date));
+    const fnBadges=allFns.map(f=>'<span class="bip-fn" style="background:'+bipFnColor(f)+'22;color:'+bipFnColor(f)+';border:1px solid '+bipFnColor(f)+'44">'+bipFnLabel(f)+'</span>').join(' ');
     const lastEntry=logs.length?logs[logs.length-1]:null;
-    const lastBadges=lastEntry?allMeas.map(m=>{const v=bipValForMeas(lastEntry,m);return v!=null?'<span class="badge badge-gray" style="font-size:.72rem">'+measLabels[m].split(' ')[0]+': '+bipVal(lastEntry,m)+'</span>':''}).join(' '):'';
-
-    // ── Tab 1: Overview ──
-    const goalLine=bip.goal?'<div style="margin-top:6px;font-size:.82rem"><strong>Goal:</strong> '+esc(bip.goal)+(bip.goalDeadline?' <span style="color:var(--muted)">by '+bip.goalDeadline+'</span>':'')+'</div>':'';
-    const baselineLine=bip.baseline?'<div style="font-size:.82rem;margin-top:4px"><strong>Baseline:</strong> '+esc(bip.baseline)+'</div>':'';
-    const progressLine=bip.currentProgress?'<div style="font-size:.82rem;margin-top:4px"><strong>Current:</strong> '+esc(bip.currentProgress)+'</div>':'';
-    const tab1='<div class="bip-tab-pane" data-pane="overview">'
-      +'<div style="margin-bottom:10px"><strong style="font-size:.82rem;color:var(--muted)">DEFINITION</strong><p style="font-size:.84rem;margin-top:4px">'+esc(bip.description||'—')+'</p></div>'
-      +'<div style="margin-bottom:10px"><strong style="font-size:.82rem;color:var(--muted)">FUNCTIONS</strong><div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">'+fnBadges+'</div></div>'
-      +'<div style="margin-bottom:6px"><strong style="font-size:.82rem;color:var(--muted)">MEASUREMENT</strong><div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">'+allMeas.map(m=>'<span class="badge" style="background:'+measColors[m]+'22;color:'+measColors[m]+';border:1px solid '+measColors[m]+'44">'+measLabels[m]+'</span>').join('')+'</div></div>'
-      +goalLine+baselineLine+progressLine
+    const hasCnt=allMeas.includes('frequency')||allMeas.includes('rate');
+    const hasRate=allMeas.includes('rate'),hasDur=allMeas.includes('duration');
+    const todayLogs=ctxLogs.filter(b=>b.date===_day).sort((a,b)=>_bLogTs(b)-_bLogTs(a));
+    const todayN=todayLogs.reduce((a,b)=>a+(b.count||0),0);
+    const chips='<div class="bip-chips">'
+      +(hasCnt?'<span class="bip-chip">Today <b>'+todayN+'</b></span>':'')
+      +(lastEntry?allMeas.map(m=>{const v=bipValForMeas(lastEntry,m);return v!=null?'<span class="bip-chip">'+measShort[m]+' <b>'+bipVal(lastEntry,m)+'</b></span>':'';}).join('')+'<span class="bip-chip">Last '+fmtDateShort(lastEntry.date)+'</span>':'<span class="bip-chip">No data yet</span>')
       +'</div>';
 
-    // ── Tab 2: Prevention ──
+    // ── Log pane: ONE Count box (frequency; rate is count / hours), duration typed in minutes, one note ──
+    const fnSelector=allFns.length>1
+      ?'<div class="bip-fld"><label>Function</label><select id="bxfn_'+bip.id+'">'+allFns.map(f=>'<option value="'+f+'">'+bipFnLabel(f)+'</option>').join('')+'</select></div>'
+      :'';
+    const cntField=hasCnt?'<div class="bip-fld"><label>Count</label>'+_bipStep('bxcnt_'+bip.id,hasRate?'_bipRatePrev(\''+bip.id+'\')':'')+'</div>':'';
+    const durField=hasDur?'<div class="bip-fld"><label>Duration (minutes)</label><input type="text" id="bxdur_'+bip.id+'" inputmode="decimal" placeholder="0"><div class="bip-hint">1:15 = 1 min 15 sec also works</div></div>':'';
+    // No therapist session = a supervision visit: its hours aren't in the top bar, so ask here (v-BS); only a rate needs hours
+    const hrsField=(hasRate&&!_sessStarted)?'<div class="bip-fld"><label>Hours watched</label><input type="number" id="bxhrs_'+bip.id+'" step=".25" min=".25" max="12" placeholder="hrs" oninput="_bipRatePrev(\''+bip.id+'\')" value="'+esc(String((getSupState().clientId===selectedClientId&&getSupState().bipHrs)||''))+'"></div>':'';
+    const ents=todayLogs.map(b=>{
+      const parts=[];if(b.count!=null)parts.push(b.count+' ct');if(b.duration!=null&&b.duration>0)parts.push(b.duration+' min');if(b.rate!=null)parts.push(Math.round(b.rate*10)/10+'/hr');
+      return '<div class="bip-ent"><b>'+(parts.join(' · ')||'0')+'</b>'+(b.notes?' · '+esc(b.notes):'')+' <span>'+esc((b.txName||'').split(' ')[0])+'</span></div>';
+    }).join('');
+    const logForm='<div class="bip-log '+_cxCls(behCtx)+'">'
+      +'<div class="bip-logto">'+_icSetting(behCtx==='shadow',16)+' Logging to: '+(behCtx==='shadow'?'SCHOOL SHADOW':'1:1 THERAPY')+' data</div>'
+      +'<div class="bip-meas">This plan measures: '+allMeas.map(m=>'<b>'+measShort[m]+'</b>').join(' · ')+'</div>'
+      +'<div class="bip-fields">'+fnSelector+cntField+durField+hrsField+'</div>'
+      +(hasRate?'<div class="bip-rate" id="bxrate_'+bip.id+'">Rate = count ÷ hours.</div>':'')
+      +'<input type="text" class="bip-note-in" id="bxn_'+bip.id+'" placeholder="Brief note (optional)">'
+      +'<button class="btn btn-primary bip-logbtn" onclick="logBIP(\''+bip.id+'\')">Log to '+(behCtx==='shadow'?'School Shadow':'1:1 therapy')+'</button>'
+      +'<div class="bip-sub">Logged today</div>'+(ents||'<div class="bip-hint">Nothing logged yet.</div>')
+      +'</div>';
+    const tab=_bipTabSel[bip.id]||(_canLog?'log':'gr');
+    const _pc=function(n){return 'bip-tab-pane'+(tab===n?'':' hidden');};
+    const logPane='<div class="'+_pc('log')+'" data-pane="log">'+(_canLog?logForm:(_switchMsg||'<div class="bip-note">Start a '+(behCtx==='shadow'?'School Shadow':'1:1')+' session to log here.</div>'))+'</div>';
+
+    // ── Plan pane: Overview / Prevention (Antecedent) / Teaching (Replacement) / Response (Consequence) ──
+    const goalLine=(bip.goal?'<div class="bip-line"><strong>Goal:</strong> '+esc(bip.goal)+(bip.goalDeadline?' <span class="bip-mu">by '+bip.goalDeadline+'</span>':'')+'</div>':'')
+      +(bip.baseline?'<div class="bip-line"><strong>Baseline:</strong> '+esc(bip.baseline)+'</div>':'')
+      +(bip.currentProgress?'<div class="bip-line"><strong>Current:</strong> '+esc(bip.currentProgress)+'</div>':'');
+    const ovHtml='<div class="bip-ov"><div class="bip-ovc">'+(bip.description?'<div class="bip-cap">DEFINITION</div><p>'+esc(bip.description)+'</p>':'')+'</div>'
+      +'<div class="bip-ovc"><div class="bip-cap">FUNCTIONS</div><div class="bip-fns">'+fnBadges+'</div>'
+      +'<div class="bip-cap">MEASUREMENT</div><div class="bip-fns">'+allMeas.map(m=>'<span class="badge" style="background:'+measColors[m]+'22;color:'+measColors[m]+';border:1px solid '+measColors[m]+'44">'+measLabels[m]+'</span>').join('')+'</div>'+goalLine+'</div></div>';
+    // supervisors edit the text in place (saved by saveBIPField, unchanged); everyone else reads it
     const mkSection=(label,key,placeholder)=>{
       const val=bip[key]||'';
-      const boxStyle='margin-bottom:14px;border:1px solid #e6e9ee;border-radius:8px;overflow:hidden';
-      const hdrStyle='background:#f5f6f8;padding:6px 12px;font-size:.78rem;font-weight:700;color:#1f8ec4;border-bottom:1px solid #e6e9ee;letter-spacing:.03em';
-      if(['supervisor','director'].includes(currentUser.role)){
-        return '<div style="'+boxStyle+'">'
-          +'<div style="'+hdrStyle+'">'+label+'</div>'
-          +'<textarea id="bip_'+key+'_'+bip.id+'" rows="'+_taRows(val,5)+'" oninput="_autoGrow(this)" onfocus="_autoGrow(this)" style="margin:0;border:none;border-radius:0;font-size:.9rem;line-height:1.55;resize:vertical;width:100%;box-sizing:border-box;padding:10px 12px;background:#fff" placeholder="'+placeholder+'" onchange="saveBIPField(\''+bip.id+'\',\''+key+'\',this.value)">'+esc(val)+'</textarea>'
-          +'</div>';
+      if(isSup){
+        return '<div class="bip-edbox"><div class="bip-edhd">'+label+'</div>'
+          +'<textarea id="bip_'+key+'_'+bip.id+'" rows="'+_taRows(val,5)+'" oninput="_autoGrow(this)" onfocus="_autoGrow(this)" placeholder="'+placeholder+'" onchange="saveBIPField(\''+bip.id+'\',\''+key+'\',this.value)">'+esc(val)+'</textarea></div>';
       }
-      if(!val)return'';
-      const paras=val.split(/\n+/).filter(s=>s.trim());
-      const paraHtml=paras.map(p=>{
-        const isBullet=p.match(/^[-•*]\s+/);
-        if(isBullet){const txt=p.replace(/^[-•*]\s+/,'');return'<div style="display:flex;gap:7px;margin:0 0 6px 0;font-size:.84rem;line-height:1.55"><span style="color:#1f8ec4;flex-shrink:0;margin-top:2px">▸</span><span>'+esc(txt)+'</span></div>';}
-        const _lbM=p.match(/^([A-Za-z][^:]{1,50}?):\s+(.+)$/);
-        if(_lbM)return'<p style="font-size:.84rem;margin:0 0 8px 0;line-height:1.55"><strong style="color:#1f2733">'+esc(_lbM[1])+':</strong> '+esc(_lbM[2])+'</p>';
-        return'<p style="font-size:.84rem;margin:0 0 8px 0;line-height:1.55">'+esc(p)+'</p>';
-      }).join('');
-      return '<div style="'+boxStyle+'">'
-        +'<div style="'+hdrStyle+'">'+label+'</div>'
-        +'<div style="padding:10px 12px">'+paraHtml+'</div></div>';
+      return _bipBlock(label,val);
     };
-    const tab2='<div class="bip-tab-pane hidden" data-pane="prevention">'
-      +mkSection('Environment Setup','competing','Physical arrangements, competing items, access modifications...')
-      +mkSection('Antecedent Modification','antecedent','Environmental changes and antecedent strategies to prevent the behavior...')
-      +'</div>';
-
-    // ── Tab 3: Teaching ──
-    const tab3='<div class="bip-tab-pane hidden" data-pane="teaching">'
-      +mkSection('Replacement Behavior','replacement','Target replacement behavior and how to teach it (FCT, skills training, etc.)...')
-      +'</div>';
-
-    // ── Tab 4: Response ──
-    const tab4='<div class="bip-tab-pane hidden" data-pane="response">'
-      +mkSection('Consequence Manipulation','consequence','How to respond during and after the behavior (reinforcement, extinction)...')
-      +mkSection('Safety Plan','safety','Steps if behavior escalates or poses safety risk...')
-      +'</div>';
-
-    // ── Tab 5: Data ──
-    // Log form - function selector if multiple functions
-    const fnSelector=allFns.length>1
-      ?'<div class="fg-sm"><label>Function</label><select id="bxfn_'+bip.id+'" style="width:auto">'
-        +allFns.map(f=>'<option value="'+f+'">'+bipFnLabel(f)+'</option>').join('')
-        +'</select></div>'
-      :'';
-    const freqField='<div class="fg-sm"><label>Count</label><input type="number" id="bxfreq_'+bip.id+'" min="0" placeholder="0" style="width:70px"></div>';
-    const durField='<div class="fg-sm"><label>Duration</label><input type="text" id="bxdur_'+bip.id+'" min="0" placeholder="e.g. 1:15" style="width:90px"><div style="font-size:.7rem;color:var(--muted);margin-top:2px">0:05 = 5 sec · 1:15 = 1 min 15 sec</div></div>';
-    const rateField='<div class="fg-sm"><label>Count (for rate)</label><input type="number" id="bxcnt_'+bip.id+'" min="0" placeholder="0" style="width:70px"></div>'
-      // No therapist session = a supervision visit: its hours aren't in the top bar, so ask here (v-BS)
-      +(_sessStarted?'':'<div class="fg-sm"><label>Hours watched</label><input type="number" id="bxhrs_'+bip.id+'" step=".25" min=".25" max="12" placeholder="hrs" value="'+esc(String((getSupState().clientId===selectedClientId&&getSupState().bipHrs)||''))+'" style="width:70px"></div>');
-    const logFields=allMeas.map(m=>m==='frequency'?freqField:m==='duration'?durField:rateField).join('');
-    const logForm='<div style="background:#f5f6f8;border-radius:8px;padding:10px;margin-bottom:12px">'
-      +'<div class="form-row" style="margin-bottom:0">'
-      +fnSelector
-      +logFields
-      +'<div class="fg"><label>Notes</label><input type="text" id="bxn_'+bip.id+'" placeholder="Brief note..."></div>'
-      +'<div style="display:flex;align-items:flex-end"><button class="btn btn-primary btn-sm" onclick="logBIP(\''+bip.id+'\')">Log</button></div>'
-      +'</div></div>';
-    // Graph canvases — one per measurement, stacked
-    const graphHtml='<div style="font-size:.74rem;color:var(--muted);margin-bottom:6px">Showing '+_ctxNm(behCtx)+' data</div>'+((bip.functions&&bip.functions.length>1)?'<div style="font-size:.72rem;color:var(--muted);margin-bottom:6px">Each colored line = one behavior function (see legend).</div>':'')+allMeas.map(m=>'<div style="margin-bottom:16px">'
-      +'<div style="font-size:.78rem;font-weight:600;color:'+measColors[m]+';margin-bottom:4px">'+measLabels[m]+'</div>'
-      +(logs.length>=1?'<div style="height:180px"><canvas id="bxch_'+bip.id+'_'+m+'"></canvas></div>'
-        :'<p style="font-size:.78rem;color:var(--muted)">No data recorded yet.</p>')
-      +'</div>').join('');
-    const tab5='<div class="bip-tab-pane hidden" data-pane="data">'+(_canLog?logForm:_switchMsg||'<div style="font-size:.8rem;color:var(--muted);background:#f5f6f8;border-radius:8px;padding:10px;margin-bottom:12px">Start a '+(behCtx==='shadow'?'School Shadow':'1:1')+' session to log here.</div>')+graphHtml+'</div>';
-
-    // ── Tab nav ──
-    const tabNav='<div class="bip-tab-nav">'
-      +'<button class="bip-tab-btn active" data-tab="overview" onclick="switchBIPTab(\''+bip.id+'\',\'overview\')">Overview</button>'
-      +'<button class="bip-tab-btn" data-tab="prevention" onclick="switchBIPTab(\''+bip.id+'\',\'prevention\')">Prevention</button>'
-      +'<button class="bip-tab-btn" data-tab="teaching" onclick="switchBIPTab(\''+bip.id+'\',\'teaching\')">Teaching</button>'
-      +'<button class="bip-tab-btn" data-tab="response" onclick="switchBIPTab(\''+bip.id+'\',\'response\')">Response</button>'
-      +'<button class="bip-tab-btn" data-tab="data" onclick="switchBIPTab(\''+bip.id+'\',\'data\')">📊 Data</button>'
-      +'</div>';
-
-    // ── TX: single-page read view ──
-    const _bipSecColors={Prevention:'#4fa14a',Teaching:'#7c3aed',Response:'#d84a3a',Data:'#0369a1'};
-    const txSectionHdr=(label,icon)=>{
-      const col=_bipSecColors[label]||'#1f2733';
-      return '<div style="display:flex;align-items:center;gap:6px;margin:18px 0 8px;padding:5px 10px;background:'+col+'18;border-radius:6px;border-left:3px solid '+col+'">'
-        +'<span style="font-size:.95rem">'+icon+'</span>'
-        +'<span style="font-size:.78rem;font-weight:800;color:'+col+';letter-spacing:.05em;text-transform:uppercase">'+label+'</span>'
-        +'</div>';
-    };
-    const txBlock=_bipBlock;
-    // TX collapsible sections (Stage 4): Data open by default, plan sections collapsed
-    const _txSec=(label,icon,col,content,isOpen)=>{
-      if(!content||!content.trim())return'';
-      return '<details class="bip-sec"'+(isOpen?' open':'')+' style="border-left:3px solid '+col+'">'
-        +'<summary><span class="det-arrow">▶</span><span style="color:'+col+';font-weight:800">'+icon+' '+label+'</span></summary>'
+    const _sec=(k,label,sub,icon,col,content,alwaysShow)=>{
+      if(!alwaysShow&&(!content||!content.trim()))return'';
+      const key=bip.id+':'+k;
+      const open=_bipSecOpen[key]!==undefined?_bipSecOpen[key]:(k==='resp');
+      return '<details class="bip-sec"'+(open?' open':'')+' ontoggle="_bipSecTog(\''+key+'\',this)" style="border-left:4px solid '+col+'">'
+        +'<summary><span class="det-arrow">'+ic('chevron-right',14)+'</span><span style="color:'+col+';font-weight:800;display:inline-flex;align-items:center;gap:6px">'+ic(icon,16)+' '+label+(sub?' <span class="bip-sub2">'+sub+'</span>':'')+'</span></summary>'
         +'<div class="bip-sec-body">'+content+'</div></details>';
     };
-    const _txOverview='<div style="display:flex;flex-wrap:wrap;gap:16px">'
-      +(bip.description?'<div style="flex:2;min-width:200px"><div style="font-size:.75rem;font-weight:700;color:var(--muted);margin-bottom:3px">DEFINITION</div><p style="font-size:.84rem;line-height:1.55;margin:0">'+esc(bip.description)+'</p></div>':'')
-      +'<div style="flex:1;min-width:160px">'
-      +'<div style="font-size:.75rem;font-weight:700;color:var(--muted);margin-bottom:5px">FUNCTIONS</div>'
-      +'<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">'+fnBadges+'</div>'
-      +(bip.goal?'<div style="font-size:.78rem"><strong>Goal:</strong> '+esc(bip.goal)+(bip.goalDeadline?' <span style="color:var(--muted)">by '+bip.goalDeadline+'</span>':'')+'</div>':'')
-      +(bip.baseline?'<div style="font-size:.78rem;margin-top:2px"><strong>Baseline:</strong> '+esc(bip.baseline)+'</div>':'')
-      +'</div></div>';
-    const txBody=
-      _txSec('Overview','📋','#234b63',_txOverview,false)
-      +_txSec('Prevention','🛡','#4fa14a',txBlock('Environment Setup',bip.competing)+txBlock('Antecedent Modification',bip.antecedent),false)
-      +_txSec('Teaching','📚','#7c3aed',txBlock('Replacement Behavior',bip.replacement),false)
-      +_txSec('Response','⚡','#d84a3a',txBlock('Consequence Manipulation',bip.consequence)+txBlock('Safety Plan',bip.safety),false)
-      +_txSec('Data','📊','#0369a1',(_switchMsg||logForm)+(logs.length>=1?graphHtml:'<p style="font-size:.78rem;color:var(--muted)">No '+_ctxNm(behCtx)+' data recorded yet.</p>'),true);
+    const supBtns=isSup?'<div class="bip-acts no-print"><button class="btn btn-sm btn-outline" onclick="editBIP(\''+bip.id+'\')">'+ic('pencil',15)+' Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteBIP(\''+bip.id+'\')" title="Delete this BIP">'+ic('trash',15)+' Delete</button></div>':'';
+    const planPane='<div class="'+_pc('plan')+'" data-pane="plan">'+supBtns
+      +_sec('ov','Overview','','clipboard','#234b63',ovHtml,true)
+      +_sec('prev','Prevention','(Antecedent)','shield','#4f8a5b',mkSection('Environment Setup','competing','Physical arrangements, competing items, access modifications...')+mkSection('Antecedent Modification','antecedent','Environmental changes and antecedent strategies to prevent the behavior...'),isSup)
+      +_sec('teach','Teaching','(Replacement)','book','#7a56c8',mkSection('Replacement Behavior','replacement','Target replacement behavior and how to teach it (FCT, skills training, etc.)...'),isSup)
+      +_sec('resp','Response','(Consequence)','bolt','#c9473a',mkSection('Consequence Manipulation','consequence','How to respond during and after the behavior (reinforcement, extinction)...')+mkSection('Safety Plan','safety','Steps if behavior escalates or poses safety risk...'),isSup)
+      +'</div>';
 
-    const bodyContent=['supervisor','director'].includes(currentUser.role)
-      ? tabNav+tab1+tab2+tab3+tab4+tab5
-      : txBody;
+    // ── Graphs pane: one canvas per measurement (ids unchanged: drawBIPChart finds them) ──
+    const graphHtml='<div class="bip-hint" style="margin-bottom:6px">Showing '+_bipCtxNm(behCtx)+' data</div>'+((bip.functions&&bip.functions.length>1)?'<div class="bip-hint" style="margin-bottom:6px">Each colored line = one behavior function (see legend).</div>':'')+allMeas.map(m=>'<div style="margin-bottom:16px">'
+      +'<div style="font-size:.8rem;font-weight:700;color:'+measColors[m]+';margin-bottom:4px">'+measLabels[m]+'</div>'
+      +(logs.length>=1?'<div style="height:180px"><canvas id="bxch_'+bip.id+'_'+m+'"></canvas></div>':'<p class="bip-hint">No data recorded yet.</p>')
+      +'</div>').join('');
+    const grBtns=isSup?'<div class="bip-acts no-print"><button class="btn btn-sm btn-outline" onclick="markBIPBreak(\''+bip.id+'\')" title="Mark sick / absence break">'+ic('pause',15)+' Break</button> <button class="btn btn-sm btn-outline" onclick="markBIPChange(\''+bip.id+'\')" title="Mark a plan change on the graph">'+ic('pencil',15)+' Change</button></div>':'';
+    const grPane='<div class="'+_pc('gr')+'" data-pane="gr">'+graphHtml+grBtns+'</div>';
 
-    return '<details class="card" id="bip_'+bip.id+'" style="margin-bottom:12px">'
-      +'<summary style="display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;user-select:none">'
-      +'<span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.85rem">▶</span>'
-      +'<h2 style="flex:1;margin:0;font-size:1rem">'+esc(bip.name)+'</h2>'
-      +fnBadges+' '+lastBadges+' '+editBipBtn
-      +'</summary>'
-      +'<div style="margin-top:12px">'+bodyContent+'</div>'
+    const seg='<div class="bip-seg no-print">'+[['log','Log'],['plan','Plan'],['gr','Graphs']].map(t=>'<button class="bip-seg-btn'+(t[0]===tab?' on':'')+'" data-tab="'+t[0]+'" onclick="switchBIPTab(\''+bip.id+'\',\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
+    const panes=logPane+planPane+grPane;
+    const open=_bipOpenSel[bip.id]!==undefined?_bipOpenSel[bip.id]:(bips.length===1);
+    return '<details class="card bipc '+_cxCls(behCtx)+'" id="bip_'+bip.id+'"'+(open?' open':'')+' ontoggle="_bipTog(\''+bip.id+'\',this)">'
+      +'<summary><span class="det-arrow">'+ic('chevron-right',16)+'</span><h2>'+esc(bip.name)+'</h2><span class="bip-fns">'+fnBadges+'</span></summary>'
+      +'<div class="bip-body">'+chips+seg+panes+'</div>'
       +'</details>';
-  }).join('')||(['supervisor','director'].includes(currentUser.role)?'<p style="color:var(--muted)">No BIPs yet. Add one above.</p>':'<p style="color:var(--muted)">No behaviors tracked.</p>');
+  }).join('')||(isSup?'<p style="color:var(--muted)">No BIPs yet. Add one above.</p>':'<p style="color:var(--muted)">No behaviors tracked.</p>');
 
-  return _behaviorNotesCard()+'<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:16px"><h2 style="flex:1;margin:0">🔴 Behavior Intervention Plans</h2>'+_ctxToggle+addBipBtn+'</div>'+_bipWaitHtml()+bipCards+'</div>';
+  return _behaviorNotesCard()+'<div class="card"><div class="bip-head"><h2>Behavior Intervention Plans</h2><div class="bip-head-b">'+addBipBtn+'</div></div>'+_ctxToggle+_bipWaitHtml()+bipCards+'</div>';
 }
 
 // ═══════════════════════════════════════════════════════
@@ -251,10 +209,12 @@ function logBIP(bipId){
     return 'therapy';
   })();
   const entry={id:uid(),clientId:selectedClientId,bipId,date,function:fn,txId:currentUser.id,txName:currentUser.name,setting:_logSetting,notes};
-  const freqEl=document.getElementById('bxfreq_'+bipId);
   const durEl=document.getElementById('bxdur_'+bipId);
   const cntEl=document.getElementById('bxcnt_'+bipId);
-  if(allMeas.includes('frequency')) entry.count=parseInt(freqEl&&freqEl.value)||0;
+  // v-DY: ONE count. It is the frequency; a plan set to Rate divides the same number by the session hours (before, the form
+  // had two boxes, "Count" and "Count (for rate)", and the stored count was their sum). The raw count is always stored.
+  const _cnt=parseInt(cntEl&&cntEl.value)||0;
+  if(allMeas.includes('frequency')||allMeas.includes('rate')) entry.count=_cnt;
   if(allMeas.includes('rate')){
     const sessTimeEl=document.getElementById('ss-time');
     // A therapist session has its hours in the top bar; a supervision visit types them next to the count.
@@ -265,11 +225,9 @@ function logBIP(bipId){
     if(sessTimeEl&&!sessHrs){_hrsNeed('ss-time','Type the session hours in the top bar first, so the rate per hour is right');return;}
     if(hrsEl&&!(sessHrs>0)){toast('Type the hours you watched, so the rate per hour is right');try{hrsEl.focus();}catch(e){}return;}
     if(hrsEl)updateSupState('bipHrs',sessHrs);
-    const cnt=parseInt(cntEl&&cntEl.value)||0;
-    entry.count=(entry.count||0)+cnt;
-    entry.rate=sessHrs>0?Math.round(cnt/sessHrs*10)/10:null;
+    entry.rate=sessHrs>0?Math.round(_cnt/sessHrs*10)/10:null;
     // v-DI: remember this session's rate logs (id -> count) so a later change of the session hours redoes their rate
-    if(sessTimeEl&&entry.rate!=null){try{var _sr=getSessState();if(_sr.started&&_sr.clientId===selectedClientId){_sr.bipRate=_sr.bipRate||{};_sr.bipRate[entry.id]=cnt;setSessState(_sr);}}catch(e){}}
+    if(sessTimeEl&&entry.rate!=null){try{var _sr=getSessState();if(_sr.started&&_sr.clientId===selectedClientId){_sr.bipRate=_sr.bipRate||{};_sr.bipRate[entry.id]=_cnt;setSessState(_sr);}}catch(e){}}
   }
   if(allMeas.includes('duration')){
     // Parse duration: accepts plain minutes (e.g. "2", "1.5") or m:ss (e.g. "1:30") or bare seconds (e.g. "90s" or "90")
@@ -284,7 +242,7 @@ function logBIP(bipId){
     }
     totalDur=Math.round(totalDur*100)/100;
     entry.duration=totalDur;
-    const occurrences=entry.count||parseInt(cntEl&&cntEl.value)||1;
+    const occurrences=entry.count||_cnt||1;
     entry.avgDuration=totalDur>0?Math.round(totalDur/occurrences*100)/100:0;
   }
   DB.behaviors.push(entry);

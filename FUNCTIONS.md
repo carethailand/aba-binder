@@ -5,8 +5,11 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 
 | Function | File |
 |---|---|
+| `_abcBlk` | js/92-abc-notes-report.js |
 | `_abcCanEdit` | js/92-abc-notes-report.js |
+| `_abcCtxNow` | js/92-abc-notes-report.js |
 | `_abcEdit` | js/92-abc-notes-report.js |
+| `_abcMoreTog` | js/92-abc-notes-report.js |
 | `_abcSaveEdit` | js/92-abc-notes-report.js |
 | `abcToRow` | js/10-data-layer.js |
 | `_acDraw` | js/95-admin.js |
@@ -74,6 +77,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_bipCtxHidden` | js/90-behavior.js |
 | `_bipCtxList` | js/90-behavior.js |
 | `_bipCtxNew` | js/90-behavior.js |
+| `_bipCtxNm` | js/90-behavior.js |
 | `_bipCtxWarn` | js/90-behavior.js |
 | `_bipCtxWarnTxt` | js/90-behavior.js |
 | `_bipDraftDrop` | js/82-save-mastery.js |
@@ -82,14 +86,18 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `bipMeasList` | js/90-behavior.js |
 | `_bipPendingCount` | js/82-save-mastery.js |
 | `_bipPendingNote` | js/82-save-mastery.js |
+| `_bipRatePrev` | js/90-behavior.js |
 | `_bipRerateSession` | js/90-behavior.js |
 | `_bipRow` | js/90-behavior.js |
+| `_bipSecTog` | js/90-behavior.js |
 | `_bipSendNow` | js/82-save-mastery.js |
 | `_bipSendOne` | js/82-save-mastery.js |
 | `_bipSendPending` | js/82-save-mastery.js |
 | `bipToRow` | js/10-data-layer.js |
 | `bipVal` | js/90-behavior.js |
 | `bipValForMeas` | js/90-behavior.js |
+| `_bipStep` | js/90-behavior.js |
+| `_bipTog` | js/90-behavior.js |
 | `_bipWaitHtml` | js/82-save-mastery.js |
 | `_bipWaitTxt` | js/82-save-mastery.js |
 | `_bLogTs` | js/90-behavior.js |

@@ -1,17 +1,25 @@
 // v-DM: who may edit an ABC entry = the Program Checklist rule: supervisor/director (not view-only, not a limited
 // cover day) any entry; junior/senior their own entries. Works any time (no session needed), like Edit Session.
 function _abcCanEdit(a){if(!a||isViewOnly())return false;var r=currentUser&&currentUser.role;if(['supervisor','director'].includes(r))return !_coverSupLimited();if(['junior','senior'].includes(r))return (a.txId||'')===((currentUser&&currentUser.id)||'');return false;}
+// v-DY (redesign step B2): ABC look = coloured A / B / C blocks, count + minutes + narrative folded under "More", the log as cards.
+// LOOK ONLY: every box id (abc-date, abc-a/b/c, abc-freq, abc-dur, abc-narrative, abce-*) and every save function is unchanged.
+var _abcMoreOpen=false;
+function _abcMoreTog(el){_abcMoreOpen=!!el.open;}
+function _abcBlk(l,name,hint,id,val,ph){return '<div class="abc-blk abc-'+l.toLowerCase()+'"><div class="abc-hd"><i>'+l+'</i><span>'+name+'<small>'+hint+'</small></span></div><input type="text" id="'+id+'" value="'+esc(val||'')+'" placeholder="'+esc(ph||'')+'"></div>';}
+// the setting a new ABC entry will be saved under (same order logABC uses), or null when no session is running here. Read only.
+function _abcCtxNow(){var s=getSessState();if(s.started&&s.clientId===selectedClientId)return _ctx(s.setting||'therapy');if(['supervisor','director'].includes(currentUser&&currentUser.role)){var v=getSupState();if(v.started&&v.clientId===selectedClientId)return _ctx(v.setting||'therapy');}return null;}
 function _abcEdit(id){
   var a=(DB.abcData||[]).find(function(x){return x.id===id;});if(!a)return;
   if(!_abcCanEdit(a)){toast('You can edit your own ABC entries. Ask a supervisor to change others.','error',5000);return;}
-  modal('<div style="max-width:520px"><h3 style="margin-bottom:4px">\u270f Edit ABC entry</h3>'
-    +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">'+esc(fmtDateShort(a.date))+' \u00b7 '+esc(a.txName||'')+((a.setting==='shadow'||a.setting==='school')?' \u00b7 \ud83c\udfeb School':' \u00b7 \ud83e\udde9 1:1')+'</p>'
-    +'<div class="form-row"><div class="fg"><label>A \u2014 Antecedent</label><input type="text" id="abce-a" value="'+esc(a.a||'')+'"></div></div>'
-    +'<div class="form-row"><div class="fg"><label>B \u2014 Behavior</label><input type="text" id="abce-b" value="'+esc(a.b||'')+'"></div></div>'
-    +'<div class="form-row"><div class="fg"><label>C \u2014 Consequence</label><input type="text" id="abce-c" value="'+esc(a.c||'')+'"></div></div>'
-    +'<div class="form-row"><div class="fg-sm"><label>Frequency (count)</label><input type="number" id="abce-freq" min="0" value="'+(a.frequency!=null?a.frequency:'')+'" style="width:90px"></div><div class="fg-sm"><label>Duration (min)</label><input type="number" id="abce-dur" min="0" step="1" value="'+(a.duration!=null?a.duration:'')+'" style="width:90px"></div></div>'
+  var sh=(a.setting==='shadow'||a.setting==='school');
+  modal('<div style="max-width:520px"><h3 style="margin-bottom:4px">'+ic('pencil',18)+' Edit ABC entry</h3>'
+    +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">'+esc(fmtDateShort(a.date))+' · '+esc(a.txName||'')+' · '+_icSetting(sh,14)+' '+(sh?'School':'1:1')+'</p>'
+    +_abcBlk('A','Antecedent','what happened before','abce-a',a.a,'')
+    +_abcBlk('B','Behavior','what the child did','abce-b',a.b,'')
+    +_abcBlk('C','Consequence','what happened after','abce-c',a.c,'')
+    +'<div class="form-row" style="margin-top:12px"><div class="fg-sm"><label>Frequency (count)</label><input type="number" id="abce-freq" min="0" value="'+(a.frequency!=null?a.frequency:'')+'" style="width:90px"></div><div class="fg-sm"><label>Duration (min)</label><input type="number" id="abce-dur" min="0" step="1" value="'+(a.duration!=null?a.duration:'')+'" style="width:90px"></div></div>'
     +'<div class="form-row"><div class="fg"><label>Narrative</label><textarea id="abce-n" rows="3">'+esc(a.narrative||'')+'</textarea></div></div>'
-    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="abce-save" onclick="_abcSaveEdit(\''+a.id+'\')">\ud83d\udcbe Save changes</button></div></div>');
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="abce-save" onclick="_abcSaveEdit(\''+a.id+'\')">Save changes</button></div></div>');
 }
 var _abcEditBusy=false;
 async function _abcSaveEdit(id){
@@ -34,32 +42,32 @@ async function _abcSaveEdit(id){
 function renderABCTab(){
   const isSup=['supervisor','director'].includes(currentUser.role);
   const abcs=DB.abcData.filter(x=>x.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date));
-  const _abcEd=abcs.slice(0,50).some(_abcCanEdit);
-  const rows=abcs.slice(0,50).map(a=>'<tr>'
-    +'<td>'+fmtDateShort(a.date)+'</td>'
-    +'<td>'+esc(a.txName)+'</td>'
-    +'<td>'+esc(a.a)+'</td>'
-    +'<td>'+esc(a.b)+'</td>'
-    +'<td>'+esc(a.c)+'</td>'
-    +'<td>'+(a.frequency!=null?a.frequency+' count':'—')+'</td>'
-    +'<td>'+(a.duration!=null?a.duration+' min':'—')+'</td>'
-    +'<td style="font-size:.78rem;max-width:160px;white-space:normal">'+(a.narrative?esc(a.narrative):'—')+'</td>'
-    +((isSup||_abcEd)?'<td style="white-space:nowrap">'+(_abcCanEdit(a)?'<button class="btn btn-xs btn-outline no-print unlock-exempt" title="Edit this ABC entry" onclick="_abcEdit(\''+a.id+'\')">\u270f</button> ':'')+(isSup?'<button class="btn btn-xs btn-danger no-print" onclick="deleteABCEntry(\''+a.id+'\')">✕</button>':'')+'</td>':'')
-    +'</tr>').join('')||'<tr><td colspan="9" style="text-align:center;color:var(--muted)">No data yet.</td></tr>';
+  const cards=abcs.slice(0,50).map(a=>{
+    const sh=(a.setting==='shadow'||a.setting==='school');
+    const btns=((_abcCanEdit(a)?'<button class="btn btn-xs btn-outline no-print unlock-exempt" title="Edit this ABC entry" aria-label="Edit this ABC entry" onclick="_abcEdit(\''+a.id+'\')">'+ic('pencil',15)+'</button> ':'')+(isSup?'<button class="btn btn-xs btn-danger no-print" title="Delete this ABC entry" aria-label="Delete this ABC entry" onclick="deleteABCEntry(\''+a.id+'\')">'+ic('x',15)+'</button>':''));
+    const nums=(a.frequency!=null?'<span class="bip-chip">'+a.frequency+' count</span>':'')+(a.duration!=null?'<span class="bip-chip">'+a.duration+' min</span>':'');
+    return '<div class="abc-card '+(sh?'sb-ms':'sb-m1')+'"><div class="abc-top"><b>'+fmtDateShort(a.date)+'</b><span class="abc-by">'+esc(a.txName||'')+'</span><span class="abc-set">'+_icSetting(sh,13)+' '+(sh?'School':'1:1')+'</span><span class="abc-btns">'+btns+'</span></div>'
+      +'<div class="abc-row"><i class="ai a">A</i><span>'+esc(a.a||'—')+'</span></div>'
+      +'<div class="abc-row"><i class="ai b">B</i><span>'+esc(a.b||'—')+'</span></div>'
+      +'<div class="abc-row"><i class="ai c">C</i><span>'+esc(a.c||'—')+'</span></div>'
+      +(nums?'<div class="bip-chips" style="margin:6px 0 0">'+nums+'</div>':'')
+      +(a.narrative?'<div class="abc-narr">'+esc(a.narrative)+'</div>':'')
+      +'</div>';
+  }).join('')||'<p class="bip-hint">No data yet.</p>';
   const _abcSS=getSessState();
   const defaultDate=_abcSS.date||_todayLocal();
-  return '<div class="card no-print"><h2>Log ABC</h2>'
-    +'<div class="form-row"><div class="fg-sm"><label>Date</label><input type="date" id="abc-date" value="'+defaultDate+'"></div></div>'
-    +'<div class="form-row"><div class="fg"><label>A — Antecedent</label><input type="text" id="abc-a" placeholder="What happened before..."></div></div>'
-    +'<div class="form-row"><div class="fg"><label>B — Behavior</label><input type="text" id="abc-b" placeholder="What the client did..."></div></div>'
-    +'<div class="form-row"><div class="fg"><label>C — Consequence</label><input type="text" id="abc-c" placeholder="What happened after..."></div></div>'
-    +'<div class="form-row">'
-    +'<div class="fg-sm"><label>Frequency (count)</label><input type="number" id="abc-freq" min="0" placeholder="optional" style="width:90px"></div>'
-    +'<div class="fg-sm"><label>Duration (min)</label><input type="number" id="abc-dur" min="0" step="1" placeholder="optional" style="width:90px"></div>'
-    +'</div>'
-    +'<div class="form-row"><div class="fg"><label>Narrative</label><textarea id="abc-narrative" rows="2" placeholder="Free-form description of the episode..."></textarea></div></div>'
-    +'<button class="btn btn-primary" onclick="logABC()">Save ABC Entry</button></div>'
-    +'<div class="card"><h2>ABC Log</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Tx</th><th>A</th><th>B</th><th>C</th><th>Freq</th><th>Dur</th><th>Narrative</th>'+((isSup||_abcEd)?'<th></th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+  const _cx=_abcCtxNow();
+  const _more=_abcMoreOpen||(function(){try{return !!localStorage.getItem('care_fd:'+selectedClientId+':abc-narrative');}catch(e){return false;}})();   // a saved typed-text copy opens the fold so it can be seen
+  return '<div class="card no-print abc-form'+(_cx?(_cx==='shadow'?' sb-ms':' sb-m1'):'')+'"><div class="abc-head"><h2>Log ABC</h2><div class="fg-sm"><label>Date</label><input type="date" id="abc-date" value="'+defaultDate+'"></div></div>'
+    +(_cx?'<div class="bip-logto" style="margin-bottom:6px">'+_icSetting(_cx==='shadow',16)+' Logging to: '+(_cx==='shadow'?'SCHOOL SHADOW':'1:1 THERAPY')+' data</div>':'')
+    +_abcBlk('A','Antecedent','what happened before','abc-a','','What happened before...')
+    +_abcBlk('B','Behavior','what the child did','abc-b','','What the client did...')
+    +_abcBlk('C','Consequence','what happened after','abc-c','','What happened after...')
+    +'<details class="abc-more"'+(_more?' open':'')+' ontoggle="_abcMoreTog(this)"><summary><span class="det-arrow">'+ic('chevron-right',14)+'</span> More (optional): count, minutes, narrative</summary>'
+    +'<div class="abc-more-b"><div class="bip-fields"><div class="bip-fld"><label>Frequency (count)</label>'+_bipStep('abc-freq','')+'</div><div class="bip-fld"><label>Duration (min)</label>'+_bipStep('abc-dur','')+'</div></div>'
+    +'<div class="bip-fld" style="margin-top:10px"><label>Narrative</label><textarea id="abc-narrative" rows="3" placeholder="Free-form description of the episode..."></textarea></div></div></details>'
+    +'<button class="btn btn-primary abc-save" onclick="logABC()">Save ABC Entry</button></div>'
+    +'<div class="card"><h2>ABC Log</h2><div class="abc-list">'+cards+'</div></div>';
 }
 
 function logABC(){
@@ -207,6 +215,6 @@ function renderReport(){
     }).join('');
   }).join('')||'<p style="color:var(--muted);font-size:.85rem">No BIPs defined.</p>';
   const sNotes=(c.notes||[]).filter(n=>n.type==='supervisor').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(n=>'<div class="note-entry sup-note"><div class="note-meta">'+fmtDateShort(String(n.date||'').slice(0,10))+'</div><div class="note-text" style="white-space:normal">'+formatNoteText(n.text)+'</div></div>').join('');
-  return '<div class="flex-end no-print" style="margin-bottom:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-primary btn-sm" onclick="openReportBuilder()">📄 Day report</button><button class="btn btn-outline btn-sm" onclick="window.print()">🖨 Quick print</button></div><div style="max-width:780px;margin:0 auto"><div class="card" style="border:2px solid var(--primary)"><div style="text-align:center;margin-bottom:18px"><h1 style="font-size:1.4rem;color:var(--primary)">Progress Report</h1><p style="color:var(--muted)">Client: <strong>'+esc(c.name)+'</strong> &nbsp;|&nbsp; '+today+'</p><p style="font-size:.85rem;color:var(--muted)">By: '+esc(currentUser.name)+'</p></div><h3 style="margin-bottom:10px">Lessons</h3><table><thead><tr><th>Lesson</th><th>Phase</th><th>Mastered Targets</th><th>Active</th><th>Latest</th><th>Sup Note</th></tr></thead><tbody>'+lRows+'</tbody></table><hr><h3 style="margin:14px 0 10px">Behavior (BIP Graphs)</h3>'+bipGraphHtml+(sNotes?'<hr><h3 style="margin:14px 0 10px">General Notes</h3>'+sNotes:'')+'<hr><p style="font-size:.76rem;color:var(--muted);text-align:center">For questions contact your therapy team.</p></div></div>';
+  return '<div class="flex-end no-print" style="margin-bottom:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-primary btn-sm" onclick="openReportBuilder()">📄 Day report</button><button class="btn btn-outline btn-sm" onclick="window.print()">🖨 Quick print</button></div><div style="max-width:780px;margin:0 auto"><div class="card" style="border:2px solid var(--primary)"><div style="text-align:center;margin-bottom:18px"><h1 style="font-size:1.4rem;color:var(--primary)">Progress Report</h1><p style="color:var(--muted)">Client: <strong>'+esc(c.name)+'</strong> &nbsp;|&nbsp; '+today+'</p><p style="font-size:.85rem;color:var(--muted)">By: '+esc(currentUser.name)+'</p></div><h3 style="margin-bottom:10px">Lessons</h3><div style="overflow-x:auto"><table><thead><tr><th>Lesson</th><th>Phase</th><th>Mastered Targets</th><th>Active</th><th>Latest</th><th>Sup Note</th></tr></thead><tbody>'+lRows+'</tbody></table></div><hr><h3 style="margin:14px 0 10px">Behavior (BIP Graphs)</h3>'+bipGraphHtml+(sNotes?'<hr><h3 style="margin:14px 0 10px">General Notes</h3>'+sNotes:'')+'<hr><p style="font-size:.76rem;color:var(--muted);text-align:center">For questions contact your therapy team.</p></div></div>';
 }
 

@@ -389,7 +389,7 @@ function _behaviorNotesCard(){
   // v-DG: shared notes look (add box above, newest on top, scroll box); the add handler is unchanged
   var list=_noteFeed((c.behaviorNotes||[]).map(function(nn,k){return {n:nn,i:k,btns:_noteBtns('beh',nn,{cid:c.id})};}),{tone:'beh'});
   var addBox=isSup?_noteAddBox('beh-note-in','Unexpected behavior a sup noticed — no formal BIP needed...','onclick="addBehaviorNote()"'):'';
-  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:1.05rem">🗒 Behavior Notes</h2><span style="font-size:.74rem;color:var(--muted)">informal · '+(isSup?'you can add':'read only')+'</span></div><p style="font-size:.76rem;color:var(--muted);margin:0 0 8px">For unexpected behavior worth noting that doesn’t need a full BIP. Visible to the whole team.</p>'+addBox+list+'</div>';
+  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:1.05rem;display:flex;align-items:center;gap:8px">'+ic('file-text',20)+' Behavior Notes</h2><span style="font-size:.74rem;color:var(--muted)">informal · '+(isSup?'you can add':'read only')+'</span></div><p style="font-size:.76rem;color:var(--muted);margin:0 0 8px">For unexpected behavior worth noting that doesn’t need a full BIP. Visible to the whole team.</p>'+addBox+list+'</div>';
 }
 function renderHeldLessonReadOnly(lesson){
   var body='';
