@@ -61,6 +61,7 @@ function _brkPick(btn){_brkSel=btn.dataset.l;document.querySelectorAll('.brk-chi
 function _brkLabelNow(){if(_brkSel==='Other'){var i=document.getElementById('brk-oth-in');return i?i.value.trim():'';}return _brkSel;}
 // pop-up on the first session back after 7+ days (asked once; once a break exists for that stretch nobody is asked again)
 function _brkAfterStart(d){
+  try{_ssArchAfterStart(d);}catch(e){} // v-DU: warning when a School session starts inside an archived term
   try{
     if(!_brkCanAdd()||!d)return;
     var prev=_brkPrev(d);if(!prev)return;var gap=_brkDays(prev,d);if(gap<7)return;

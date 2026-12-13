@@ -27,7 +27,7 @@ function renderAdmin(){
     +'</div>'
     +'<hr style="margin:14px 0;border:none;border-top:1px solid var(--border)">'
     +'<h4 style="margin-bottom:8px;font-size:.9rem">📦 Archive Client Data</h4>'
-    +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Select a client and date range to generate a read-only offline HTML archive. 1:1 data (by care period) and School Shadow (by school term) are archived separately.</p>'
+    +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Select a client and date range to generate a read-only offline HTML archive. 1:1 data (by care period) and School Shadow (by school term) are archived separately. 💻 Please use a computer, not a phone.</p>'
     +'<button class="unlock-exempt btn btn-outline" onclick="showArchiveModal(\'oneone\')">📦 Archive 1:1 data…</button> '
     +'<button class="unlock-exempt btn btn-outline" onclick="showArchiveModal(\'school\')">🏫 Archive School Shadow…</button>'
     +'</div>';

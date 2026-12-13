@@ -333,8 +333,8 @@ function _drLastObs(c,D,kind){
 function _drRtData(ss,t,D,from,lbl){
   var sc=_ssScale(t),log=ss.log||{};
   var slotById={},slotOrder={};(ss.slots||[]).forEach(function(x){slotById[x.id]=x;});_ssSortSlots(ss.slots).forEach(function(x,i){slotOrder[x.id]=i;});
-  var dayCells=function(d){var e=log[d];if(!e)return [];var grid=(ss.grid&&ss.grid[_ssWeekday(d)])||{};var out=[];
-    Object.keys(e.cells||{}).forEach(function(k){var v=e.cells[k];if(!/^\d+$/.test(v||''))return;var u=k.indexOf('_');if(u<0||k.slice(0,u)!==t.id)return;var sid=k.slice(u+1);var sl=slotById[sid];out.push({sid:sid,subj:grid[sid]||(sl&&sl.time)||'',v:+v});});
+  var dayCells=function(d){var e=log[d];if(!e)return [];var _tt=_ssTT(ss,d),grid=(_tt.grid&&_tt.grid[_ssWeekday(d)])||{},_sm=_tt===ss?slotById:_ssSlotMap(_tt);var out=[];
+    Object.keys(e.cells||{}).forEach(function(k){var v=e.cells[k];if(!/^\d+$/.test(v||''))return;var u=k.indexOf('_');if(u<0||k.slice(0,u)!==t.id)return;var sid=k.slice(u+1);var sl=_sm[sid];out.push({sid:sid,subj:grid[sid]||(sl&&sl.time)||'',v:+v});});
     out.sort(function(a,b){return (slotOrder[a.sid]==null?999:slotOrder[a.sid])-(slotOrder[b.sid]==null?999:slotOrder[b.sid]);});return out;};
   var a=_ssRtAgg(ss,t,function(d){return d>=from&&d<=D;});var today=dayCells(D);
   if(!today.length&&!a.all.n&&(t.status||'active')!=='active')return '';
@@ -371,8 +371,8 @@ function _drSsData(ss,D,from,lbl){
   var badge=function(v){var c=COL[v]||['#374151','#eef1f4'];return '<span style="display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;color:'+c[0]+';background:'+c[1]+'">'+(v==='-'?'−':esc(v))+'</span>';};
   // cells for one target on one day -> [{sid,subj,v}] in timetable order
   var dayCells=function(tid,d){
-    var e=log[d];if(!e)return [];var cells=e.cells||{};var grid=(ss.grid&&ss.grid[_ssWeekday(d)])||{};var out=[];
-    Object.keys(cells).forEach(function(k){var v=cells[k];if(v!=='C'&&v!=='P'&&v!=='-')return;var u=k.indexOf('_');if(u<0||k.slice(0,u)!==tid)return;var sid=k.slice(u+1);var sl=slotById[sid];out.push({sid:sid,subj:grid[sid]||(sl&&sl.time)||'',v:v});});
+    var e=log[d];if(!e)return [];var cells=e.cells||{};var _tt=_ssTT(ss,d),grid=(_tt.grid&&_tt.grid[_ssWeekday(d)])||{},_sm=_tt===ss?slotById:_ssSlotMap(_tt);var out=[];
+    Object.keys(cells).forEach(function(k){var v=cells[k];if(v!=='C'&&v!=='P'&&v!=='-')return;var u=k.indexOf('_');if(u<0||k.slice(0,u)!==tid)return;var sid=k.slice(u+1);var sl=_sm[sid];out.push({sid:sid,subj:grid[sid]||(sl&&sl.time)||'',v:v});});
     out.sort(function(a,b){return (slotOrder[a.sid]==null?999:slotOrder[a.sid])-(slotOrder[b.sid]==null?999:slotOrder[b.sid]);});
     return out;
   };

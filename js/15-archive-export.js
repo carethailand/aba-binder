@@ -2,6 +2,7 @@
 // v-DT: TWO separate archives. scope 'oneone' = 1:1 data by care period (whole months); scope 'school' = School Shadow by
 // school term (exact dates). They never share records: the 1:1 archive (and its Remove) never touches School Shadow
 // sessions / BIP logs / ABC rows (setting 'shadow' or 'school'), and the School archive never touches 1:1 rows.
+function _arcPcNote(){return '<p style="font-size:.78rem;color:#8a6410;background:#fff7e0;border:1px solid #f0d58a;border-radius:6px;padding:4px 8px;margin-bottom:10px">💻 Please use a computer for this, not a phone.</p>';}
 function _arcIsSchool(x){return !!x&&(x.setting==='shadow'||x.setting==='school');}
 function showArchiveModal(scope,cid){
   // Build client list
@@ -12,7 +13,7 @@ function showArchiveModal(scope,cid){
   const clientOpts=DB.clients.map(c=>'<option value="'+c.id+'"'+(c.id===pick?' selected':'')+'>'+esc(c.name)+'</option>').join('');
   const inp='style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem"';
   modal('<div>'
-    +'<h3 style="margin-bottom:12px">'+(sch?'🏫 Archive School Shadow':'📦 Archive 1:1 data')+'</h3>'
+    +'<h3 style="margin-bottom:12px">'+(sch?'🏫 Archive School Shadow':'📦 Archive 1:1 data')+'</h3>'+_arcPcNote()
     +(sch
       ?'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with the School Shadow data of this client for one school term: timetable, targets, every school day, NET, all notes, School sessions, School behavior and ABC, and the complete record. Nothing is removed from the binder in this step.</p>'
       :'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with the 1:1 data of this client for these months: every tab, all notes and graphs, and the complete record. School Shadow has its own archive and is not touched here. Afterwards you choose whether to keep the records in the binder (recommended) or remove them.</p>')
@@ -51,6 +52,7 @@ async function runArchive(){
   a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
   const fname=(client.name.replace(/[^a-z0-9]/gi,'_'))+'_archive_'+(scope==='school'?'school':'1to1')+'_'+fromVal+'_to_'+toVal+'.html';
   a.download=fname;document.body.appendChild(a);a.click();a.remove();
+  D.file=fname;
   _arcAfter(D,fname);
 }
 
@@ -93,50 +95,126 @@ function buildOfflineArchiveHTML(D){
     +'</body></html>';
 }
 
-// v-DC: after the download: Keep (default) or Remove, inside the app. Never a browser pop-up (it can close by itself).
-// v-DT: the School Shadow archive has no Remove yet (it only makes the file); the 1:1 Remove only removes 1:1 rows.
-let _arcPending=null;
+// v-DC: after the download: Keep (default) or Clean up, inside the app. Never a browser pop-up (it can close by itself).
+// v-DU: Clean up works for BOTH archives (1:1 and School Shadow). It removes only RECORD data that is in the file and always keeps the last days.
+let _arcPending=null,_arcBusy=false;
 function _arcAfter(D,fname){
-  _arcPending=D;const n=D.sessions.length,b=D.behaviors.length,a=D.abc.length;
-  if(D.scope==='school'){
-    modal('<div><h3 style="margin-bottom:10px">🏫 School Shadow archive made</h3>'
-      +'<p style="font-size:.88rem;margin-bottom:8px">It is in your Downloads as <strong>'+esc(fname)+'</strong>. Please open it and check it shows this client’s School Shadow tab.</p>'
-      +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+D.schoolDays+' school day'+(D.schoolDays===1?'':'s')+', '+n+' School session'+(n===1?'':'s')+', '+b+' School behavior log entr'+(b===1?'y':'ies')+', '+a+' School ABC entr'+(a===1?'y':'ies')+', plus the timetable, targets and all notes.</p>'
-      +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">Everything is still in the binder. Nothing was removed.</p>'
-      +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px">'
-      +'<button class="btn btn-primary" onclick="_arcKeep()">Done</button></div></div>');
-    return;
-  }
-  modal('<div><h3 style="margin-bottom:10px">📦 Archive file made</h3>'
-    +'<p style="font-size:.88rem;margin-bottom:8px">It is in your Downloads as <strong>'+esc(fname)+'</strong>. Please open it and check it shows this client’s tabs.</p>'
-    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+', '+a+' ABC entr'+(a===1?'y':'ies')+', plus the case info, every lesson and BIP and all notes. School Shadow has its own archive.</p>'
+  _arcPending=D;if(fname&&fname!=='the archive file')D.file=fname;
+  const sch=D.scope==='school',n=D.sessions.length,b=D.behaviors.length,a=D.abc.length;
+  modal('<div><h3 style="margin-bottom:10px">'+(sch?'🏫 School Shadow archive made':'📦 Archive file made')+'</h3>'+_arcPcNote()
+    +'<p style="font-size:.88rem;margin-bottom:8px">It is in your Downloads as <strong>'+esc(D.file||'the archive file')+'</strong>. Please open it and check it shows '+(sch?'this client’s School Shadow tab.':'this client’s tabs.')+'</p>'
+    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+(sch?D.schoolDays+' school day'+(D.schoolDays===1?'':'s')+', '+n+' School session'+(n===1?'':'s')+', '+b+' School behavior log entr'+(b===1?'y':'ies')+', '+a+' School ABC entr'+(a===1?'y':'ies')+', plus the timetable, targets and all notes.':n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+', '+a+' ABC entr'+(a===1?'y':'ies')+', plus the case info, every lesson and BIP and all notes. School Shadow has its own archive.')+'</p>'
+    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">Clean up is optional. It removes the old record data from the binder but always keeps the last days, so graphs and history carry on.</p>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px">'
-    +'<button class="btn btn-outline" style="color:#a3392b;border-color:#e6b4ab" onclick="_arcDelAsk()">Remove from the binder…</button>'
+    +'<button class="btn btn-outline" style="color:#a3392b;border-color:#e6b4ab" onclick="_arcCleanAsk()">Clean up the binder…</button>'
     +'<button class="btn btn-primary" onclick="_arcKeep()">Keep everything in the binder</button></div></div>');
 }
 function _arcKeep(){_arcPending=null;closeModal();toast('✓ Archive saved — everything is still in the binder.');}
-function _arcDelAsk(){
-  const D=_arcPending;if(!D||D.scope==='school'){closeModal();return;}const n=D.sessions.length,b=D.behaviors.length,a=D.abc.length,t=n+b+a;
-  modal('<div><h3 style="margin-bottom:10px;color:#a3392b">Remove '+t+' record'+(t===1?'':'s')+' from the binder?</h3>'
-    +'<p style="font-size:.88rem;margin-bottom:8px">This removes '+n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+' and '+a+' ABC entr'+(a===1?'y':'ies')+' ('+esc(D.from)+' to '+esc(D.to)+') from the database, for everyone. <strong>It cannot be undone.</strong></p>'
-    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">Only do this after you have opened the archive file and checked it. Case info, lessons, BIPs and notes stay in the binder. School Shadow days, School sessions and School behavior / ABC are not touched.</p>'
-    +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px">'
-    +'<button class="btn btn-outline" onclick="_arcAfter(_arcPending,\'the archive file\')">Back</button>'
-    +'<button class="btn" style="background:#a3392b;color:#fff" onclick="_arcDelete()">Yes, remove '+t+' record'+(t===1?'':'s')+'</button></div></div>');
+
+// v-DU: what stays and what goes. K = 5 days, or the longest "N independent in a row" set on any lesson of this child if that is bigger
+// (the mastery check needs the last N sessions). Counted by DAY, not per target.
+function _arcKeepN(D){var n=5;(D.lessons||[]).forEach(function(l){var x=parseInt(l&&l.masteryRule&&l.masteryRule.sessions,10);if(x>n)n=x;});return n;}
+function _arcLastDates(dates,K){var u=Array.from(new Set(dates.filter(Boolean))).sort();return u.slice(Math.max(0,u.length-K));}
+// Only rows that are IN the archive file (D) can ever be removed. Returns the rows / days to remove and the days that stay.
+function _arcPlan(D){
+  const K=_arcKeepN(D),sch=D.scope==='school',ss=(D.client&&D.client.schoolShadow)||{};
+  const dd=function(x){return String(x.date||'').slice(0,10);};
+  const inR=function(d){return d>=D.fromDate&&d<=D.toDate;};
+  const logDays=sch?Object.keys(ss.log||{}).filter(inR):[],netDays=sch?Object.keys(ss.netLog||{}).filter(inR):[];
+  // 1:1: the last K session dates stay. School: the last K dates among the school days (grid, NET, School sessions).
+  const kept=_arcLastDates(D.sessions.map(dd).concat(logDays,netDays),K),keep={};kept.forEach(function(d){keep[d]=1;});
+  const remS=D.sessions.filter(function(x){return !keep[dd(x)];});
+  const byBip={};D.behaviors.forEach(function(x){(byBip[x.bipId||'']=byBip[x.bipId||'']||[]).push(dd(x));});
+  const bKeep={};Object.keys(byBip).forEach(function(k){const m={};_arcLastDates(byBip[k],K).forEach(function(d){m[d]=1;});bKeep[k]=m;});
+  const remB=D.behaviors.filter(function(x){return !bKeep[x.bipId||''][dd(x)];});
+  const aKeep={};_arcLastDates(D.abc.map(dd),K).forEach(function(d){aKeep[d]=1;});
+  const remA=D.abc.filter(function(x){return !aKeep[dd(x)];});
+  const remLog=logDays.filter(function(d){return !keep[d];}),remNet=netDays.filter(function(d){return !keep[d];});
+  return {K:K,kept:kept,keep:keep,remS:remS,remB:remB,remA:remA,remLog:remLog,remNet:remNet,total:remS.length+remB.length+remA.length+remLog.length+remNet.length};
 }
-async function _arcDelete(){
-  const D=_arcPending;_arcPending=null;closeModal();if(!D||D.scope==='school')return;
-  toast('Removing archived records from the database…');
-  // v-CI: remove from the screen ONLY what the database confirmed; report honestly if anything could not be removed
-  var _kS={},_kB={},_kA={},_bad=0;
-  for(const s of D.sessions){if(_arcIsSchool(s)){_bad++;continue;}if(await _sbDel('sessions',s.id))_kS[s.id]=1;else _bad++;} // v-DT: belt and braces, a School row is never removed from a 1:1 archive
-  for(const bx of D.behaviors){if(_arcIsSchool(bx)){_bad++;continue;}if(await _sbDel('behaviors',bx.id))_kB[bx.id]=1;else _bad++;}
-  for(const ax of D.abc){if(_arcIsSchool(ax)){_bad++;continue;}if(await _sbDel('abc_data',ax.id))_kA[ax.id]=1;else _bad++;}
-  DB.sessions=DB.sessions.filter(s=>!_kS[s.id]);
-  DB.behaviors=(DB.behaviors||[]).filter(b=>!_kB[b.id]);
-  DB.abcData=(DB.abcData||[]).filter(a=>!_kA[a.id]);
-  if(_bad)toast('⚠ Archive only partly done: '+_bad+' record'+(_bad>1?'s':'')+' could not be removed from the database and were kept. Your archive file is safe. Please check your connection and run the archive again for the same dates.','error',12000);
-  else toast('✓ Archive complete — '+D.sessions.length+' sessions, '+D.behaviors.length+' behavior records, and '+D.abc.length+' ABC entries removed from the database.');
+function _arcCleanAsk(){
+  const D=_arcPending;if(!D){closeModal();return;}
+  const P=_arcPlan(D),sch=D.scope==='school',fd=function(d){return esc(fmtDateShort(d));};
+  const back='<button class="btn btn-outline" onclick="_arcAfter(_arcPending)">Back</button>';
+  if(!P.total){
+    modal('<div><h3 style="margin-bottom:10px">Nothing to clean up</h3><p style="font-size:.88rem;margin-bottom:8px">These dates hold only the last '+P.K+' day'+(P.K===1?'':'s')+' of records, and those always stay in the binder. Everything is still in the binder.</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="_arcKeep()">OK</button></div></div>');return;
+  }
+  const rm=[];
+  if(P.remS.length)rm.push(P.remS.length+(sch?' School session':' 1:1 session')+(P.remS.length===1?'':'s'));
+  if(P.remB.length)rm.push(P.remB.length+(sch?' School ':' ')+'behavior log entr'+(P.remB.length===1?'y':'ies'));
+  if(P.remA.length)rm.push(P.remA.length+(sch?' School ':' ')+'ABC entr'+(P.remA.length===1?'y':'ies'));
+  if(P.remLog.length)rm.push(P.remLog.length+' school day'+(P.remLog.length===1?'':'s')+' of grid boxes');
+  if(P.remNet.length)rm.push(P.remNet.length+' day'+(P.remNet.length===1?'':'s')+' of NET numbers');
+  const inp='style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem;width:100%"';
+  modal('<div style="max-width:480px"><h3 style="margin-bottom:10px;color:#a3392b">Clean up the binder?</h3>'+_arcPcNote()
+    +'<p style="font-size:.88rem;margin-bottom:8px">This removes <strong>'+rm.join(', ')+'</strong> ('+esc(D.from)+' to '+esc(D.to)+') from the database, for everyone. Everything removed is in the archive file. <strong>It cannot be undone.</strong></p>'
+    +'<p style="font-size:.82rem;margin-bottom:6px">These days stay, so graphs and history carry on: <strong>'+(P.kept.length?P.kept.slice().reverse().map(fd).join(', '):'none')+'</strong> (the last '+P.K+(P.K>5?', because a lesson needs '+P.K+' sessions in a row':'')+').</p>'
+    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Always stays: case info, lessons, SD and targets (also mastered and on hold), BIP plans'+(sch?', the timetable and School targets':'')+' and every note.</p>'
+    +(sch?'<div style="background:#f5f6f8;border:1px solid #e6e9ee;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:.84rem">'
+      +'<div style="font-weight:700;margin-bottom:4px">What happens next?</div>'
+      +'<label style="display:block;margin-bottom:4px"><input type="radio" name="arc-next" value="same" checked> Continue with the same schedule (next term of this academic year)</label>'
+      +'<label style="display:block"><input type="radio" name="arc-next" value="new"> Start a new academic year. The old timetable is saved with the days that stay, and the timetable you see becomes a copy for you to edit.</label>'
+      +'<input type="text" id="arc-name" maxlength="60" placeholder="Term name (optional), for example Term 2" '+inp.replace('width:100%','width:100%;margin-top:8px')+'></div>':'')
+    +'<label style="font-weight:600;font-size:.82rem;display:block;margin-bottom:4px">Only after you have opened the archive file and checked it: type <strong>REMOVE</strong> to confirm</label>'
+    +'<input type="text" id="arc-type" autocomplete="off" placeholder="REMOVE" '+inp+'>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">'+back
+    +'<button class="btn" style="background:#a3392b;color:#fff" onclick="_arcCleanRun()">Remove '+P.total+' record'+(P.total===1?'':'s')+'</button></div></div>');
+}
+async function _arcCleanRun(){
+  if(_arcBusy)return;
+  const D=_arcPending;if(!D)return;
+  if((((document.getElementById('arc-type')||{}).value)||'').trim().toUpperCase()!=='REMOVE'){toast('Type REMOVE to confirm.','error');return;}
+  const st=getSessState();if(st&&st.started){toast('End & Save (or cancel) the session running on this device first, then clean up.','error',6000);return;}
+  const c=DB.clients.find(function(x){return D.client&&x.id===D.client.id;});if(!c){toast('Client not found.','error');return;}
+  const next=(((document.querySelector('input[name="arc-next"]:checked')||{}).value)==='new')?'new':'same';
+  const name=((((document.getElementById('arc-name')||{}).value)||'').trim()).slice(0,60);
+  const P=_arcPlan(D),sch=D.scope==='school';
+  _arcBusy=true;_arcPending=null;closeModal();
+  toast('Removing archived records from the database…');try{showSaveStatus('saving','Cleaning up…');}catch(e){}
+  try{
+    // 1) record rows. Only rows that are in the file, only of this archive's side (1:1 or School); the database must confirm each one (v-CI).
+    var kS={},kB={},kA={},bad=0;
+    for(const x of P.remS){if(_arcIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('sessions',x.id))kS[x.id]=1;else bad++;}
+    for(const x of P.remB){if(_arcIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('behaviors',x.id))kB[x.id]=1;else bad++;}
+    for(const x of P.remA){if(_arcIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('abc_data',x.id))kA[x.id]=1;else bad++;}
+    DB.sessions=DB.sessions.filter(function(x){return !kS[x.id];});
+    DB.behaviors=(DB.behaviors||[]).filter(function(x){return !kB[x.id];});
+    DB.abcData=(DB.abcData||[]).filter(function(x){return !kA[x.id];});
+    // 2) School only: the school days (grid + NET) leave the client record through the normal merged save, together with the term record.
+    var gridBad=0,gridState='';
+    if(sch&&c.schoolShadow&&typeof c.schoolShadow==='object'){
+      const ss=c.schoolShadow,snap=JSON.stringify({log:ss.log||{},netLog:ss.netLog||{},years:ss.years||null});
+      const nS=Object.keys(kS).length,nB=Object.keys(kB).length,nA=Object.keys(kA).length;
+      if(!ss.log)ss.log={};if(!ss.netLog)ss.netLog={};
+      P.remLog.forEach(function(d){delete ss.log[d];});P.remNet.forEach(function(d){delete ss.netLog[d];});
+      const yid='yr-'+D.toDate+'-'+String(uid()).slice(-5);
+      const rec={id:yid,name:name,kind:'term',from:D.from,to:D.to,at:new Date().toISOString(),by:currentUser.name,byId:currentUser.id,file:D.file||'',
+        days:P.remLog.length,netDays:P.remNet.length,sessions:nS,behaviors:nB,abc:nA,kept:P.kept.slice(),next:next};
+      if(next==='new'){
+        // the old timetable travels with the days that stay (read by _ssTT); the live timetable is simply left as the starting copy
+        rec.tt={slots:JSON.parse(JSON.stringify(ss.slots||[])),grid:JSON.parse(JSON.stringify(ss.grid||{}))};rec.checked=false;
+        P.kept.forEach(function(d){if(ss.log[d])ss.log[d].tt=yid;if(ss.netLog[d])ss.netLog[d].tt=yid;});
+      }
+      ss.years=Object.assign({},ss.years||{});ss.years[yid]=rec;
+      var ok=false;try{ok=(await sbSaveClient(c))===true;}catch(e){ok=false;}
+      if(!ok){
+        const old=JSON.parse(snap);ss.log=old.log;ss.netLog=old.netLog;if(old.years)ss.years=old.years;else delete ss.years;
+        gridState='failed';
+      }else{
+        // check against the database: days that came back (someone recorded or edited them meanwhile) are reported, never hidden
+        try{const fr=await sbFetch('clients','GET',null,'select=*&id=eq.'+encodeURIComponent(c.id));
+          if(Array.isArray(fr)&&fr.length){const sv=(rowToClient(fr[0]).schoolShadow)||{};gridBad=P.remLog.filter(function(d){return (sv.log||{})[d];}).length+P.remNet.filter(function(d){return (sv.netLog||{})[d];}).length;}
+          else gridState='unchecked';}catch(e){gridState='unchecked';}
+      }
+    }
+    const tot=Object.keys(kS).length+Object.keys(kB).length+Object.keys(kA).length;
+    if(bad||gridState==='failed'||gridBad){
+      toast('⚠ Clean-up only partly done: '+(bad?bad+' record'+(bad>1?'s':'')+' could not be removed. ':'')+(gridState==='failed'?'The School days could not be removed (connection), nothing was changed there. ':'')+(gridBad?gridBad+' school day'+(gridBad>1?'s':'')+' came back or could not be removed. ':'')+'Your archive file is safe and complete. Please reload, then run the archive for the same dates again to finish.','error',14000);
+    }else{
+      try{showSaveStatus('saved','Clean-up done ✓');}catch(e){}
+      toast('✓ Clean-up done: '+tot+' record'+(tot===1?'':'s')+(sch?' and '+(P.remLog.length+P.remNet.length)+' day-entr'+((P.remLog.length+P.remNet.length)===1?'y':'ies')+' of grid / NET':'')+' removed. The last '+P.K+' day'+(P.K===1?'':'s')+' stay.'+(sch&&next==='new'?' New academic year: please check the timetable.':''),'success',9000);
+    }
+  }finally{_arcBusy=false;}
   render();
 }
 
@@ -313,6 +391,9 @@ function _arcViewer(D){
     var dayTxt=function(t,vals){var sm=0,n=0,c=0,op=0;vals.forEach(function(v){if(isRt(t)){if(/^\d+$/.test(v||'')){sm+=+v;n++;}}else if(v==='C'){c++;op++;}else if(v==='P'||v==='-')op++;});
       if(isRt(t)){var hi=t.scale&&t.scale.max!=null?t.scale.max:5;return n?(Math.round(sm/n*10)/10)+' / '+hi:'–';}return op?Math.round(c/op*100)+'%':'–';};
     var sl={};slots.forEach(function(s){sl[s.id]=s.time;});
+    // a day kept from an earlier academic year carries its own copy of the timetable (ss.years[..].tt); every other day uses the timetable above
+    var ttOf=function(d){var e=log[d]||{},n=nl[d]||{},ref=e.tt||n.tt,y=ref&&ss.years&&ss.years[ref];
+      if(y&&y.tt&&Array.isArray(y.tt.slots)&&y.tt.grid)return {slots:y.tt.slots.slice().sort(function(a,b){return tmin(a.time)-tmin(b.time);}),grid:y.tt.grid};return {slots:slots,grid:grid};};
 
     /* per-target numbers over the term */
     var perT={};days.forEach(function(d){var cells=(log[d]||{}).cells||{},by={};
@@ -327,6 +408,8 @@ function _arcViewer(D){
 
     h+=box('Term summary',kv([['Term',FD(from)+' → '+FD(to)],['School days recorded',String(days.length)],['NET days recorded',String(nd.length)],['Recorded by',Object.keys(people).join(', ')]])
       +'<p class="muted">Subject names in the grids come from the timetable as it was when this file was made.</p>');
+    var yrs=mapList(ss.years).sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));});
+    if(yrs.length)h+=box('Archived terms (earlier clean-ups)',table(['Term','Dates','Archived','By','Next','School days removed','Days kept'],yrs.map(function(y){return [E(y.name||'Term'),E(FD(y.from)+' → '+FD(y.to)),E(FD(String(y.at||'').slice(0,10))),E(y.by||''),E(y.next==='new'?'new academic year':'same schedule'),E(y.days!=null?y.days:''),E((y.kept||[]).map(FD).join(', '))];})));
     var sRows=(ss.targets||[]).filter(function(t){return perT[t.id];}).map(function(t){var p=perT[t.id];
       var all=isRt(t)?(p.n?(Math.round(p.sm/p.n*10)/10)+' / '+(t.scale&&t.scale.max!=null?t.scale.max:5)+' average':'–'):(p.op?Math.round(p.c/p.op*100)+'% independent':'–');
       return [E(t.name),E(t.kind==='rating'?'rating '+scaleTxt(t.scale):'first trial'),E(stx(t.status)),E(p.days),E(all)];});
@@ -344,8 +427,8 @@ function _arcViewer(D){
 
     if(days.length)h+='<h4>School days (newest first)</h4>'+days.slice().reverse().map(function(d){var e=log[d]||{},cells=e.cells||{};var wd=['sun','mon','tue','wed','thu','fri','sat'][new Date(d+'T00:00').getDay()];var rowsByT={};
       Object.keys(cells).forEach(function(k){var i=k.lastIndexOf('_');var tid=k.slice(0,i),sid=k.slice(i+1);(rowsByT[tid]=rowsByT[tid]||{})[sid]=cells[k];});
-      var used=slots.filter(function(s){return Object.keys(rowsByT).some(function(t){return rowsByT[t][s.id]!=null;});});
-      var head=['Target'].concat(used.map(function(s){return s.time+((grid[wd]||{})[s.id]?' '+(grid[wd]||{})[s.id]:'');})).concat(['Day']);
+      var tz=ttOf(d),gridD=tz.grid;var used=tz.slots.filter(function(s){return Object.keys(rowsByT).some(function(t){return rowsByT[t][s.id]!=null;});});
+      var head=['Target'].concat(used.map(function(s){return s.time+((gridD[wd]||{})[s.id]?' '+(gridD[wd]||{})[s.id]:'');})).concat(['Day']);
       var rows=Object.keys(rowsByT).map(function(tid){var t=tById[tid];return [E(tn[tid]||tid)].concat(used.map(function(s){return cc(t,rowsByT[tid][s.id]);})).concat(['<strong>'+E(dayTxt(t,Object.keys(rowsByT[tid]).map(function(k){return rowsByT[tid][k];})))+'</strong>']);});
       var who2=namesOf(e).join(' & '),ed=e.edBy?' · edited by '+E(e.edBy)+(isoDay(e.edAt)?' '+E(isoDay(e.edAt)):''):'';
       return '<details class="card"><summary><strong>'+E(FD(d))+'</strong> · school day'+(who2?' · '+E(who2):'')+ed+'</summary><div class="cb">'+(table(head,rows)||none('No boxes filled.'))+'</div></details>';}).join('');

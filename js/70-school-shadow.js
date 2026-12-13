@@ -20,6 +20,31 @@ function _ssRtLegend(list){var rows=(list||[]).filter(_ssIsRt).map(function(t){r
 function _ssHeadCell(t){return '<span style="text-align:center;white-space:normal;word-break:break-word;line-height:1.2" title="'+esc(t.name)+'">'+esc(t.name)+(_ssIsRt(t)?'<span style="display:block;font-weight:400;font-size:.68rem;color:#4b5563;margin-top:2px">Rating '+_ssScale(t).min+'\u2013'+_ssScale(t).max+'</span>':'')+'</span>';}
 function _ssClient(){return DB.clients.find(function(x){return x.id===selectedClientId;});}
 function _ssWeekday(d){var g=new Date(d+'T00:00').getDay();return ['sun','mon','tue','wed','thu','fri','sat'][g];}
+// v-DU: the timetable a past day was recorded under. A day marked with `tt` (set when a new academic year starts, see _arcCleanRun)
+// reads the saved copy in ss.years[tt].tt; every other day uses the live timetable exactly as before. Display only.
+function _ssTT(ss,d){var e=(ss.log||{})[d]||{},n=(ss.netLog||{})[d]||{},ref=e.tt||n.tt;var y=ref&&ss.years&&ss.years[ref];return (y&&y.tt&&Array.isArray(y.tt.slots)&&y.tt.grid)?y.tt:ss;}
+function _ssSlotMap(tt){var m={};(tt.slots||[]).forEach(function(x){m[x.id]=x;});return m;}
+// v-DU: archived terms (ss.years: one entry per archived term, merged entry by entry). Look + a reminder only.
+function _ssYearsBanner(ss){
+  return _ssMapList(ss.years).filter(function(y){return y.next==='new'&&!y.checked;}).map(function(y){
+    return '<div style="background:#fff7e0;border:1px solid #f0d58a;color:#7a5a00;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">🗓 <b>New academic year.</b> The timetable below is a copy of last year’s. Change the periods and subjects for the new year, then press the button. Days kept from last year keep the old timetable.</span><button type="button" class="btn btn-xs btn-outline" data-id="'+esc(y.id)+'" onclick="_ssYearChecked(this.dataset.id)">Timetable checked ✓</button></div>';}).join('');
+}
+function _ssYearsList(ss){
+  var L=_ssMapList(ss.years).sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));});if(!L.length)return '';
+  return '<div style="margin-top:14px"><div class="section-title">Archived terms</div>'+L.map(function(y){
+    return '<div style="font-size:.8rem;background:#f5f6f8;border:1px solid #eef1f4;border-radius:6px;padding:5px 10px;margin-bottom:5px"><b>'+esc(y.name||'Term')+'</b> · '+esc(fmtDateShort(y.from))+' → '+esc(fmtDateShort(y.to))+'<span style="color:#6b7280"> · archived '+esc(fmtDateShort(String(y.at||'').slice(0,10)))+(y.by?' by '+esc(String(y.by).split(' ')[0]):'')+' · '+(y.next==='new'?'new academic year':'same schedule continues')+' · '+(+y.days||0)+' school day'+((+y.days||0)===1?'':'s')+' removed, last '+((y.kept||[]).length)+' kept</span></div>';}).join('')+'</div>';
+}
+function _ssYearChecked(id){
+  if(!_ssCanSetup())return;var ss=_ssGet();var y=(ss.years||{})[id];if(!y)return;
+  y.checked=true;y.checkedBy=currentUser.name;y.checkedAt=new Date().toISOString();_ssSave();render();
+}
+// v-DU: gentle warning (never a block) when a School session starts on a date inside an archived term
+function _ssArchAfterStart(d){
+  try{var s=getSessState();if(!s||(s.setting||'therapy')!=='shadow'||!d)return;var ss=_ssGet();
+    var hit=_ssMapList(ss.years).filter(function(y){return y.from&&y.to&&d>=y.from&&d<=y.to&&(y.kept||[]).indexOf(d)<0;})[0];
+    if(hit)toast('⚠ '+fmtDateShort(d)+' is inside a term archived on '+fmtDateShort(String(hit.at||'').slice(0,10))+'. Its older School days were removed from the binder. Please check the date before recording.','error',9000);
+  }catch(e){}
+}
 function _ssTimeMin(t){if(!t)return 9999;var m=(''+t).match(/(\d{1,2})[:.]?(\d{2})?/);if(!m)return 9999;return (+m[1])*60+(+(m[2]||0));}
 function _ssBucket(t){var mn=_ssTimeMin(t);return mn<720?'Morning':mn<780?'Lunch':'Afternoon';}
 function _ssSortSlots(a){return (a||[]).slice().sort(function(x,y){return _ssTimeMin(x.time)-_ssTimeMin(y.time);});}
@@ -314,11 +339,11 @@ function _ssRtAgg(ss,t,inRange){
   var slotById={};(ss.slots||[]).forEach(function(x){slotById[x.id]=x;});
   var a={all:{s:0,n:0},subj:{},bucket:{Morning:{s:0,n:0},Lunch:{s:0,n:0},Afternoon:{s:0,n:0}},days:[]};
   Object.keys(ss.log||{}).sort().forEach(function(d){
-    if(!inRange(d))return;var grid=(ss.grid&&ss.grid[_ssWeekday(d)])||{};var cells=((ss.log[d]||{}).cells)||{};var ds=0,dn=0;
+    if(!inRange(d))return;var _tt=_ssTT(ss,d),grid=(_tt.grid&&_tt.grid[_ssWeekday(d)])||{},_sm=_tt===ss?slotById:_ssSlotMap(_tt);var cells=((ss.log[d]||{}).cells)||{};var ds=0,dn=0;
     Object.keys(cells).forEach(function(k){var v=cells[k];if(!/^\d+$/.test(v||''))return;var u=k.indexOf('_');if(u<0||k.slice(0,u)!==t.id)return;var sid=k.slice(u+1);var x=+v;
       var add=function(o){o.s+=x;o.n++;};add(a.all);ds+=x;dn++;
       var sj=grid[sid]||'';if(sj){if(!a.subj[sj])a.subj[sj]={s:0,n:0};add(a.subj[sj]);}
-      var sl=slotById[sid];if(sl&&sl.time)add(a.bucket[_ssBucket(sl.time)]);});
+      var sl=_sm[sid];if(sl&&sl.time)add(a.bucket[_ssBucket(sl.time)]);});
     if(dn)a.days.push({date:d,y:Math.round(ds/dn*100)/100});
   });
   return a;
@@ -356,7 +381,7 @@ function _ssReportSummary(ss,fromD,toD,graphsOn){
   var agg={};targets.forEach(function(t){agg[t.id]={overall:{c:0,op:0},subj:{}};});
   Object.keys(ss.log||{}).forEach(function(d){
     if(!inRange(d))return;
-    var wd=_ssWeekday(d);var grid=(ss.grid&&ss.grid[wd])||{};var cells=(ss.log[d].cells)||{};
+    var wd=_ssWeekday(d);var _tt=_ssTT(ss,d);var grid=(_tt.grid&&_tt.grid[wd])||{};var cells=(ss.log[d].cells)||{};
     Object.keys(cells).forEach(function(k){
       var v=cells[k];if(v!=='C'&&v!=='P'&&v!=='-')return;
       var u=k.indexOf('_');if(u<0)return;var tid=k.slice(0,u),sid=k.slice(u+1);
@@ -495,7 +520,7 @@ function _mergeSS(d,s,b){
   Object.keys(keys).forEach(function(k){
     var v;
     if(k==='log'||k==='netLog')v=_ssMergeDays(d[k],s[k],b[k],k==='log'?'cells':'data'); // v-DS: two shifts on one day combine box by box / NET target by target
-    else if(k==='tnotes'||k==='snotes'||k==='recs'||k==='obsSubj')v=_ssMergeMap(d[k],s[k],b[k]); // v-CD: subject notes / recommendations / custom subjects too
+    else if(k==='tnotes'||k==='snotes'||k==='recs'||k==='obsSubj'||k==='years')v=_ssMergeMap(d[k],s[k],b[k]); // v-CD: subject notes / recommendations / custom subjects too
     else if((k==='targets'||k==='net'||k==='notes')&&(Array.isArray(d[k])||Array.isArray(s[k])))v=_ssMergeList(d[k],s[k],b[k]);
     else v=_ssM3(d[k],s[k],b[k]);
     if(v!==undefined&&v!==null)out[k]=v;
@@ -741,12 +766,12 @@ function _ssMonthlyOverview(ss){
   var agg={};targets.forEach(function(t){agg[t.id]={overall:{c:0,op:0},subj:{},bucket:{Morning:{c:0,op:0},Lunch:{c:0,op:0},Afternoon:{c:0,op:0}}};});
   Object.keys(ss.log||{}).forEach(function(d){
     if(d.slice(0,7)!==mon)return;
-    var wd=_ssWeekday(d);var grid=(ss.grid&&ss.grid[wd])||{};var cells=(ss.log[d].cells)||{};
+    var wd=_ssWeekday(d);var _tt=_ssTT(ss,d),_sm=_tt===ss?slotById:_ssSlotMap(_tt);var grid=(_tt.grid&&_tt.grid[wd])||{};var cells=(ss.log[d].cells)||{};
     Object.keys(cells).forEach(function(k){
       var v=cells[k];if(v!=='C'&&v!=='P'&&v!=='-')return;
       var u=k.indexOf('_');if(u<0)return;var tid=k.slice(0,u),sid=k.slice(u+1);
       var a=agg[tid];if(!a)return;
-      var subj=grid[sid]||'';var slot=slotById[sid];var bk=slot?_ssBucket(slot.time):null;
+      var subj=grid[sid]||'';var slot=_sm[sid];var bk=slot?_ssBucket(slot.time):null;
       var inc=function(o){if(v==='C'){o.c++;o.op++;}else{o.op++;}};
       inc(a.overall);
       if(subj){if(!a.subj[subj])a.subj[subj]={c:0,op:0};inc(a.subj[subj]);}
@@ -800,15 +825,17 @@ function renderSchoolShadowTab(){
     var _ssBtns=function(id,st,editFn,statFn,delFn){var b='<button type="button" title="Edit" data-id="'+id+'" onclick="'+editFn+'(this.dataset.id)" style="background:none;border:none;cursor:pointer;font-size:.85rem">✏</button>';if((st||'active')==='active'){b+='<button type="button" title="Mastered" data-id="'+id+'" data-st="mastered" onclick="'+statFn+'(this)" style="color:#2f6b2c;background:none;border:none;cursor:pointer;font-size:.85rem">✓</button><button type="button" title="Hold" data-id="'+id+'" data-st="on_hold" onclick="'+statFn+'(this)" style="color:#8a6410;background:none;border:none;cursor:pointer;font-size:.85rem">⏸</button>';}else{b+='<button type="button" title="Reactivate" data-id="'+id+'" data-st="active" onclick="'+statFn+'(this)" style="color:#1f8ec4;background:none;border:none;cursor:pointer;font-size:.85rem">↺</button>';}b+='<button type="button" title="Delete" data-id="'+id+'" onclick="'+delFn+'(this)" style="color:#a3392b;background:none;border:none;cursor:pointer;font-size:.85rem">✕</button>';return b;};
     var tgtChips=targets.map(function(t){var st=t.status||'active';return '<div style="display:flex;align-items:center;gap:6px;background:#f5f6f8;border:1px solid #eef1f4;border-radius:6px;padding:4px 10px;margin-bottom:6px"><span style="flex:1;font-size:.85rem">'+esc(t.name)+'</span>'+_ssRtTag(t)+_ssStBadge(st)+_ssBtns(t.id,st,'_ssTargetModal','_ssSetTargetStatus','_ssTargetDel')+'</div>';}).join('');
     var netChips=(ss.net||[]).map(function(nn){var st=nn.status||'active';return '<div style="display:flex;align-items:center;gap:6px;background:#f5f6f8;border:1px solid #eef1f4;border-radius:6px;padding:4px 10px;margin-bottom:6px"><span style="flex:1;font-size:.85rem"><b>'+esc(nn.name)+'</b>'+(nn.sd?'<span style="color:#6b7280"> · SD: '+esc(nn.sd)+'</span>':'')+'</span>'+_ssStBadge(st)+_ssBtns(nn.id,st,'_ssNetModal','_ssSetNetStatus','_ssNetDel')+'</div>';}).join('');
-    _setupH='<div class="card">'
+    _setupH='<div class="card">'+_ssYearsBanner(ss)
       +'<div><div class="section-title">Weekly timetable</div><div style="overflow-x:auto"><div style="min-width:620px">'+ttHead+rows+'</div></div><button type="button" class="btn btn-xs btn-outline" style="margin-top:4px" onclick="_ssSlotAdd()">+ Add time row</button><p style="font-size:.72rem;color:var(--muted);margin-top:6px">Enter the time once on the left, then type each day’s subject. Blank = no class that period. Rows sort by time; morning/lunch/afternoon set from the time.</p></div>'
       +'<div style="margin-top:14px"><div class="section-title">School targets (first trial or rating)</div>'+(tgtChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline" onclick="_ssTargetModal()">+ Add target</button></div>'
       +'<div style="margin-top:14px"><div class="section-title">NET targets (% correct)</div>'+(netChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No NET targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline" onclick="_ssNetModal()">+ Add NET target</button></div>'
+      +_ssYearsList(ss)
       +'</div>';
   }
   // v-DL: a past day also shows the periods / targets / NET targets that have data that day (even if the timetable changed or the target is no longer active)
   const _dayCells=((ss.log&&ss.log[date])||{}).cells||{};const _dayNet=((ss.netLog&&ss.netLog[date])||{}).data||{};
-  const periods=slots.filter(function(s){return (((ss.grid[wd]||{})[s.id])||'').trim()||(!active&&Object.keys(_dayCells).some(function(k){return _dayCells[k]&&k.slice(-(s.id.length+1))==='_'+s.id;}));}).map(function(s){return {id:s.id,time:s.time,subject:(ss.grid[wd]||{})[s.id]};});
+  const _ttd=_ssTT(ss,date),_ttSlots=_ttd===ss?slots:_ssSortSlots(_ttd.slots),_ttGrid=(_ttd.grid&&_ttd.grid[wd])||{};
+  const periods=_ttSlots.filter(function(s){return ((_ttGrid[s.id])||'').trim()||(!active&&Object.keys(_dayCells).some(function(k){return _dayCells[k]&&k.slice(-(s.id.length+1))==='_'+s.id;}));}).map(function(s){return {id:s.id,time:s.time,subject:_ttGrid[s.id]};});
   const dTargets=targets.filter(function(t){return (t.status||'active')==='active'||(!active&&Object.keys(_dayCells).some(function(k){return _dayCells[k]&&k.indexOf(t.id+'_')===0;}));});
   const activeNet=(ss.net||[]).filter(function(x){return (x.status||'active')==='active'||(!active&&!!_dayNet[x.id]);});
   const entry=(ss.log&&ss.log[date])||{cells:{}};const cells=entry.cells||{};

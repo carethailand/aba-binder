@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms.)
 
 | Function | File |
 |---|---|
@@ -33,10 +33,13 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `applyMeetCriteria` | js/86-lesson-actions.js |
 | `_arcAfter` | js/15-archive-export.js |
 | `_arcCollect` | js/15-archive-export.js |
-| `_arcDelAsk` | js/15-archive-export.js |
-| `_arcDelete` | js/15-archive-export.js |
+| `_arcCleanAsk` | js/15-archive-export.js |
+| `_arcCleanRun` | js/15-archive-export.js |
 | `_arcIsSchool` | js/15-archive-export.js |
 | `_arcKeep` | js/15-archive-export.js |
+| `_arcKeepN` | js/15-archive-export.js |
+| `_arcLastDates` | js/15-archive-export.js |
+| `_arcPlan` | js/15-archive-export.js |
 | `_arcViewer` | js/15-archive-export.js |
 | `_asCanAssign` | js/95-admin.js |
 | `_asCaseHtml` | js/95-admin.js |
@@ -570,6 +573,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssSec` | js/70-school-shadow.js |
 | `_ssGrp` | js/70-school-shadow.js |
 | `_ssHasFd` | js/70-school-shadow.js |
+| `_ssTT` | js/70-school-shadow.js |
 | `_ssTxs` | js/70-school-shadow.js |
 | `_ssByNames` | js/70-school-shadow.js |
 | `_ssWithTx` | js/70-school-shadow.js |
@@ -593,6 +597,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssSetViewDate` | js/70-school-shadow.js |
 | `_ssSId` | js/70-school-shadow.js |
 | `_ssSKey` | js/70-school-shadow.js |
+| `_ssSlotMap` | js/70-school-shadow.js |
 | `_ssSlotAdd` | js/70-school-shadow.js |
 | `_ssSlotDel` | js/70-school-shadow.js |
 | `_ssSlotTime` | js/70-school-shadow.js |
@@ -613,6 +618,10 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssTxMode` | js/70-school-shadow.js |
 | `_ssTypeChg` | js/70-school-shadow.js |
 | `_ssWeekday` | js/70-school-shadow.js |
+| `_ssYearChecked` | js/70-school-shadow.js |
+| `_ssYearsBanner` | js/70-school-shadow.js |
+| `_ssYearsList` | js/70-school-shadow.js |
+| `_ssArchAfterStart` | js/70-school-shadow.js |
 | `_stableStr` | js/10-data-layer.js |
 | `_stampLoginDay` | js/05-housekeeping.js |
 | `_startSessAutoSave` | js/50-login-shell.js |
