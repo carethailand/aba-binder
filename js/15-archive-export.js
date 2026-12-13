@@ -1,18 +1,28 @@
 // ── Archive / Restore ────────────────────────────────────────────────────────
-function showArchiveModal(){
+// v-DT: TWO separate archives. scope 'oneone' = 1:1 data by care period (whole months); scope 'school' = School Shadow by
+// school term (exact dates). They never share records: the 1:1 archive (and its Remove) never touches School Shadow
+// sessions / BIP logs / ABC rows (setting 'shadow' or 'school'), and the School archive never touches 1:1 rows.
+function _arcIsSchool(x){return !!x&&(x.setting==='shadow'||x.setting==='school');}
+function showArchiveModal(scope,cid){
   // Build client list
   const canArchive=['supervisor','director','admin'].includes(currentUser.role);
   if(!canArchive){toast('Only supervisors, directors, and admins can archive data.','error');return;}
-  const clientOpts=DB.clients.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+  scope=scope==='school'?'school':'oneone';const sch=scope==='school';
+  const pick=cid||selectedClientId||'';
+  const clientOpts=DB.clients.map(c=>'<option value="'+c.id+'"'+(c.id===pick?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+  const inp='style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem"';
   modal('<div>'
-    +'<h3 style="margin-bottom:12px">📦 Archive Client Data</h3>'
-    +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with everything for this client and these months: every tab, all notes and graphs, and the complete record. Afterwards you choose whether to keep the records in the binder (recommended) or remove them.</p>'
+    +'<h3 style="margin-bottom:12px">'+(sch?'🏫 Archive School Shadow':'📦 Archive 1:1 data')+'</h3>'
+    +(sch
+      ?'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with the School Shadow data of this client for one school term: timetable, targets, every school day, NET, all notes, School sessions, School behavior and ABC, and the complete record. Nothing is removed from the binder in this step.</p>'
+      :'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with the 1:1 data of this client for these months: every tab, all notes and graphs, and the complete record. School Shadow has its own archive and is not touched here. Afterwards you choose whether to keep the records in the binder (recommended) or remove them.</p>')
+    +'<input type="hidden" id="arch-scope" value="'+scope+'">'
     +'<div class="form-row">'
     +'<div class="fg"><label>Client<select id="arch-client">'+clientOpts+'</select></label></div>'
     +'</div>'
     +'<div class="form-row">'
-    +'<div class="fg-sm"><label>From<input type="month" id="arch-from" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem"></label></div>'
-    +'<div class="fg-sm"><label>To<input type="month" id="arch-to" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem"></label></div>'
+    +'<div class="fg-sm"><label>'+(sch?'Term start':'From')+'<input type="'+(sch?'date':'month')+'" id="arch-from" '+inp+'></label></div>'
+    +'<div class="fg-sm"><label>'+(sch?'Term end':'To')+'<input type="'+(sch?'date':'month')+'" id="arch-to" '+inp+'></label></div>'
     +'</div>'
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">'
     +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button>'
@@ -25,26 +35,29 @@ async function runArchive(){
   const clientId=(document.getElementById('arch-client')||{}).value;
   const fromVal=(document.getElementById('arch-from')||{}).value;
   const toVal=(document.getElementById('arch-to')||{}).value;
+  const scope=((document.getElementById('arch-scope')||{}).value)==='school'?'school':'oneone';
   if(!clientId||!fromVal||!toVal){toast('Fill in all fields.','error');return;}
-  if(fromVal>toVal){toast('From date must be before To date.','error');return;}
+  if(fromVal>toVal){toast(scope==='school'?'Term start must be before term end.':'From date must be before To date.','error');return;}
   const client=DB.clients.find(c=>c.id===clientId);
   if(!client){toast('Client not found.','error');return;}
   closeModal();
   toast('Collecting everything for this client…');
   // v-DC: everything is read fresh from the database; if any read fails, no file is made (never a half archive)
-  const D=await _arcCollect(clientId,fromVal,toVal);
+  const D=await _arcCollect(clientId,fromVal,toVal,scope);
   if(!D){toast('⚠ Could not read all of this client’s records, so no archive was made. Please check your connection and try again.','error',9000);return;}
-  if(!D.sessions.length&&!D.behaviors.length&&!D.abc.length){toast('No session, behavior, or ABC data found for that period.','error');return;}
+  if(!D.sessions.length&&!D.behaviors.length&&!D.abc.length&&!D.schoolDays){toast(scope==='school'?'No School Shadow data found for that term.':'No session, behavior, or ABC data found for that period.','error');return;}
   const html=buildOfflineArchiveHTML(D);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
-  const fname=(client.name.replace(/[^a-z0-9]/gi,'_'))+'_archive_'+fromVal+'_to_'+toVal+'.html';
+  const fname=(client.name.replace(/[^a-z0-9]/gi,'_'))+'_archive_'+(scope==='school'?'school':'1to1')+'_'+fromVal+'_to_'+toVal+'.html';
   a.download=fname;document.body.appendChild(a);a.click();a.remove();
   _arcAfter(D,fname);
 }
 
 // v-DC: read EVERYTHING for one client fresh from the database (not the screen copy). null = a read failed.
-async function _arcCollect(cid,fromVal,toVal){
+// v-DT: scope 'oneone' keeps only 1:1 rows, scope 'school' only School Shadow rows (+ counts the School days in the term).
+async function _arcCollect(cid,fromVal,toVal,scope){
+  scope=scope==='school'?'school':'oneone';const sch=scope==='school';
   const e=encodeURIComponent(cid),q='client_id=eq.'+e+'&order=date.asc,id.asc';
   let r;
   try{r=await Promise.all([
@@ -56,19 +69,23 @@ async function _arcCollect(cid,fromVal,toVal){
     _sbFetchAll('abc_data','select=*&'+q)
   ]);}catch(x){return null;}
   if(r.some(function(x){return !Array.isArray(x);})||!r[0].length)return null;
-  const fromDate=fromVal+'-01',toDate=toVal+'-31';
+  const fromDate=sch?fromVal:fromVal+'-01',toDate=sch?toVal:toVal+'-31';
   const inR=function(x){var d=String(x.date||'').slice(0,10);return d>=fromDate&&d<=toDate;};
+  const mine=function(x){return sch?_arcIsSchool(x):!_arcIsSchool(x);};
   const staff={};(DB.users||[]).forEach(function(u){staff[u.id]=u.name;});
-  return {kind:'care-binder-archive',v:1,app:APP_VERSION,made:_todayLocal(),madeBy:(currentUser&&currentUser.name)||'',
-    from:fromVal,to:toVal,fromDate:fromDate,toDate:toDate,staff:staff,
-    client:rowToClient(r[0][0]),lessons:r[1].map(rowToLesson),bips:r[2].map(rowToBIP),
-    sessions:r[3].map(rowToSession).filter(inR),behaviors:r[4].map(rowToBehavior).filter(inR),abc:r[5].map(rowToABC).filter(inR)};
+  const client=rowToClient(r[0][0]);
+  let schoolDays=0;
+  if(sch){const ss=(client&&client.schoolShadow)||{},ds={};Object.keys(ss.log||{}).concat(Object.keys(ss.netLog||{})).forEach(function(d){if(inR({date:d}))ds[d]=1;});schoolDays=Object.keys(ds).length;}
+  return {kind:'care-binder-archive',v:2,scope:scope,app:APP_VERSION,made:_todayLocal(),madeBy:(currentUser&&currentUser.name)||'',
+    from:fromVal,to:toVal,fromDate:fromDate,toDate:toDate,staff:staff,schoolDays:schoolDays,
+    client:client,lessons:r[1].map(rowToLesson),bips:r[2].map(rowToBIP),
+    sessions:r[3].map(rowToSession).filter(inR).filter(mine),behaviors:r[4].map(rowToBehavior).filter(inR).filter(mine),abc:r[5].map(rowToABC).filter(inR).filter(mine)};
 }
 
 // v-DC: the archive file = the complete record (as data) + a read-only viewer that shows every tab, offline.
 function buildOfflineArchiveHTML(D){
   const json=JSON.stringify(D).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
-  const title=esc((D.client&&D.client.name)||'')+' — Archive '+esc(D.from)+' to '+esc(D.to);
+  const title=esc((D.client&&D.client.name)||'')+' — '+(D.scope==='school'?'School Shadow archive ':'1:1 archive ')+esc(D.from)+' to '+esc(D.to);
   return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title></head><body>'
     +'<div id="arc-root"><p style="font-family:sans-serif;padding:20px">Opening the archive… If nothing appears, open this file in Safari or Chrome.</p></div>'
     +'<script type="application/json" id="arc-data">'+json+'<\/script>'
@@ -77,34 +94,44 @@ function buildOfflineArchiveHTML(D){
 }
 
 // v-DC: after the download: Keep (default) or Remove, inside the app. Never a browser pop-up (it can close by itself).
+// v-DT: the School Shadow archive has no Remove yet (it only makes the file); the 1:1 Remove only removes 1:1 rows.
 let _arcPending=null;
 function _arcAfter(D,fname){
   _arcPending=D;const n=D.sessions.length,b=D.behaviors.length,a=D.abc.length;
+  if(D.scope==='school'){
+    modal('<div><h3 style="margin-bottom:10px">🏫 School Shadow archive made</h3>'
+      +'<p style="font-size:.88rem;margin-bottom:8px">It is in your Downloads as <strong>'+esc(fname)+'</strong>. Please open it and check it shows this client’s School Shadow tab.</p>'
+      +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+D.schoolDays+' school day'+(D.schoolDays===1?'':'s')+', '+n+' School session'+(n===1?'':'s')+', '+b+' School behavior log entr'+(b===1?'y':'ies')+', '+a+' School ABC entr'+(a===1?'y':'ies')+', plus the timetable, targets and all notes.</p>'
+      +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">Everything is still in the binder. Nothing was removed.</p>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px">'
+      +'<button class="btn btn-primary" onclick="_arcKeep()">Done</button></div></div>');
+    return;
+  }
   modal('<div><h3 style="margin-bottom:10px">📦 Archive file made</h3>'
     +'<p style="font-size:.88rem;margin-bottom:8px">It is in your Downloads as <strong>'+esc(fname)+'</strong>. Please open it and check it shows this client’s tabs.</p>'
-    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+n+' session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+', '+a+' ABC entr'+(a===1?'y':'ies')+', plus the case info, every lesson and BIP, all notes and School Shadow.</p>'
+    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+', '+a+' ABC entr'+(a===1?'y':'ies')+', plus the case info, every lesson and BIP and all notes. School Shadow has its own archive.</p>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px">'
     +'<button class="btn btn-outline" style="color:#a3392b;border-color:#e6b4ab" onclick="_arcDelAsk()">Remove from the binder…</button>'
     +'<button class="btn btn-primary" onclick="_arcKeep()">Keep everything in the binder</button></div></div>');
 }
 function _arcKeep(){_arcPending=null;closeModal();toast('✓ Archive saved — everything is still in the binder.');}
 function _arcDelAsk(){
-  const D=_arcPending;if(!D){closeModal();return;}const n=D.sessions.length,b=D.behaviors.length,a=D.abc.length,t=n+b+a;
+  const D=_arcPending;if(!D||D.scope==='school'){closeModal();return;}const n=D.sessions.length,b=D.behaviors.length,a=D.abc.length,t=n+b+a;
   modal('<div><h3 style="margin-bottom:10px;color:#a3392b">Remove '+t+' record'+(t===1?'':'s')+' from the binder?</h3>'
-    +'<p style="font-size:.88rem;margin-bottom:8px">This removes '+n+' session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+' and '+a+' ABC entr'+(a===1?'y':'ies')+' ('+esc(D.from)+' to '+esc(D.to)+') from the database, for everyone. <strong>It cannot be undone.</strong></p>'
-    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">Only do this after you have opened the archive file and checked it. Case info, lessons, BIPs, notes and School Shadow stay in the binder.</p>'
+    +'<p style="font-size:.88rem;margin-bottom:8px">This removes '+n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+' and '+a+' ABC entr'+(a===1?'y':'ies')+' ('+esc(D.from)+' to '+esc(D.to)+') from the database, for everyone. <strong>It cannot be undone.</strong></p>'
+    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">Only do this after you have opened the archive file and checked it. Case info, lessons, BIPs and notes stay in the binder. School Shadow days, School sessions and School behavior / ABC are not touched.</p>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px">'
     +'<button class="btn btn-outline" onclick="_arcAfter(_arcPending,\'the archive file\')">Back</button>'
     +'<button class="btn" style="background:#a3392b;color:#fff" onclick="_arcDelete()">Yes, remove '+t+' record'+(t===1?'':'s')+'</button></div></div>');
 }
 async function _arcDelete(){
-  const D=_arcPending;_arcPending=null;closeModal();if(!D)return;
+  const D=_arcPending;_arcPending=null;closeModal();if(!D||D.scope==='school')return;
   toast('Removing archived records from the database…');
   // v-CI: remove from the screen ONLY what the database confirmed; report honestly if anything could not be removed
   var _kS={},_kB={},_kA={},_bad=0;
-  for(const s of D.sessions){if(await _sbDel('sessions',s.id))_kS[s.id]=1;else _bad++;}
-  for(const bx of D.behaviors){if(await _sbDel('behaviors',bx.id))_kB[bx.id]=1;else _bad++;}
-  for(const ax of D.abc){if(await _sbDel('abc_data',ax.id))_kA[ax.id]=1;else _bad++;}
+  for(const s of D.sessions){if(_arcIsSchool(s)){_bad++;continue;}if(await _sbDel('sessions',s.id))_kS[s.id]=1;else _bad++;} // v-DT: belt and braces, a School row is never removed from a 1:1 archive
+  for(const bx of D.behaviors){if(_arcIsSchool(bx)){_bad++;continue;}if(await _sbDel('behaviors',bx.id))_kB[bx.id]=1;else _bad++;}
+  for(const ax of D.abc){if(_arcIsSchool(ax)){_bad++;continue;}if(await _sbDel('abc_data',ax.id))_kA[ax.id]=1;else _bad++;}
   DB.sessions=DB.sessions.filter(s=>!_kS[s.id]);
   DB.behaviors=(DB.behaviors||[]).filter(b=>!_kB[b.id]);
   DB.abcData=(DB.abcData||[]).filter(a=>!_kA[a.id]);
@@ -172,14 +199,14 @@ function _arcViewer(D){
   /* ── CASE INFO ── */
   (function(){var si=C.schoolInfo||{};var lab={schoolName:'School',academicYear:'Academic year',className:'Class / Room',grade:'Grade',teacher:'Teacher',ta:'TA',shadow:'Shadow',guardian:'Guardian',homeAddr:'Home address',schoolAddr:'School address',language:'Language',meds:'Medication',services:'Other services',daysHours:'Days / hours',breakTime:'Break time',notes:'Notes'};
     var lv=function(v){return Array.isArray(v)?v.map(function(x){return typeof x==='object'&&x?[x.name,x.freq,x.provider].filter(Boolean).join(' · ')||txt(x):String(x);}).filter(Boolean).join('\n'):v;};var rows=Object.keys(lab).map(function(k){return [lab[k],lv(si[k])];});Object.keys(si).forEach(function(k){if(!lab[k]&&typeof si[k]!=='object')rows.push([k,si[k]]);});
-    var h=box('Client',kv([['Name',C.name],['Date of birth',C.dob],['Diagnosis',C.diagnosis],['Supervisor',(D.staff||{})[C.supervisor]||C.supervisor],['Archive period',FD(from)+' → '+FD(to)],['Made',FD(D.made)+(D.madeBy?' by '+D.madeBy:'')],['Binder version',D.app]]));
+    var h=box('Client',kv([['Name',C.name],['Date of birth',C.dob],['Diagnosis',C.diagnosis],['Supervisor',(D.staff||{})[C.supervisor]||C.supervisor],['Archive of',D.scope==='school'?'School Shadow (one school term)':'1:1 data (care period)'],['Archive period',FD(from)+' → '+FD(to)],['Made',FD(D.made)+(D.madeBy?' by '+D.madeBy:'')],['Binder version',D.app]]));
     h+=box('Case Info',kv(rows.map(function(r){return [r[0],r[1]==null?'':FMT(r[1]),1];}))||none('No case info.'));
     var rf=(C.reinforcers||[]).map(function(r){return typeof r==='string'?[E(r),'','']:[E(r.name),E(r.type||''),E(r.note||'')];});
     h+=box('Reinforcers',table(['Reinforcer','Type','Note'],rf)||none('None listed.'));
     var dl=C.driveLinks||{};var dk=Object.keys(dl);
     if(dk.length)h+=box('Linked files',dk.map(function(k){var v=dl[k];var u=typeof v==='string'?v:(v&&v.url)||'';return '<p>'+(lessonById[k]?E(lessonById[k].name)+': ':'')+E(u)+'</p>';}).join(''));
     h+=box('Breaks (sick / absent / holiday)',table(['Date','Label','Days since last session','Added by'],breaks.map(function(b){return [E(FD(b.date)),E(b.label||''),E(b.days!=null?b.days:''),E(b.by||'')];}))||none('No breaks.'));
-    var cnt=[['Sessions',sessions.length],['Behavior log entries',(D.behaviors||[]).length],['ABC entries',(D.abc||[]).length],['Lessons',lessons.length],['BIPs',(D.bips||[]).length]];
+    var cnt=(D.scope==='school'?[['School days',D.schoolDays||0]]:[]).concat([['Sessions',sessions.length],['Behavior log entries',(D.behaviors||[]).length],['ABC entries',(D.abc||[]).length],['Lessons',lessons.length],['BIPs',(D.bips||[]).length]]);
     h+=box('What this archive holds',kv(cnt.map(function(r){return [r[0],String(r[1])];})));
     add('info','🗂 Case Info',h);})();
 
@@ -269,23 +296,61 @@ function _arcViewer(D){
   add('supnotes','💬 Sup Notes',noteList((C.notes||[]).filter(function(n){return inP(n.date);})));
   add('team','🗨 Team Notes',noteList((C.commNotes||[]).filter(function(n){return inP(n.date);})));
 
-  /* ── SCHOOL SHADOW ── */
+  /* ── SCHOOL SHADOW (v-DT: term summary + graphs, every therapist of a day, edited-by, rating labels, NET graphs) ── */
   (function(){var ss=C.schoolShadow;if(!ss||typeof ss!=='object'){return;}var h='';var DAYS=['mon','tue','wed','thu','fri'],DL={mon:'Mon',tue:'Tue',wed:'Wed',thu:'Thu',fri:'Fri'};
     var tmin=function(t){var m=String(t||'').match(/(\d{1,2})[:.]?(\d{2})?/);return m?(+m[1])*60+(+(m[2]||0)):9999;};
     var slots=(ss.slots||[]).slice().sort(function(a,b){return tmin(a.time)-tmin(b.time);});var grid=ss.grid||{};
-    if(slots.length)h+=box('Timetable',table(['Time'].concat(DAYS.map(function(d){return DL[d];})),slots.map(function(sl){return [E(sl.time)].concat(DAYS.map(function(d){return E((grid[d]||{})[sl.id]||'');}));})));
-    var tl=function(arr){return table(['Target','SD','R','Type','Status','Added'],(arr||[]).map(function(t){return [E(t.name),E(t.sd||''),E(t.r||''),E(t.kind==='rating'?('rating '+scaleTxt(t.scale)):'first trial'),E(stx(t.status)),E(t.addedDate?FD(t.addedDate):'')];}));};
-    var tn={};(ss.targets||[]).concat(ss.net||[]).forEach(function(t){tn[t.id]=t.name;});var sl={};slots.forEach(function(s){sl[s.id]=s.time;});
-    h+=box('School targets',tl(ss.targets)||none('None.'))+box('NET targets',tl(ss.net)||none('None.'));
-    var log=ss.log||{},days=Object.keys(log).filter(inP).sort().reverse();
-    if(days.length)h+=days.map(function(d){var e=log[d]||{},cells=e.cells||{};var wd=['sun','mon','tue','wed','thu','fri','sat'][new Date(d+'T00:00').getDay()];var rowsByT={};
+    var log=ss.log||{},nl=ss.netLog||{};
+    var days=Object.keys(log).filter(inP).sort(),nd=Object.keys(nl).filter(inP).sort();
+    var tn={},tById={};(ss.targets||[]).concat(ss.net||[]).forEach(function(t){tn[t.id]=t.name;});(ss.targets||[]).forEach(function(t){tById[t.id]=t;});
+    var isoDay=function(x){return /^\d{4}-\d\d-\d\d/.test(String(x||''))?FD(x):'';};
+    // everyone who recorded a day (two shifts = two names), like the app's "Recorded by A & B"
+    var namesOf=function(e){if(!e||typeof e!=='object')return [];var a=Array.isArray(e.txs)?e.txs.slice():[];if(e.tx&&a.indexOf(e.tx)<0)a.push(e.tx);return a.filter(function(n,i){return n&&a.indexOf(n)===i;});};
+    var isRt=function(t){return !!t&&t.kind==='rating';};
+    var lab=function(t,v){var l=((t&&t.scale&&t.scale.labels)||{})[v];return l?String(l):'';};
+    var cc=function(t,v){if(v==null||v==='')return '';if(v==='/')return '<span class="na">N/A</span>';if(v==='C')return '<span class="cc dC" title="Correct / independent">C</span>';if(v==='P')return '<span class="cc dP" title="Prompted">P</span>';if(v==='-')return '<span class="cc dI" title="Incorrect / no response">–</span>';
+      return '<span class="cc dR"'+(lab(t,v)?' title="'+E(lab(t,v))+'"':'')+'>'+E(v)+'</span>';};
+    var dayTxt=function(t,vals){var sm=0,n=0,c=0,op=0;vals.forEach(function(v){if(isRt(t)){if(/^\d+$/.test(v||'')){sm+=+v;n++;}}else if(v==='C'){c++;op++;}else if(v==='P'||v==='-')op++;});
+      if(isRt(t)){var hi=t.scale&&t.scale.max!=null?t.scale.max:5;return n?(Math.round(sm/n*10)/10)+' / '+hi:'–';}return op?Math.round(c/op*100)+'%':'–';};
+    var sl={};slots.forEach(function(s){sl[s.id]=s.time;});
+
+    /* per-target numbers over the term */
+    var perT={};days.forEach(function(d){var cells=(log[d]||{}).cells||{},by={};
+      Object.keys(cells).forEach(function(k){var i=k.lastIndexOf('_'),tid=k.slice(0,i);(by[tid]=by[tid]||[]).push(cells[k]);});
+      Object.keys(by).forEach(function(tid){var t=tById[tid],p=perT[tid]=perT[tid]||{pts:[],c:0,op:0,sm:0,n:0,days:0},dc=0,dop=0,dsm=0,dn=0;
+        by[tid].forEach(function(v){if(v==='C'){dc++;dop++;}else if(v==='P'||v==='-')dop++;else if(/^\d+$/.test(v||'')){dsm+=+v;dn++;}});
+        if(isRt(t)){if(dn){p.sm+=dsm;p.n+=dn;p.days++;p.pts.push({d:d,l:FD(d),v:Math.round(dsm/dn*10)/10});}}
+        else if(dop){p.c+=dc;p.op+=dop;p.days++;p.pts.push({d:d,l:FD(d),v:Math.round(dc/dop*100)});}});});
+    var perN={};nd.forEach(function(d){var data=(nl[d]||{}).data||{};Object.keys(data).forEach(function(id){var v=data[id]||{},p=perN[id]=perN[id]||{pts:[],c:0,t:0,days:0};
+      var pct=v.pct!=null?+v.pct:(v.t?Math.round(v.c/v.t*100):null);if(v.c!=null&&v.t){p.c+=+v.c;p.t+=+v.t;}if(pct!=null&&!isNaN(pct)){p.days++;p.pts.push({d:d,l:FD(d),v:pct});}});});
+    var people={};days.forEach(function(d){namesOf(log[d]).forEach(function(n){people[n]=1;});});nd.forEach(function(d){namesOf(nl[d]).forEach(function(n){people[n]=1;});});
+
+    h+=box('Term summary',kv([['Term',FD(from)+' → '+FD(to)],['School days recorded',String(days.length)],['NET days recorded',String(nd.length)],['Recorded by',Object.keys(people).join(', ')]])
+      +'<p class="muted">Subject names in the grids come from the timetable as it was when this file was made.</p>');
+    var sRows=(ss.targets||[]).filter(function(t){return perT[t.id];}).map(function(t){var p=perT[t.id];
+      var all=isRt(t)?(p.n?(Math.round(p.sm/p.n*10)/10)+' / '+(t.scale&&t.scale.max!=null?t.scale.max:5)+' average':'–'):(p.op?Math.round(p.c/p.op*100)+'% independent':'–');
+      return [E(t.name),E(t.kind==='rating'?'rating '+scaleTxt(t.scale):'first trial'),E(stx(t.status)),E(p.days),E(all)];});
+    var nRows=(ss.net||[]).filter(function(t){return perN[t.id];}).map(function(t){var p=perN[t.id];return [E(t.name),'NET',E(stx(t.status)),E(p.days),E(p.t?Math.round(p.c/p.t*100)+'% ('+p.c+'/'+p.t+')':'–')];});
+    if(sRows.length||nRows.length)h+=box('Targets over the term',table(['Target','Type','Status','Days with data','Whole term'],sRows.concat(nRows)));
+    var gr='';
+    (ss.targets||[]).forEach(function(t){var p=perT[t.id];if(!p||!p.pts.length)return;
+      gr+=box(E(t.name),chart(p.pts,isRt(t)?{max:(t.scale&&t.scale.max!=null?t.scale.max:5),color:'#8b5cf6',marks:brkMarks}:{suffix:'%',max:100,color:'#1f8ec4',marks:brkMarks}),isRt(t)?'average rating per day':'% independent per day');});
+    (ss.net||[]).forEach(function(t){var p=perN[t.id];if(!p||!p.pts.length)return;gr+=box(E(t.name),chart(p.pts,{suffix:'%',max:100,color:'#2f8f5b',marks:brkMarks}),'NET % per day');});
+    if(gr)h+='<h4>Graphs</h4>'+gr;
+
+    if(slots.length)h+=box('Timetable',table(['Time'].concat(DAYS.map(function(d){return DL[d];})),slots.map(function(sl2){return [E(sl2.time)].concat(DAYS.map(function(d){return E((grid[d]||{})[sl2.id]||'');}));})));
+    var tl=function(arr,netList){return table(['Target','SD','R','Type','Status','Added'],(arr||[]).map(function(t){return [E(t.name),E(t.sd||''),E(t.r||''),E(netList?'NET':t.kind==='rating'?('rating '+scaleTxt(t.scale)):'first trial'),E(stx(t.status)+(t.masteredDate?' '+FD(t.masteredDate):'')+(t.heldDate?' '+FD(t.heldDate):'')),E(t.addedDate?FD(t.addedDate):'')];}));};
+    h+=box('School targets',tl(ss.targets)||none('None.'))+box('NET targets',tl(ss.net,true)||none('None.'));
+
+    if(days.length)h+='<h4>School days (newest first)</h4>'+days.slice().reverse().map(function(d){var e=log[d]||{},cells=e.cells||{};var wd=['sun','mon','tue','wed','thu','fri','sat'][new Date(d+'T00:00').getDay()];var rowsByT={};
       Object.keys(cells).forEach(function(k){var i=k.lastIndexOf('_');var tid=k.slice(0,i),sid=k.slice(i+1);(rowsByT[tid]=rowsByT[tid]||{})[sid]=cells[k];});
       var used=slots.filter(function(s){return Object.keys(rowsByT).some(function(t){return rowsByT[t][s.id]!=null;});});
-      var head=['Target'].concat(used.map(function(s){return s.time+((grid[wd]||{})[s.id]?' '+(grid[wd]||{})[s.id]:'');}));
-      var rows=Object.keys(rowsByT).map(function(tid){return [E(tn[tid]||tid)].concat(used.map(function(s){return E(rowsByT[tid][s.id]||'');}));});
-      return '<details class="card"><summary><strong>'+E(FD(d))+'</strong> · school day'+(e.tx?' · '+E(e.tx):'')+'</summary><div class="cb">'+(table(head,rows)||none('No boxes filled.'))+'</div></details>';}).join('');
-    var nl=ss.netLog||{},nd=Object.keys(nl).filter(inP).sort().reverse();
-    if(nd.length)h+=box('NET records',table(['Date','Target','Correct','Trials','%','Recorded by'],[].concat.apply([],nd.map(function(d){var x=nl[d]||{},data=x.data||{};return Object.keys(data).map(function(id){var v=data[id]||{};return [E(FD(d)),E(tn[id]||id),E(v.c!=null?v.c:''),E(v.t!=null?v.t:''),E(v.pct!=null?v.pct+'%':''),E(x.tx||'')];});}))));
+      var head=['Target'].concat(used.map(function(s){return s.time+((grid[wd]||{})[s.id]?' '+(grid[wd]||{})[s.id]:'');})).concat(['Day']);
+      var rows=Object.keys(rowsByT).map(function(tid){var t=tById[tid];return [E(tn[tid]||tid)].concat(used.map(function(s){return cc(t,rowsByT[tid][s.id]);})).concat(['<strong>'+E(dayTxt(t,Object.keys(rowsByT[tid]).map(function(k){return rowsByT[tid][k];})))+'</strong>']);});
+      var who2=namesOf(e).join(' & '),ed=e.edBy?' · edited by '+E(e.edBy)+(isoDay(e.edAt)?' '+E(isoDay(e.edAt)):''):'';
+      return '<details class="card"><summary><strong>'+E(FD(d))+'</strong> · school day'+(who2?' · '+E(who2):'')+ed+'</summary><div class="cb">'+(table(head,rows)||none('No boxes filled.'))+'</div></details>';}).join('');
+
+    if(nd.length)h+=box('NET records',table(['Date','Target','Correct','Trials','%','Recorded by'],[].concat.apply([],nd.slice().reverse().map(function(d){var x=nl[d]||{},data=x.data||{};return Object.keys(data).map(function(id){var v=data[id]||{};return [E(FD(d)),E(tn[id]||id),E(v.c!=null?v.c:''),E(v.t!=null?v.t:''),E(v.pct!=null?v.pct+'%':''),E(namesOf(x).join(' & ')+(x.edBy?' (edited by '+x.edBy+')':''))];});}))));
     h+=box('School notes',noteList((ss.notes||[]).filter(function(n){return inP(n.date);})));
     h+=box('Recommendations',noteList(mapList(ss.recs).filter(function(n){return inP(n.date);})));
     var subj={};mapList(ss.obsSubj).forEach(function(s){subj[s.id]=s.name;});
@@ -297,6 +362,9 @@ function _arcViewer(D){
   /* ── FULL RECORD ── */
   add('record','💾 Full record','<section class="card"><h3>The complete record</h3><div class="cb"><p>Everything above comes from the complete record saved inside this file: the case, every lesson, BIP, session, behavior log and ABC entry of the period, exactly as the binder stored them. Nothing is left out, even details the pages above do not show.</p><p style="margin-top:10px"><button id="arc-dl" type="button">Download the complete record (.json)</button></p><p class="muted" style="margin-top:8px">Keep this file private: it holds a child’s clinical record.</p></div></section>');
 
+  // v-DT: each archive shows only its own side: the 1:1 file has no School Shadow tab; the School file leads with School Shadow and leaves out the 1:1 program tabs (the complete record stays in the file)
+  if(D.scope==='oneone')tabs=tabs.filter(function(t){return t.id!=='school';});
+  if(D.scope==='school'){tabs=tabs.filter(function(t){return ['checklist','program','maint','stim'].indexOf(t.id)<0;});tabs.sort(function(a,b){return (a.id==='school'?0:1)-(b.id==='school'?0:1);});}
   var st='*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#eef1f4;color:#1f2733;font-size:14px}'
     +'.top{background:linear-gradient(135deg,#1a6f94,#1f8ec4);color:#fff;padding:14px 18px}.top h1{font-size:1.15rem}.top p{font-size:.8rem;opacity:.9;margin-top:3px}'
     +'.banner{background:#fdf6e3;border-bottom:1px solid #e8c14e;padding:8px 18px;font-size:.8rem;color:#8a6410}'
@@ -310,15 +378,16 @@ function _arcViewer(D){
     +'.tw{overflow-x:auto;margin:4px 0 8px}table.grid{border-collapse:collapse;font-size:.8rem;min-width:100%}table.grid th{background:#f5f6f8;text-align:left;padding:5px 8px;border-bottom:1px solid #e6e9ee;white-space:nowrap}table.grid td{padding:5px 8px;border-bottom:1px solid #eef1f4;vertical-align:top}'
     +'table.chk td.c,table.chk th{text-align:center}.sticky{position:sticky;left:0;background:#fff;text-align:left!important;min-width:150px}.ok{display:inline-block;width:20px;height:20px;line-height:20px;background:#4fa14a;color:#fff;border-radius:4px}.na{font-size:.65rem;color:#6b7280;background:#e6e9ee;border-radius:4px;padding:2px 4px}'
     +'.sd{border-top:1px solid #eef1f4;margin-top:8px;padding-top:4px}.tg{background:#f5f6f8;border:1px solid #e6e9ee;border-radius:8px;padding:8px 10px;margin:8px 0}.tn{font-weight:600;margin-bottom:4px}.pill{font-size:.7rem;font-weight:400;background:#e6e9ee;border-radius:4px;padding:1px 6px;color:#374151}'
+    +'.cc{display:inline-block;min-width:22px;text-align:center;font-weight:700;border-radius:4px;padding:1px 5px}.dR{color:#1a6f94;background:#e5f1f8}'
     +'.chart{width:100%;height:auto;display:block;margin:4px 0}.ft{display:flex;flex-wrap:wrap;gap:6px}.ft .d{width:44px;text-align:center;font-weight:700;font-size:.8rem;border-radius:6px;padding:3px 0;background:#eef1f4}.ft .d small{display:block;font-weight:400;font-size:.58rem;color:#6b7280;line-height:1.25}.dC{color:#2f6b2c;background:#e2f2df!important}.dP{color:#8a6410;background:#fbeecb!important}.dI{color:#b23a2a;background:#fbe0da!important}'
     +'pre{white-space:pre-wrap;font-size:.72rem;background:#f5f6f8;padding:6px;border-radius:6px}#arc-dl{padding:8px 14px;border-radius:8px;border:1px solid #1f8ec4;background:#1f8ec4;color:#fff;font-size:.85rem;cursor:pointer}'
     +'@media (max-width:600px){table.kv th{width:120px}.pane{padding:10px}}'
-    +'@media print{body{background:#fff}.tabs,#arc-dl{display:none}.pane{display:block!important;page-break-before:always}.pane>h2{display:block;font-size:1.05rem;margin:4px 0 10px}.card{break-inside:auto}.top,.ok,.dC,.dP,.dI{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
-  var html='<style>'+st+'</style><div class="top"><h1>📋 '+E(C.name)+'</h1><p>'+E(C.diagnosis||'')+' · Archive '+E(FD(from))+' → '+E(FD(to))+' · made '+E(FD(D.made))+'</p></div>'
+    +'@media print{body{background:#fff}.tabs,#arc-dl{display:none}.pane{display:block!important;page-break-before:always}.pane>h2{display:block;font-size:1.05rem;margin:4px 0 10px}.card{break-inside:auto}.top,.ok,.dC,.dP,.dI,.dR{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+  var html='<style>'+st+'</style><div class="top"><h1>📋 '+E(C.name)+'</h1><p>'+E(C.diagnosis||'')+' · '+(D.scope==='school'?'School Shadow archive ':D.scope==='oneone'?'1:1 archive ':'Archive ')+E(FD(from))+' → '+E(FD(to))+' · made '+E(FD(D.made))+'</p></div>'
     +'<div class="banner">👁 Read-only archive. Nothing here can be changed. Keep this file private.</div>'
     +'<div class="tabs">'+tabs.map(function(t,i){return '<button type="button" data-t="'+t.id+'"'+(i?'':' class="on"')+'>'+t.l+'</button>';}).join('')+'</div>'
     +tabs.map(function(t,i){return '<div class="pane'+(i?'':' on')+'" id="p-'+t.id+'"><h2>'+t.l+'</h2>'+t.h+'</div>';}).join('');
-  var root=document.getElementById('arc-root')||document.body;root.innerHTML=html;document.title=(C.name||'')+' — Archive '+(D.from||'')+' to '+(D.to||'');
+  var root=document.getElementById('arc-root')||document.body;root.innerHTML=html;document.title=(C.name||'')+' — '+(D.scope==='school'?'School Shadow archive ':D.scope==='oneone'?'1:1 archive ':'Archive ')+(D.from||'')+' to '+(D.to||'');
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){b.onclick=function(){Array.prototype.forEach.call(document.querySelectorAll('.tabs button,.pane'),function(x){x.classList.remove('on');});b.classList.add('on');document.getElementById('p-'+b.getAttribute('data-t')).classList.add('on');window.scrollTo(0,0);};});
   var opened=[];window.addEventListener('beforeprint',function(){opened=[];Array.prototype.forEach.call(document.querySelectorAll('details:not([open])'),function(d){d.open=true;opened.push(d);});});
   window.addEventListener('afterprint',function(){opened.forEach(function(d){d.open=false;});opened=[];});
