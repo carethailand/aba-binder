@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back.)
 
 | Function | File |
 |---|---|
@@ -40,6 +40,14 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_arcKeepN` | js/15-archive-export.js |
 | `_arcLastDates` | js/15-archive-export.js |
 | `_arcPlan` | js/15-archive-export.js |
+| `_arcCleanDay` | js/15-archive-export.js |
+| `_arcLoadFile` | js/15-archive-export.js |
+| `_arcLoadPlan` | js/15-archive-export.js |
+| `_arcLoadRun` | js/15-archive-export.js |
+| `_arcLoadStop` | js/15-archive-export.js |
+| `_arcParse` | js/15-archive-export.js |
+| `_arcPcNote` | js/15-archive-export.js |
+| `showLoadArchive` | js/15-archive-export.js |
 | `_arcViewer` | js/15-archive-export.js |
 | `_asCanAssign` | js/95-admin.js |
 | `_asCaseHtml` | js/95-admin.js |
@@ -378,7 +386,6 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `renderTargetSessionEntry` | js/80-session-entry.js |
 | `_reportShell` | js/40-reports-print.js |
 | `requireActiveSession` | js/55-client-list-view.js |
-| `restoreArchive` | js/15-archive-export.js |
 | `_restoreEditSession` | js/20-state-sessions.js |
 | `_restoreFieldDrafts` | js/05-housekeeping.js |
 | `restoreSessionDraft` | js/82-save-mastery.js |
