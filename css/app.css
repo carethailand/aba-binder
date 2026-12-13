@@ -12,11 +12,12 @@
 body{font-family:'DM Sans','Noto Sans Thai','Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.45;}
 button{font-family:inherit;}
 h1,h2,h3{font-family:'Fraunces','Noto Serif Thai',Georgia,serif;font-weight:500;letter-spacing:-.01em;}
-#nav{background:var(--bar);color:var(--text);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;gap:16px;height:58px;}
+#nav{background:var(--bar);color:var(--text);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;gap:10px;height:40px;}
 #nav h1{font-size:1.1rem;font-weight:500;flex:1;}
 #nav-user{font-size:.85rem;color:var(--muted);}
-.btn-nav{background:var(--primary-light);border:none;color:var(--primary-d);padding:8px 16px;border-radius:22px;cursor:pointer;font-size:.86rem;font-weight:600;min-height:40px;display:inline-flex;align-items:center;gap:6px;}
+.btn-nav{background:var(--primary-light);border:none;color:var(--primary-d);padding:3px 12px;border-radius:16px;cursor:pointer;font-size:.8rem;font-weight:600;min-height:28px;position:relative;display:inline-flex;align-items:center;gap:6px;}
 .btn-nav:hover{background:#d3e5ef;}
+.btn-nav:after{content:"";position:absolute;left:-3px;right:-3px;top:-8px;bottom:-8px;}   /* small pill, finger-sized touch area */
 #app{display:none;max-width:1140px;margin:24px auto;padding:0 16px;--app-top:24px;}
 .tabs{display:flex;gap:4px;border-bottom:2px solid var(--border);margin-bottom:20px;flex-wrap:wrap;}
 .tab{padding:8px 18px;border:none;background:none;cursor:pointer;font-size:.9rem;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;}
@@ -223,7 +224,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
   body{font-size:15px;}
 
   /* Nav */
-  #nav{padding:0 12px;gap:8px;height:56px;}
+  #nav{padding:0 12px;gap:6px;height:42px;}
   #nav h1{font-size:.95rem;}
   #nav-user{font-size:.78rem;}
   .btn-nav{padding:4px 10px;font-size:.76rem;}
@@ -304,11 +305,11 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
 
 @media (max-width: 600px){
   /* NAV — one line on phones (subtitle + logged-in name hidden; name still shows on iPad/desktop) */
-  #nav{height:56px;min-height:56px;flex-wrap:nowrap;overflow:hidden;column-gap:8px;padding:0 12px;align-items:center;}
+  #nav{height:42px;min-height:42px;flex-wrap:nowrap;overflow:hidden;column-gap:8px;padding:0 12px;align-items:center;}
   #nav h1{flex:1 1 auto;min-width:0;}
   #nav h1 span{display:none;}                  /* hide "CLIENT BINDER" subtitle on phone */
   #nav-user{display:none;}                      /* hide logged-in name on phone to fit one line */
-  #nav .btn-nav{flex:0 0 auto;padding:5px 11px;font-size:.82rem;min-height:44px;}
+  #nav .btn-nav{flex:0 0 auto;padding:3px 11px;font-size:.78rem;min-height:30px;}
 
   /* One consistent spacing rhythm for every block */
   #app{padding:0 14px;margin-top:14px;--app-top:14px;}
@@ -462,21 +463,21 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
 
 /* ── Setting band (v-DW): full-width band under the top bar on client screens: "1:1 THERAPY" or "SCHOOL SHADOW".
    It sits first inside #app, pulled up under the top bar; the box-shadow + clip-path make the colour run edge to edge. ── */
-.mode-band{display:flex;align-items:center;gap:8px;background:var(--ctx);color:#fff;font-weight:800;letter-spacing:.09em;font-size:.88rem;padding:10px 2px;margin:calc(-1 * var(--app-top)) 0 18px;box-shadow:0 0 0 100vmax var(--ctx);clip-path:inset(0 -100vmax);}
+.mode-band{display:flex;align-items:center;gap:8px;background:var(--ctx);color:#fff;font-weight:800;letter-spacing:.09em;font-size:.8rem;padding:6px 2px;margin:calc(-1 * var(--app-top)) 0 14px;box-shadow:0 0 0 100vmax var(--ctx);clip-path:inset(0 -100vmax);}
 .mode-band.sb-m1{--ctx:var(--c11);}
 .mode-band.sb-ms{--ctx:var(--csc);}
 
 /* ── Top bar (v-CT): logo never overlaps the buttons ── */
 .nav-logo{display:inline-flex;align-items:center;background:#fff;border:1px solid var(--border);border-radius:10px;padding:1px 8px;flex:0 0 auto;}
-.nav-logo img{height:32px;width:auto;display:block;}
+.nav-logo img{height:22px;width:auto;display:block;}
 .nb-i{display:inline-flex;align-items:center;}
 .btn-nav svg{flex:0 0 auto;}
 @media (max-width:640px){
   #nav h1 .nav-logo{display:inline-flex;padding:1px 6px;border-radius:8px;}
-  .nav-logo img{height:26px;}
+  .nav-logo img{height:20px;}
   #nav h1{flex:1 1 auto;min-width:max-content;}
   .nb-t{display:none;}
-  #nav .btn-nav{padding:5px 12px;min-width:44px;justify-content:center;}
+  #nav .btn-nav{padding:3px 11px;min-width:36px;justify-content:center;}
 }
 
 /* ── Client list and client page header (v-CU) ── */
