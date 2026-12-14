@@ -19,6 +19,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_addMedRow` | js/72-school-info.js |
 | `_addSvcRow` | js/72-school-info.js |
 | `_arcAfter` | js/15-archive-export.js |
+| `_arcChgDetail` | js/15-archive-export.js |
+| `_arcChgInfo` | js/15-archive-export.js |
 | `_arcCleanAsk` | js/15-archive-export.js |
 | `_arcCleanDay` | js/15-archive-export.js |
 | `_arcCleanFile` | js/15-archive-export.js |

@@ -130,6 +130,25 @@ function _arcCleanFile(inp,cid,scope){
   r.readAsText(f);
 }
 function _arcCleanStop(msg){modal('<div><h3 style="margin-bottom:10px">Nothing was removed</h3><p style="font-size:.88rem;margin-bottom:8px">'+esc(msg)+'</p><div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="closeModal()">OK</button></div></div>');}
+// v-EH: WHY rows count as "changed since the archive". Counts and FIELD NAMES only (never values), so a screenshot of the pop-up is safe to share.
+// For every row of the file: gone = not in the binder any more (or outside the dates), differs = same id but not identical (field names listed).
+function _arcChgInfo(F,N,D,changedDays){
+  const same=function(a,b){try{return JSON.stringify(a)===JSON.stringify(b);}catch(e){return false;}};
+  const part=function(label,fileRows,nowRows){
+    const m={};(nowRows||[]).forEach(function(x){m[x.id]=x;});let gone=0,diff=0;const fc={};
+    (fileRows||[]).forEach(function(x){if(!x||typeof x.id!=='string')return;const y=m[x.id];if(!y){gone++;return;}if(same(x,y))return;diff++;
+      Object.keys(Object.assign({},x,y)).forEach(function(k){if(!same(x[k],y[k]))fc[k]=(fc[k]||0)+1;});});
+    if(!gone&&!diff)return '';
+    const f=Object.keys(fc).sort(function(a,b){return fc[b]-fc[a];}).slice(0,4).map(function(k){return k+' ×'+fc[k];});
+    return label+': '+(diff?diff+' differ'+(f.length?' ('+f.join(', ')+')':''):'')+(diff&&gone?', ':'')+(gone?gone+' no longer there':'');
+  };
+  const p=[part('sessions',F.sessions,N.sessions),part('behavior logs',F.behaviors,N.behaviors),part('ABC',F.abc,N.abc)].filter(Boolean);
+  if(changedDays)p.push('school days: '+changedDays);
+  if(D.noteRem&&D.noteRem.changed)p.push('notes: '+D.noteRem.changed);
+  if(D.ftRem&&D.ftRem.changed)p.push('first-trial results: '+D.ftRem.changed);
+  return p.join(' · ');
+}
+function _arcChgDetail(D){return D.chg?'<p style="font-size:.74rem;color:var(--muted);margin:0 0 8px">Detail: '+esc(D.chg)+'</p>':'';}
 async function _arcCleanPlanFile(F,cid,fname,scope){
   const isD=function(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);};
   if(!F||F.kind!=='care-binder-archive'||F.v!==2||(F.scope!=='oneone'&&F.scope!=='school')||!F.client||typeof F.client.id!=='string'||!isD(F.fromDate)||!isD(F.toDate)||F.fromDate>F.toDate
@@ -161,6 +180,7 @@ async function _arcCleanPlanFile(F,cid,fname,scope){
   D.ftRem={total:0,groups:[],changed:0};
   if(F.scope==='oneone'){const P0=_arcPlan(D);D.ftRem=_arcFtPlan(F,N,F.fromDate,F.toDate,P0.keep,P0.K);}   // the days that stay are read from the plan of the records
   D.file=fname;D.changed=changed+changedDays+(D.noteRem.changed||0)+(D.ftRem.changed||0);
+  D.chg=D.changed?_arcChgInfo(F,N,D,changedDays):'';
   _arcPending=D;_arcCleanAsk();
 }
 
@@ -291,7 +311,7 @@ function _arcCleanAsk(){
   const P=_arcPlan(D),sch=D.scope==='school',fd=function(d){return esc(fmtDateShort(d));};
   const back='<button class="btn btn-outline" onclick="_arcKeep()">Cancel</button>';
   if(!P.total){
-    modal('<div><h3 style="margin-bottom:10px">Nothing to clean up</h3><p style="font-size:.88rem;margin-bottom:8px">These dates hold only the last '+P.K+' day'+(P.K===1?'':'s')+' of records'+_arcKeepWhy(D)+', and those always stay in the binder.'+(D.changed?' '+D.changed+' record'+(D.changed===1?' was':'s were')+' changed or added after the archive was made, so they stay too.':'')+' Everything is still in the binder.</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="_arcKeep()">OK</button></div></div>');return;
+    modal('<div><h3 style="margin-bottom:10px">Nothing to clean up</h3><p style="font-size:.88rem;margin-bottom:8px">These dates hold only the last '+P.K+' day'+(P.K===1?'':'s')+' of records'+_arcKeepWhy(D)+', and those always stay in the binder.'+(D.changed?' '+D.changed+' record'+(D.changed===1?' was':'s were')+' changed or added after the archive was made, so they stay too.':'')+' Everything is still in the binder.</p>'+_arcChgDetail(D)+'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="_arcKeep()">OK</button></div></div>');return;
   }
   const rm=[];
   if(P.remS.length)rm.push(P.remS.length+(sch?' School session':' 1:1 session')+(P.remS.length===1?'':'s'));
@@ -305,7 +325,7 @@ function _arcCleanAsk(){
   modal('<div style="max-width:480px"><h3 style="margin-bottom:10px;color:#a3392b">Clean up the binder?</h3>'+_arcPcNote()
     +'<p style="font-size:.88rem;margin-bottom:8px">This removes <strong>'+rm.join(', ')+'</strong> ('+esc(D.from)+' to '+esc(D.to)+') from the database, for everyone. Everything removed is in the archive file. <strong>It cannot be undone.</strong></p>'
     +'<p style="font-size:.82rem;margin-bottom:6px">These days stay, so graphs and history carry on: <strong>'+(P.kept.length?P.kept.slice().reverse().map(fd).join(', '):'none')+'</strong> (the last '+P.K+_arcKeepWhy(D)+').</p>'
-    +(D.changed?'<p style="font-size:.82rem;margin-bottom:6px;color:#8a6410">'+D.changed+' record'+(D.changed===1?'':'s')+', note'+(D.changed===1?'':'s')+' or school day'+(D.changed===1?'':'s')+' '+(D.changed===1?'was':'were')+' changed or added after the archive file was made. '+(D.changed===1?'It stays':'They stay')+' in the binder; make a new archive to include '+(D.changed===1?'it':'them')+'.</p>':'')
+    +(D.changed?'<p style="font-size:.82rem;margin-bottom:6px;color:#8a6410">'+D.changed+' record'+(D.changed===1?'':'s')+', note'+(D.changed===1?'':'s')+' or school day'+(D.changed===1?'':'s')+' '+(D.changed===1?'was':'were')+' changed or added after the archive file was made. '+(D.changed===1?'It stays':'They stay')+' in the binder; make a new archive to include '+(D.changed===1?'it':'them')+'.</p>'+_arcChgDetail(D):'')
     +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Always stays: case info, lessons, SD and targets (also mastered and on hold), BIP plans'+(sch?', the timetable and School targets':'')+', the newest '+_ARC_NOTE_KEEP+' notes of every notes list, the newest '+P.K+' first-trial results of every target, and everything dated outside these dates.</p>'
     +(sch?'<div style="background:#f5f6f8;border:1px solid #e6e9ee;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:.84rem">'
       +'<div style="font-weight:700;margin-bottom:4px">What happens next?</div>'
