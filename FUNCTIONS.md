@@ -48,6 +48,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_arcParse` | js/15-archive-export.js |
 | `_arcPcNote` | js/15-archive-export.js |
 | `_arcPlan` | js/15-archive-export.js |
+| `_arcSessIsSchool` | js/15-archive-export.js |
 | `_arcViewer` | js/15-archive-export.js |
 | `_asCanAssign` | js/95-admin.js |
 | `_asCaseHtml` | js/95-admin.js |

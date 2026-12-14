@@ -4,6 +4,10 @@
 // sessions / BIP logs / ABC rows (setting 'shadow' or 'school'), and the School archive never touches 1:1 rows.
 function _arcPcNote(){return '<p style="font-size:.78rem;color:#8a6410;background:#fff7e0;border:1px solid #f0d58a;border-radius:6px;padding:4px 8px;margin-bottom:10px">💻 Please use a computer for this, not a phone.</p>';}
 function _arcIsSchool(x){return !!x&&(x.setting==='shadow'||x.setting==='school');}
+// v-EI: for SESSIONS the split is the one the Program Checklist already uses. A session marked 'school' that HOLDS lesson data is a 1:1 session recorded at school
+// (it shows on the checklist), so it belongs to the 1:1 archive and Clean up. Only 'shadow' sessions, and 'school' sessions with no lesson data, belong to School Shadow.
+// (Behavior and ABC rows keep _arcIsSchool: their 'school' setting is School BIP data.)
+function _arcSessIsSchool(x){if(!x)return false;if(x.setting==='shadow')return true;if(x.setting==='school')return !(Array.isArray(x.lessonData)&&x.lessonData.length>0);return false;}
 function showArchiveModal(scope,cid){
   // Build client list
   const canArchive=['supervisor','director','admin'].includes(currentUser.role);
@@ -74,6 +78,8 @@ async function _arcCollect(cid,fromVal,toVal,scope){
   const fromDate=sch?fromVal:fromVal+'-01',toDate=sch?toVal:toVal+'-31';
   const inR=function(x){var d=String(x.date||'').slice(0,10);return d>=fromDate&&d<=toDate;};
   const mine=function(x){return sch?_arcIsSchool(x):!_arcIsSchool(x);};
+  const mineS=function(x){return sch?_arcSessIsSchool(x):!_arcSessIsSchool(x);};
+  const inS=r[3].map(rowToSession).filter(inR);
   const staff={};(DB.users||[]).forEach(function(u){staff[u.id]=u.name;});
   const client=rowToClient(r[0][0]);
   let schoolDays=0;
@@ -81,7 +87,7 @@ async function _arcCollect(cid,fromVal,toVal,scope){
   return {kind:'care-binder-archive',v:2,scope:scope,app:APP_VERSION,made:_todayLocal(),madeBy:(currentUser&&currentUser.name)||'',
     from:fromVal,to:toVal,fromDate:fromDate,toDate:toDate,staff:staff,schoolDays:schoolDays,
     client:client,lessons:r[1].map(rowToLesson),bips:r[2].map(rowToBIP),
-    sessions:r[3].map(rowToSession).filter(inR).filter(mine),behaviors:r[4].map(rowToBehavior).filter(inR).filter(mine),abc:r[5].map(rowToABC).filter(inR).filter(mine)};
+    sessions:inS.filter(mineS),sessOther:inS.filter(function(x){return !mineS(x);}).length,dbSess:r[3].length,behaviors:r[4].map(rowToBehavior).filter(inR).filter(mine),abc:r[5].map(rowToABC).filter(inR).filter(mine)};
 }
 
 // v-DC: the archive file = the complete record (as data) + a read-only viewer that shows every tab, offline.
@@ -104,6 +110,8 @@ function _arcAfter(D,fname){
   modal('<div><h3 style="margin-bottom:10px">'+(sch?'🏫 School Shadow archive made':'📦 Archive file made')+'</h3>'+_arcPcNote()
     +'<p style="font-size:.88rem;margin-bottom:8px">It is in your Downloads as <strong>'+esc(D.file||'the archive file')+'</strong>. Please open it and check it shows '+(sch?'this client’s School Shadow tab and the All notes tab.':'this client’s tabs and the All notes tab.')+'</p>'
     +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+(sch?D.schoolDays+' school day'+(D.schoolDays===1?'':'s')+', '+n+' School session'+(n===1?'':'s')+', '+b+' School behavior log entr'+(b===1?'y':'ies')+', '+a+' School ABC entr'+(a===1?'y':'ies')+', plus the timetable, targets and all notes.':n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+', '+a+' ABC entr'+(a===1?'y':'ies')+', plus the case info, every lesson and BIP and all notes. School Shadow has its own archive.')+'</p>'
+    +(D.sessOther?'<p style="font-size:.8rem;color:#8a6410;margin-bottom:6px">'+D.sessOther+' more session'+(D.sessOther===1?'':'s')+' in these dates '+(D.sessOther===1?'belongs':'belong')+' to '+(sch?'the 1:1 archive':'School Shadow')+' and '+(D.sessOther===1?'is':'are')+' not in this file.</p>':'')
+    +((!n&&D.dbSess)?'<p style="font-size:.8rem;color:#a3392b;margin-bottom:6px">⚠ This client has '+D.dbSess+' session'+(D.dbSess===1?'':'s')+' in the binder in total, but none that belong to this archive inside these dates. Please check the dates before you clean up.</p>':'')
     +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px"><strong>Nothing has been removed from the binder.</strong> When you have opened the file and checked it, use <em>Clean up from an archive file…</em> (client menu or Admin) and choose this file.</p>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px">'
     +'<button class="btn btn-primary" onclick="_arcKeep()">OK</button></div></div>');
@@ -351,7 +359,7 @@ async function _arcCleanRun(){
   try{
     // 1) record rows. Only rows that are in the file, only of this archive's side (1:1 or School); the database must confirm each one (v-CI).
     var kS={},kB={},kA={},bad=0;
-    for(const x of P.remS){if(_arcIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('sessions',x.id))kS[x.id]=1;else bad++;}
+    for(const x of P.remS){if(_arcSessIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('sessions',x.id))kS[x.id]=1;else bad++;}
     for(const x of P.remB){if(_arcIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('behaviors',x.id))kB[x.id]=1;else bad++;}
     for(const x of P.remA){if(_arcIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('abc_data',x.id))kA[x.id]=1;else bad++;}
     DB.sessions=DB.sessions.filter(function(x){return !kS[x.id];});
