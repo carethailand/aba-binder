@@ -53,6 +53,7 @@ From **October 6, 2026**, the "tasks on this computer" mode is being retired —
 
 ## INBOX (anything new lands here first)
 - 
+- ~~**Last trial only for % correct targets** (Songg, 14 Dec 2026)~~ DONE in EK (Songg moved it before B4)
 - **Print overlap/clinic notes for a chosen day** — let the user pick a date and print/export just that day's overlap (1:1) / clinic supervision notes.
 
 ---
@@ -338,3 +339,8 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - v2026-12-14-EI built (NOT pushed): found why a case's 1:1 archive said "0 1:1 sessions" while its Program Checklist showed sessions: the checklist shows every session except `shadow`, but the archive left out `shadow` AND `school` sessions. A SQL count showed 12 `school` sessions that hold lesson data (3 clients), 2 `school` sessions with none, 1 `shadow` with data. EI: `_arcSessIsSchool` (school + lesson data = 1:1); archive pop-up shows other-kind count and a warning when this client has sessions but none in the dates. Earlier today (EG/EH): kept days ignore maintenance/hold lessons; Detail line. The MAS "48 differ" case was our own Load back test (48 sessions re-created 20:17), not a bug. Tests: scratchpad splittest.js (13 PASS). Next: push on Songg's OK, then retry Clean up on the affected cases with a NEW archive.
 - v2026-12-14-EJ built (NOT pushed yet): Songg's request: the pick sheet (js/81, css only) opens in the MIDDLE of the screen on tablets and computers (>=700px); on phones it stays at the bottom for thumb reach. Look only. Kit smoke PASS, PC / tablet / phone screenshots.
 - Waiting on Songg: OK to push EJ.
+- v2026-12-14-EK built (NOT pushed yet): Songg's screenshot: a First-trial target showed a Last trial block. Now the Last trial pair (and its "Last trial last session" note, "Same as first") shows only on % correct targets (js/80); a First-trial target has the first trial only; saving ignores a stray last trial on a First-trial target (js/82). Old saved last-trial values are untouched and still show in History / Day report / archive. Edit 1:1 session pop-up unchanged (it only ever showed last trial on % correct). Kit: smoke PASS, a First-trial target shows one pair, % correct keeps two, save stores ft only / ft + lt.
+- Waiting on Songg: OK to push EK. B4 is mock-up / planning only, no push.
+- v2026-12-14-EL built (NOT pushed; sits on top of the unpushed EK): Songg: the "Last trial last session" note is now short, "Last trial was C / I / NR / P / P (code)", no date or TX name (js/81 `_pkBuildLast` + `_pkLastNote`; "Last time" note on task-analysis steps unchanged). Kit: C, +, I, NR, P, P (FP) all show correctly.
+- v2026-12-14-EM built (NOT pushed; on top of unpushed EK + EL): Songg: the task-analysis "Last time" note is short and per step, "Last time: step 2 FP · step 5 M" (a prompted step with no saved code shows P), no date / TX name (js/81 `_pkBuildLast` + `_pkLastNote`). The small per-step chips under each step already show the code when one was saved (older data without a code shows P). Kit: smoke PASS, note checked with and without codes.
+- Waiting on Songg: OK to push EK + EL + EM.

@@ -173,9 +173,9 @@ function _pkBuildLast(){
       (ld.targets||[]).forEach(function(te){
         if(!te||te.na||te.dataType==='maintenance')return;
         var o=idx[te.targetId]||(idx[te.targetId]={});
-        if(!o.last&&te.lastTrial){o.last={v:_pkVal(te.lastTrial,te.lastNR,te.lastPrompt),date:s.date,tx:s.txName||''};}
+        if(!o.last&&te.lastTrial){var _lv=_pkVal(te.lastTrial,te.lastNR,te.lastPrompt);if(te.lastTrial==='P'&&_lv!=='P')_lv='P ('+_lv+')';o.last={v:_lv,date:s.date,tx:s.txName||''};} // v-EL: C / I / NR / P / P (code)
         if(!o.ta&&te.steps){
-          var pr=[];te.steps.forEach(function(st,i){if(st&&st.result==='P'&&st.pc)pr.push('step '+(i+1)+' <b>'+esc(st.pc)+'</b>');});
+          var pr=[];te.steps.forEach(function(st,i){if(st&&st.result==='P')pr.push('step '+(i+1)+' <b>'+esc(st.pc||'P')+'</b>');});
           if(pr.length)o.ta={txt:pr.join(' · '),date:s.date,tx:s.txName||''};
         }
       });
@@ -187,8 +187,8 @@ function _pkLastNote(targetId,isTa){
   if(!_pkLastIdx)_pkBuildLast();
   var o=_pkLastIdx[targetId];if(!o)return '';
   var who=function(x){return x.tx?' · '+esc(String(x.tx).split(' ')[0]):'';};
-  if(isTa&&o.ta)return '<div class="pk-lastn">'+ic('undo',16)+' <span>Last time: '+o.ta.txt+' · '+esc(fmtDateShort(o.ta.date))+who(o.ta)+'</span></div>';
-  if(!isTa&&o.last&&o.last.v)return '<div class="pk-lastn">'+ic('undo',16)+' <span>Last trial last session: <b>'+esc(o.last.v)+'</b> · '+esc(fmtDateShort(o.last.date))+who(o.last)+'</span></div>';
+  if(isTa&&o.ta)return '<div class="pk-lastn">'+ic('undo',16)+' <span>Last time: '+o.ta.txt+'</span></div>'; // v-EM: short, no date or TX name
+  if(!isTa&&o.last&&o.last.v)return '<div class="pk-lastn">'+ic('undo',16)+' <span>Last trial was <b>'+esc(o.last.v)+'</b></span></div>'; // v-EL: short, no date or TX name
   return '';
 }
 

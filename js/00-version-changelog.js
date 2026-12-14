@@ -1,8 +1,11 @@
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-12-14-EJ';
+const APP_VERSION='v2026-12-14-EM';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[
+  {version:'v2026-12-14-EM',date:'14 Dec 2026',added:'',improved:'The "Last time" note on a task-analysis target is now short and per step: it lists each prompted step with its prompt code (or P when no code was saved), for example "step 2 FP · step 5 M". The date and the TX name are gone from this note.',fixed:''},
+  {version:'v2026-12-14-EL',date:'14 Dec 2026',added:'',improved:'The Last trial note on a % correct target is now short: "Last trial was C" (or I, NR, P, or P with its code). The date and the TX name are gone from this note.',fixed:''},
+  {version:'v2026-12-14-EK',date:'14 Dec 2026',added:'',improved:'A target that records the First trial only no longer shows a Last trial box on the 1:1 Session screen. The Last trial (for fading prompts) stays only on % correct targets, next to the Correct / Total boxes. Results already saved are not touched.',fixed:''},
   {version:'v2026-12-14-EJ',date:'14 Dec 2026',added:'',improved:'The pick sheet (the pop-up that opens when you tap a C / I / NR or Prompt box) now opens in the middle of the screen on tablets and computers. On phones it stays at the bottom, within thumb reach. Look only: nothing that is saved changed.',fixed:''},
   {version:'v2026-12-14-EI',date:'14 Dec 2026',added:'',improved:'The 1:1 archive and the 1:1 Clean up now count a session recorded at school that holds lesson data as a 1:1 session, the same way the Program Checklist does. Before, those older sessions showed on the checklist but were left out of the 1:1 archive, so Clean up could never remove them and the archive pop-up could say 0 sessions. Sessions with no lesson data, and School Shadow sessions, still belong to the School Shadow archive. The archive pop-up now also says how many sessions of the other kind fall in the dates, and warns when this client has sessions but none inside the dates.',fixed:''},
   {version:'v2026-12-14-EH',date:'14 Dec 2026',added:'',improved:'Clean up: when records stay because they were "changed or added after the archive was made", the pop-up now adds a Detail line that says what differs (counts and field names only, no client data): sessions, behavior logs, ABC, school days, notes and first-trial results.',fixed:''},

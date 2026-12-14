@@ -130,16 +130,17 @@ function renderTargetSessionEntry(lesson,sd,target){
   if(target.dataType!=='checklist'){html+='<button type="button" class="btn btn-xs btn-outline no-print tg-gb" onclick="toggleSessionGraph(\''+graphId+'\',\''+lesson.id+'\',\''+sd.id+'\',\''+target.id+'\')">'+ic('chart-line',16)+' Graph</button>';}
   html+='</div>';
   if(target.note)html+='<div class="tg-note">'+ic('pin',16)+' <span>'+esc(target.note)+'</span></div>';
-  if(target.dataType==='percent'||target.dataType==='checklist')html+=_pkLastNote(target.id,false);
+  if(target.dataType==='percent')html+=_pkLastNote(target.id,false); // v-EK: last trial notes only for % correct
   else if(target.dataType==='ta')html+=_pkLastNote(target.id,true);
 
   // expandable graph
   if(target.dataType!=='checklist'){html+='<div id="'+graphId+'" class="session-graph-wrap hidden"><div class="chart-wrap" style="height:150px"><canvas id="c_'+graphId+'"></canvas></div></div>';}
 
   // First trial (for mastery) + last trial (for fading prompts): two pairs of the same two boxes
+  // v-EK: the Last trial pair is only for % correct targets; a First-trial target has the first trial only
   const _trialPairs=function(){
     return '<div class="pk-sec"><div class="pk-lab">First trial <i>for mastery</i></div>'+_pkPair('ft_'+id,'',target.name+' · first trial',true)+'</div>'
-      +'<div class="pk-sec"><div class="pk-lab">Last trial <i>for fading prompts</i><button type="button" class="pk-same no-print" onclick="_pkSame(\''+id+'\')">Same as first</button></div>'+_pkPair('lt_'+id,'',target.name+' · last trial',true)+'</div>';
+      +(target.dataType==='percent'?'<div class="pk-sec"><div class="pk-lab">Last trial <i>for fading prompts</i><button type="button" class="pk-same no-print" onclick="_pkSame(\''+id+'\')">Same as first</button></div>'+_pkPair('lt_'+id,'',target.name+' · last trial',true)+'</div>':'');
   };
   let _hist='';
 
@@ -367,7 +368,7 @@ function _sessCoverage(){
         else if(t.dataType==='rating'){has=!!document.querySelector('.cpi-btn[data-id="rt_'+id+'"].rating-sel');}
         else if(t.dataType==='tally'){var te=document.getElementById('tally_'+id);has=!!(te&&!isNaN(parseInt(te.value.trim())));}
         else if(t.dataType==='ta'){has=!!document.querySelector('.pk-pair[id^="pk_ta_'+id+'_"]:not([data-pkv=""])');} // v-EF: any step picked
-        else if(t.dataType==='checklist'){has=!!(_pkGet('ft_'+id)||_pkGet('lt_'+id));} // v-EF: first OR last trial picked (saveSession saves both)
+        else if(t.dataType==='checklist'){has=!!_pkGet('ft_'+id);} // v-EK: first trial only (the last trial belongs to % correct targets)
         if(has)ld++;
       });});
     } else if(l.phase==='dt'&&l.teachingStyle==='DTT'){

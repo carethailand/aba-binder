@@ -303,7 +303,7 @@ async function saveSession(){
             if(_ftPk.pc)entry.firstPrompt=_ftPk.pc; // prompted: stored as P + the short code
             if(target.dataType==='checklist')entry._skipped=false; // FT is the only data needed
           }
-          if(_ltPk.r){
+          if(_ltPk.r&&target.dataType==='percent'){ // v-EK: last trial only on % correct targets
             entry.lastTrial=_ltPk.r;
             if(_ltPk.nr)entry.lastNR=true;
             if(_ltPk.pc)entry.lastPrompt=_ltPk.pc;
