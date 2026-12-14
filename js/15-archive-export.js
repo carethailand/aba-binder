@@ -117,7 +117,7 @@ function showCleanUpFile(cid,scope){
   scope=scope==='school'?'school':'oneone';
   if(!['supervisor','director','admin'].includes(currentUser.role)){toast('Only supervisors, directors, and admins can clean up.','error');return;}
   modal('<div><h3 style="margin-bottom:10px">🧹 Clean up '+(scope==='school'?'School Shadow':'1:1 data')+' from an archive file</h3>'+_arcPcNote()
-    +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Choose the '+(scope==='school'?'School Shadow':'1:1')+' archive file you made earlier and have opened and checked (the .html file). You will see what would be removed before anything happens. Only records that are in the file, and unchanged since, can be removed. The last days always stay.</p>'
+    +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Choose the '+(scope==='school'?'School Shadow':'1:1')+' archive file you made earlier and have opened and checked (the .html file). You will see what would be removed before anything happens. Only records and notes that are in the file, and unchanged since, can be removed. The last days and the newest 2 notes of every notes list always stay.</p>'
     +'<input type="file" id="arc-cfile" accept=".html,.htm,.json" onchange="_arcCleanFile(this,\''+(cid||'')+'\',\''+scope+'\')">'
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
@@ -155,9 +155,10 @@ async function _arcCleanPlanFile(F,cid,fname,scope){
   const logEq=eqDays(fs.log,ns.log),netEq=eqDays(fs.netLog,ns.netLog);
   const changedDays=(Object.keys(fs.log||{}).filter(function(d){return d>=F.fromDate&&d<=F.toDate;}).length-Object.keys(logEq).filter(function(d){return d>=F.fromDate&&d<=F.toDate;}).length)
     +(Object.keys(fs.netLog||{}).filter(function(d){return d>=F.fromDate&&d<=F.toDate;}).length-Object.keys(netEq).filter(function(d){return d>=F.fromDate&&d<=F.toDate;}).length);
-  D.client={id:F.client.id,schoolShadow:{log:logEq,netLog:netEq}};
+  D.client={id:F.client.id,schoolShadow:{log:logEq,netLog:netEq}};   // (notes are planned separately in D.noteRem)
   D.lessons=N.lessons;   // the mastery rule that decides how many last days stay is read from the lessons as they are now
-  D.file=fname;D.changed=changed+changedDays;
+  D.noteRem=_arcNotePlan(F,N,F.scope,F.fromDate,F.toDate);
+  D.file=fname;D.changed=changed+changedDays+(D.noteRem.changed||0);
   _arcPending=D;_arcCleanAsk();
 }
 
@@ -166,6 +167,64 @@ async function _arcCleanPlanFile(F,cid,fname,scope){
 // (the mastery check needs the last N sessions). Counted by DAY, not per target.
 function _arcKeepN(D){var n=5;(D.lessons||[]).forEach(function(l){var x=parseInt(l&&l.masteryRule&&l.masteryRule.sessions,10);if(x>n)n=x;});return n;}
 function _arcLastDates(dates,K){var u=Array.from(new Set(dates.filter(Boolean))).sort();return u.slice(Math.max(0,u.length-K));}
+// v-ED: NOTES. Clean up also removes old notes, but every notes list keeps its newest _ARC_NOTE_KEEP (2) notes, so there are always some on screen.
+// A "list" is one Sup Notes / Team Notes / Behavior notes list, one lesson's supervisor notes, one SD's notes (1:1 clean-up), or the School notes,
+// the recommendations, the notes of ONE subject, the notes of ONE school target (School Shadow clean-up). A note can go only if: it is dated inside the archive
+// dates, it is in the archive file AND exactly the same in the database now (not edited since), and it is not among the newest 2 of its list now (all dates).
+// Notes are matched by their full content, so old notes without an id work too. Notes outside the dates, newer notes and the newest 2 always stay.
+const _ARC_NOTE_KEEP=2;
+function _arcNoteLists(client,lessons,scope){
+  const out=[],cl=client||{};
+  const mapList=function(m){if(!m||typeof m!=='object')return [];if(Array.isArray(m))return m.filter(Boolean);return Object.keys(m).map(function(k){return {k:k,n:m[k]};}).filter(function(x){return x.n&&typeof x.n==='object';});};
+  const arr=function(a){return Array.isArray(a)?a.filter(function(x){return x&&typeof x==='object';}):[];};
+  if(scope==='oneone'){
+    out.push({key:'gen',label:'Sup Notes',items:arr(cl.notes).map(function(n){return {n:n};})});
+    out.push({key:'comm',label:'Team Notes',items:arr(cl.commNotes).map(function(n){return {n:n};})});
+    out.push({key:'beh',label:'Behavior notes',items:arr(cl.behaviorNotes).map(function(n){return {n:n};})});
+    (lessons||[]).forEach(function(l){
+      out.push({key:'lsn',lid:l.id,label:'Lesson notes',items:arr(l.supNotes).map(function(n){return {n:n};})});
+      (l.sds||[]).forEach(function(sd){out.push({key:'sd',lid:l.id,sid:sd.id,label:'SD notes',items:arr(sd.notes).map(function(n){return {n:n};})});});
+    });
+  }else{
+    const ss=(cl.schoolShadow&&typeof cl.schoolShadow==='object')?cl.schoolShadow:{};
+    out.push({key:'ssn',label:'School notes',items:arr(ss.notes).map(function(n){return {n:n};})});
+    out.push({key:'ssr',label:'Recommendations',items:mapList(ss.recs).map(function(x){return {n:x.n,k:x.k};})});
+    const bySubj={};mapList(ss.snotes).forEach(function(x){const g=String(x.n.subj||'');(bySubj[g]=bySubj[g]||[]).push({n:x.n,k:x.k});});
+    Object.keys(bySubj).forEach(function(g){out.push({key:'sss',grp:g,label:'Subject notes',items:bySubj[g]});});
+    const byT={};mapList(ss.tnotes).forEach(function(x){const g=(x.n.scope||'school')+':'+String(x.n.tid||'');(byT[g]=byT[g]||[]).push({n:x.n,k:x.k});});
+    Object.keys(byT).forEach(function(g){out.push({key:'sst',grp:g,label:'Target notes',items:byT[g]});});
+  }
+  return out;
+}
+function _arcNoteListId(L){return [L.key,L.lid||'',L.sid||'',L.grp||''].join('|');}
+// newest first: date, then saved time, then position in the list (later = newer)
+function _arcNoteOrder(items){
+  return items.map(function(x,i){return {x:x,i:i};}).sort(function(a,b){
+    const da=String(a.x.n.date||'').slice(0,10),db=String(b.x.n.date||'').slice(0,10);
+    if(da!==db)return da<db?1:-1;
+    const ca=String(a.x.n.createdAt||''),cb=String(b.x.n.createdAt||'');
+    if(ca!==cb)return ca<cb?1:-1;
+    return b.i-a.i;}).map(function(o){return o.x;});
+}
+// F = the file's record, N = the same client read again now, from/to = archive dates. Returns {total, lists:[{key,lid,sid,grp,go:[{n,k}]}]}
+function _arcNotePlan(F,N,scope,from,to){
+  const same=function(a,b){try{return JSON.stringify(a)===JSON.stringify(b);}catch(e){return false;}};
+  const fl={};_arcNoteLists(F.client,F.lessons,scope).forEach(function(L){fl[_arcNoteListId(L)]=L;});
+  const lists=[];let total=0,changed=0;
+  _arcNoteLists(N.client,N.lessons,scope).forEach(function(L){
+    const ordered=_arcNoteOrder(L.items),older=ordered.slice(_ARC_NOTE_KEEP),FL=fl[_arcNoteListId(L)];
+    if(!FL||!older.length)return;
+    const go=older.filter(function(x){
+      const d=String(x.n.date||'').slice(0,10);if(!d||d<from||d>to)return false;
+      if(FL.items.some(function(y){return same(y.n,x.n);}))return true;
+      changed++;return false;   // in the dates and old enough, but edited or added after the archive file was made: it stays
+    });
+    if(go.length){lists.push({key:L.key,lid:L.lid,sid:L.sid,grp:L.grp,label:L.label,go:go});total+=go.length;}
+  });
+  return {total:total,lists:lists,changed:changed};
+}
+// remove the planned notes from one list (matched by full content, first match each); true if at least one was found
+function _arcNoteCut(list,go){let any=false;go.forEach(function(x){const j=JSON.stringify(x.n),i=list.findIndex(function(y){return JSON.stringify(y)===j;});if(i>=0){list.splice(i,1);any=true;}});return any;}
 // Only rows that are IN the archive file (D) can ever be removed. Returns the rows / days to remove and the days that stay.
 function _arcPlan(D){
   const K=_arcKeepN(D),sch=D.scope==='school',ss=(D.client&&D.client.schoolShadow)||{};
@@ -181,7 +240,8 @@ function _arcPlan(D){
   const aKeep={};_arcLastDates(D.abc.map(dd),K).forEach(function(d){aKeep[d]=1;});
   const remA=D.abc.filter(function(x){return !aKeep[dd(x)];});
   const remLog=logDays.filter(function(d){return !keep[d];}),remNet=netDays.filter(function(d){return !keep[d];});
-  return {K:K,kept:kept,keep:keep,remS:remS,remB:remB,remA:remA,remLog:remLog,remNet:remNet,total:remS.length+remB.length+remA.length+remLog.length+remNet.length};
+  const nN=(D.noteRem&&D.noteRem.total)||0;
+  return {K:K,kept:kept,keep:keep,remS:remS,remB:remB,remA:remA,remLog:remLog,remNet:remNet,remN:nN,total:remS.length+remB.length+remA.length+remLog.length+remNet.length+nN};
 }
 function _arcCleanAsk(){
   const D=_arcPending;if(!D){closeModal();return;}
@@ -196,12 +256,13 @@ function _arcCleanAsk(){
   if(P.remA.length)rm.push(P.remA.length+(sch?' School ':' ')+'ABC entr'+(P.remA.length===1?'y':'ies'));
   if(P.remLog.length)rm.push(P.remLog.length+' school day'+(P.remLog.length===1?'':'s')+' of grid boxes');
   if(P.remNet.length)rm.push(P.remNet.length+' day'+(P.remNet.length===1?'':'s')+' of NET numbers');
+  if(P.remN)rm.push(P.remN+' older note'+(P.remN===1?'':'s'));
   const inp='style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem;width:100%"';
   modal('<div style="max-width:480px"><h3 style="margin-bottom:10px;color:#a3392b">Clean up the binder?</h3>'+_arcPcNote()
     +'<p style="font-size:.88rem;margin-bottom:8px">This removes <strong>'+rm.join(', ')+'</strong> ('+esc(D.from)+' to '+esc(D.to)+') from the database, for everyone. Everything removed is in the archive file. <strong>It cannot be undone.</strong></p>'
     +'<p style="font-size:.82rem;margin-bottom:6px">These days stay, so graphs and history carry on: <strong>'+(P.kept.length?P.kept.slice().reverse().map(fd).join(', '):'none')+'</strong> (the last '+P.K+(P.K>5?', because a lesson needs '+P.K+' sessions in a row':'')+').</p>'
-    +(D.changed?'<p style="font-size:.82rem;margin-bottom:6px;color:#8a6410">'+D.changed+' record'+(D.changed===1?'':'s')+' (or school day'+(D.changed===1?'':'s')+') '+(D.changed===1?'was':'were')+' changed after the archive file was made. '+(D.changed===1?'It stays':'They stay')+' in the binder; make a new archive to include '+(D.changed===1?'it':'them')+'.</p>':'')
-    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Always stays: case info, lessons, SD and targets (also mastered and on hold), BIP plans'+(sch?', the timetable and School targets':'')+' and every note.</p>'
+    +(D.changed?'<p style="font-size:.82rem;margin-bottom:6px;color:#8a6410">'+D.changed+' record'+(D.changed===1?'':'s')+', note'+(D.changed===1?'':'s')+' or school day'+(D.changed===1?'':'s')+' '+(D.changed===1?'was':'were')+' changed or added after the archive file was made. '+(D.changed===1?'It stays':'They stay')+' in the binder; make a new archive to include '+(D.changed===1?'it':'them')+'.</p>':'')
+    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Always stays: case info, lessons, SD and targets (also mastered and on hold), BIP plans'+(sch?', the timetable and School targets':'')+', the newest '+_ARC_NOTE_KEEP+' notes of every notes list, and every note dated outside these dates.</p>'
     +(sch?'<div style="background:#f5f6f8;border:1px solid #e6e9ee;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:.84rem">'
       +'<div style="font-weight:700;margin-bottom:4px">What happens next?</div>'
       +'<label style="display:block;margin-bottom:4px"><input type="radio" name="arc-next" value="same" checked> Continue with the same schedule (next term of this academic year)</label>'
@@ -235,13 +296,18 @@ async function _arcCleanRun(){
     // 2) School only: the school days (grid + NET) leave the client record through the normal merged save, together with the term record.
     var gridBad=0,gridState='';
     if(sch&&c.schoolShadow&&typeof c.schoolShadow==='object'){
-      const ss=c.schoolShadow,snap=JSON.stringify({log:ss.log||{},netLog:ss.netLog||{},years:ss.years||null});
+      const ss=c.schoolShadow,snap=JSON.stringify({log:ss.log||{},netLog:ss.netLog||{},years:ss.years||null,notes:ss.notes||[],recs:ss.recs||null,snotes:ss.snotes||null,tnotes:ss.tnotes||null});
       const nS=Object.keys(kS).length,nB=Object.keys(kB).length,nA=Object.keys(kA).length;
       if(!ss.log)ss.log={};if(!ss.netLog)ss.netLog={};
       P.remLog.forEach(function(d){delete ss.log[d];});P.remNet.forEach(function(d){delete ss.netLog[d];});
+      // v-ED: old School Shadow notes leave in the SAME merged save (the newest 2 of each list stay); a real delete survives the merge
+      (D.noteRem&&D.noteRem.lists||[]).forEach(function(L){
+        if(L.key==='ssn'){const j=L.go.map(function(x){return JSON.stringify(x.n);});ss.notes=(ss.notes||[]).filter(function(n){const i=j.indexOf(JSON.stringify(n));if(i>=0){j[i]=null;return false;}return true;});}
+        else{const m=L.key==='ssr'?ss.recs:L.key==='sss'?ss.snotes:ss.tnotes;if(m)L.go.forEach(function(x){if(x.k!=null&&m[x.k]&&JSON.stringify(m[x.k])===JSON.stringify(x.n))delete m[x.k];});}
+      });
       const yid='yr-'+D.toDate+'-'+String(uid()).slice(-5);
       const rec={id:yid,name:name,kind:'term',from:D.from,to:D.to,at:new Date().toISOString(),by:currentUser.name,byId:currentUser.id,file:D.file||'',
-        days:P.remLog.length,netDays:P.remNet.length,sessions:nS,behaviors:nB,abc:nA,kept:P.kept.slice(),next:next};
+        days:P.remLog.length,netDays:P.remNet.length,sessions:nS,behaviors:nB,abc:nA,notes:P.remN||0,kept:P.kept.slice(),next:next};
       if(next==='new'){
         // the old timetable travels with the days that stay (read by _ssTT); the live timetable is simply left as the starting copy
         rec.tt={slots:JSON.parse(JSON.stringify(ss.slots||[])),grid:JSON.parse(JSON.stringify(ss.grid||{}))};rec.checked=false;
@@ -250,13 +316,28 @@ async function _arcCleanRun(){
       ss.years=Object.assign({},ss.years||{});ss.years[yid]=rec;
       var ok=false;try{ok=(await sbSaveClient(c))===true;}catch(e){ok=false;}
       if(!ok){
-        const old=JSON.parse(snap);ss.log=old.log;ss.netLog=old.netLog;if(old.years)ss.years=old.years;else delete ss.years;
+        const old=JSON.parse(snap);ss.log=old.log;ss.netLog=old.netLog;if(old.years)ss.years=old.years;else delete ss.years;ss.notes=old.notes;['recs','snotes','tnotes'].forEach(function(k){if(old[k])ss[k]=old[k];else delete ss[k];});
         gridState='failed';
       }else{
         // check against the database: days that came back (someone recorded or edited them meanwhile) are reported, never hidden
         try{const fr=await sbFetch('clients','GET',null,'select=*&id=eq.'+encodeURIComponent(c.id));
           if(Array.isArray(fr)&&fr.length){const sv=(rowToClient(fr[0]).schoolShadow)||{};gridBad=P.remLog.filter(function(d){return (sv.log||{})[d];}).length+P.remNet.filter(function(d){return (sv.netLog||{})[d];}).length;}
           else gridState='unchecked';}catch(e){gridState='unchecked';}
+      }
+    }
+    // v-ED: 1:1 notes. Each list is changed on a FRESH copy read from the database (the same safe path as deleting one note by hand: _clientListEdit / _lessonNoteEdit),
+    // so a note added by someone else a moment ago is never lost. The newest 2 of each list stay.
+    var noteFail=0;
+    if(!sch&&D.noteRem&&D.noteRem.lists){
+      for(const L of D.noteRem.lists){
+        const fn=function(list){return _arcNoteCut(list,L.go);};
+        let res='fail';
+        try{
+          if(L.key==='gen'||L.key==='comm'||L.key==='beh')res=await _clientListEdit(c.id,{gen:'notes',comm:'commNotes',beh:'behaviorNotes'}[L.key],fn);
+          else if(L.key==='lsn')res=await _lessonNoteEdit({kind:'lsn',ctx:{lid:L.lid}},fn);
+          else if(L.key==='sd')res=await _lessonNoteEdit({kind:'sd',ctx:{lid:L.lid,sid:L.sid}},fn);
+        }catch(e){res='fail';}
+        if(res==='fail')noteFail+=L.go.length;
       }
     }
     // v-EC: ask the database again. A delete that was answered OK but removed nothing must never be reported as done.
@@ -266,12 +347,26 @@ async function _arcCleanRun(){
       if(vr.some(function(a){return !Array.isArray(a);}))verifyFail=true;
       else{const have={};vr.forEach(function(a){a.forEach(function(r){have[r.id]=1;});});[kS,kB,kA].forEach(function(m){Object.keys(m).forEach(function(i){if(have[i])stillN++;});});}
     }catch(e){verifyFail=true;}
+    // v-ED: read the client and lessons again and count planned notes that are still there
+    var noteStill=0;
+    if(D.noteRem&&D.noteRem.total){
+      try{
+        const cr=await sbFetch('clients','GET',null,'select=*&id=eq.'+encodeURIComponent(D.client.id));
+        const lr=sch?[]:await sbFetch('lessons','GET',null,'select=*&client_id=eq.'+encodeURIComponent(D.client.id));
+        if(!Array.isArray(cr)||!cr.length||!Array.isArray(lr))verifyFail=true;
+        else{
+          const cur={};_arcNoteLists(rowToClient(cr[0]),lr.map(rowToLesson),D.scope).forEach(function(L){cur[_arcNoteListId(L)]=L;});
+          D.noteRem.lists.forEach(function(L){const CL=cur[_arcNoteListId(L)];if(!CL)return;
+            L.go.forEach(function(x){const j=JSON.stringify(x.n);if(CL.items.some(function(y){return JSON.stringify(y.n)===j;}))noteStill++;});});
+        }
+      }catch(e){verifyFail=true;}
+    }
     const tot=Object.keys(kS).length+Object.keys(kB).length+Object.keys(kA).length-stillN;
-    if(bad||gridState==='failed'||gridBad||stillN||verifyFail){
-      toast('⚠ Clean-up only partly done: '+(bad?bad+' record'+(bad>1?'s':'')+' could not be removed. ':'')+(gridState==='failed'?'The School days could not be removed (connection), nothing was changed there. ':'')+(gridBad?gridBad+' school day'+(gridBad>1?'s':'')+' came back or could not be removed. ':'')+(stillN?stillN+' record'+(stillN>1?'s are':' is')+' STILL in the database although the delete was accepted (it was not removed). ':'')+(verifyFail?'The check afterwards could not read the database, so please reload and look. ':'')+'Your archive file is safe and complete. Please reload, then use Clean up from an archive file again with the same file to finish.','error',14000);
+    if(bad||gridState==='failed'||gridBad||stillN||verifyFail||noteStill||noteFail){
+      toast('⚠ Clean-up only partly done: '+(bad?bad+' record'+(bad>1?'s':'')+' could not be removed. ':'')+(gridState==='failed'?'The School days could not be removed (connection), nothing was changed there. ':'')+(gridBad?gridBad+' school day'+(gridBad>1?'s':'')+' came back or could not be removed. ':'')+(stillN?stillN+' record'+(stillN>1?'s are':' is')+' STILL in the database although the delete was accepted (it was not removed). ':'')+(noteStill||noteFail?(noteStill||noteFail)+' old note'+((noteStill||noteFail)>1?'s were':' was')+' NOT removed. ':'')+(verifyFail?'The check afterwards could not read the database, so please reload and look. ':'')+'Your archive file is safe and complete. Please reload, then use Clean up from an archive file again with the same file to finish.','error',14000);
     }else{
       try{showSaveStatus('saved','Clean-up done ✓');}catch(e){}
-      toast('✓ Clean-up done: '+tot+' record'+(tot===1?'':'s')+(sch?' and '+(P.remLog.length+P.remNet.length)+' day-entr'+((P.remLog.length+P.remNet.length)===1?'y':'ies')+' of grid / NET':'')+' removed. The last '+P.K+' day'+(P.K===1?'':'s')+' stay.'+(sch&&next==='new'?' New academic year: please check the timetable.':''),'success',9000);
+      toast('✓ Clean-up done: '+tot+' record'+(tot===1?'':'s')+(P.remN?' and '+P.remN+' old note'+(P.remN===1?'':'s'):'')+(sch?' and '+(P.remLog.length+P.remNet.length)+' day-entr'+((P.remLog.length+P.remNet.length)===1?'y':'ies')+' of grid / NET':'')+' removed. The last '+P.K+' day'+(P.K===1?'':'s')+' stay.'+(sch&&next==='new'?' New academic year: please check the timetable.':''),'success',9000);
     }
   }finally{_arcBusy=false;}
   render();

@@ -51,6 +51,11 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_arcLoadPlan` | js/15-archive-export.js |
 | `_arcLoadRun` | js/15-archive-export.js |
 | `_arcLoadStop` | js/15-archive-export.js |
+| `_arcNoteCut` | js/15-archive-export.js |
+| `_arcNotePlan` | js/15-archive-export.js |
+| `_arcNoteOrder` | js/15-archive-export.js |
+| `_arcNoteLists` | js/15-archive-export.js |
+| `_arcNoteListId` | js/15-archive-export.js |
 | `_arcParse` | js/15-archive-export.js |
 | `_arcPcNote` | js/15-archive-export.js |
 | `showLoadArchive` | js/15-archive-export.js |
