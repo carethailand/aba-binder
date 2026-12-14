@@ -412,14 +412,15 @@ function _drSsData(ss,D,from,lbl){
     html+='<div class="lesson-title">School target data: '+esc(t.name)+'</div><div class="ldet">'+ti+'</div>';
   });
   (ss.net||[]).forEach(function(nn){
-    var pts=Object.keys(netLog).filter(function(d){return d>=from&&d<=D;}).sort().map(function(d){var x=(netLog[d].data||{})[nn.id];return (x&&x.pct!=null)?{date:d,y:x.pct}:null;}).filter(Boolean);
-    var td=netLog[D]&&(netLog[D].data||{})[nn.id];
-    if(!td&&!pts.length&&(nn.status||'active')!=='active')return;
+    // v-EB: NET is one data point per session (_ssNetGraph / _ssNetPts, js/70): two sessions on one day = two dots
+    var pts=_ssNetGraph(netLog,nn.id,from,D).map(function(q){return {date:q.date,y:q.y};});
+    var tdp=_ssNetPts(netLog[D],nn.id);
+    if(!tdp.length&&!pts.length&&(nn.status||'active')!=='active')return;
     var ni=nn.sd?'<p style="color:#6b7280">SD: '+esc(nn.sd)+(nn.r?' · R: '+esc(nn.r):'')+'</p>':'';
-    if(td&&td.pct!=null)ni+='<p><strong>Today:</strong> '+td.c+' of '+td.t+' correct ('+td.pct+'%)'+(netLog[D].tx?' · recorded by '+esc(netLog[D].tx):'')+'</p>';
-    else{var pv=Object.keys(netLog).filter(function(d){var x=(netLog[d].data||{})[nn.id];return d<D&&x&&x.pct!=null;}).sort().pop();
-      ni+='<p style="color:#6b7280"><strong>Today:</strong> no data'+(pv?' · last recorded '+_drFmtD(pv)+' ('+netLog[pv].data[nn.id].pct+'%)':' · nothing recorded yet')+'</p>';}
-    if(pts.length)ni+='<p style="margin-top:6px"><strong>'+esc(lbl)+':</strong> '+pts.length+' day'+(pts.length!==1?'s':'')+' · average '+Math.round(pts.reduce(function(a,p){return a+p.y;},0)/pts.length)+'%</p>'+_svgChart(pts,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:80,color:'#1f8ec4'});
+    if(tdp.length)tdp.forEach(function(q,qi){ni+='<p><strong>Today'+(tdp.length>1?' ('+(qi+1)+' of '+tdp.length+')':'')+':</strong> '+q.c+' of '+q.t+' correct ('+q.pct+'%)'+(q.tx?' · recorded by '+esc(q.tx):'')+'</p>';});
+    else{var pv=Object.keys(netLog).filter(function(d){return d<D&&_ssNetPts(netLog[d],nn.id).length;}).sort().pop();
+      ni+='<p style="color:#6b7280"><strong>Today:</strong> no data'+(pv?' · last recorded '+_drFmtD(pv)+' ('+_ssNetPts(netLog[pv],nn.id).slice(-1)[0].pct+'%)':' · nothing recorded yet')+'</p>';}
+    if(pts.length){var nDays=Object.keys(pts.reduce(function(o,q){o[q.date]=1;return o;},{})).length;ni+='<p style="margin-top:6px"><strong>'+esc(lbl)+':</strong> '+nDays+' day'+(nDays!==1?'s':'')+(pts.length!==nDays?' ('+pts.length+' sessions)':'')+' · average '+Math.round(pts.reduce(function(a,q){return a+q.y;},0)/pts.length)+'%</p>'+_svgChart(pts,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:80,color:'#1f8ec4'});}
     html+='<div class="lesson-title">NET data: '+esc(nn.name)+'</div><div class="ldet">'+ni+'</div>';
   });
   return html;

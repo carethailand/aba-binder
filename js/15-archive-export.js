@@ -402,8 +402,8 @@ function _arcViewer(D){
         by[tid].forEach(function(v){if(v==='C'){dc++;dop++;}else if(v==='P'||v==='-')dop++;else if(/^\d+$/.test(v||'')){dsm+=+v;dn++;}});
         if(isRt(t)){if(dn){p.sm+=dsm;p.n+=dn;p.days++;p.pts.push({d:d,l:FD(d),v:Math.round(dsm/dn*10)/10});}}
         else if(dop){p.c+=dc;p.op+=dop;p.days++;p.pts.push({d:d,l:FD(d),v:Math.round(dc/dop*100)});}});});
-    var perN={};nd.forEach(function(d){var data=(nl[d]||{}).data||{};Object.keys(data).forEach(function(id){var v=data[id]||{},p=perN[id]=perN[id]||{pts:[],c:0,t:0,days:0};
-      var pct=v.pct!=null?+v.pct:(v.t?Math.round(v.c/v.t*100):null);if(v.c!=null&&v.t){p.c+=+v.c;p.t+=+v.t;}if(pct!=null&&!isNaN(pct)){p.days++;p.pts.push({d:d,l:FD(d),v:pct});}});});
+    var perN={};nd.forEach(function(d){var data=(nl[d]||{}).data||{};Object.keys(data).forEach(function(id){var v0=data[id]||{},p=perN[id]=perN[id]||{pts:[],c:0,t:0,days:0},arr=(Array.isArray(v0.pts)&&v0.pts.length)?v0.pts:[v0],got=false;
+      arr.forEach(function(v){var pct=v.pct!=null?+v.pct:(v.t?Math.round(v.c/v.t*100):null);if(v.c!=null&&v.t){p.c+=+v.c;p.t+=+v.t;}if(pct!=null&&!isNaN(pct)){got=true;p.pts.push({d:d,l:FD(d),v:pct});}});if(got)p.days++;});});
     var people={};days.forEach(function(d){namesOf(log[d]).forEach(function(n){people[n]=1;});});nd.forEach(function(d){namesOf(nl[d]).forEach(function(n){people[n]=1;});});
 
     h+=box('Term summary',kv([['Term',FD(from)+' → '+FD(to)],['School days recorded',String(days.length)],['NET days recorded',String(nd.length)],['Recorded by',Object.keys(people).join(', ')]])
@@ -433,7 +433,7 @@ function _arcViewer(D){
       var who2=namesOf(e).join(' & '),ed=e.edBy?' · edited by '+E(e.edBy)+(isoDay(e.edAt)?' '+E(isoDay(e.edAt)):''):'';
       return '<details class="card"><summary><strong>'+E(FD(d))+'</strong> · school day'+(who2?' · '+E(who2):'')+ed+'</summary><div class="cb">'+(table(head,rows)||none('No boxes filled.'))+'</div></details>';}).join('');
 
-    if(nd.length)h+=box('NET records',table(['Date','Target','Correct','Trials','%','Recorded by'],[].concat.apply([],nd.slice().reverse().map(function(d){var x=nl[d]||{},data=x.data||{};return Object.keys(data).map(function(id){var v=data[id]||{};return [E(FD(d)),E(tn[id]||id),E(v.c!=null?v.c:''),E(v.t!=null?v.t:''),E(v.pct!=null?v.pct+'%':''),E(namesOf(x).join(' & ')+(x.edBy?' (edited by '+x.edBy+')':''))];});}))));
+    if(nd.length)h+=box('NET records',table(['Date','Target','Correct','Trials','%','Recorded by'],[].concat.apply([],nd.slice().reverse().map(function(d){var x=nl[d]||{},data=x.data||{};return [].concat.apply([],Object.keys(data).map(function(id){var v0=data[id]||{},arr=(Array.isArray(v0.pts)&&v0.pts.length)?v0.pts:[v0];return arr.map(function(v){return [E(FD(d)),E(tn[id]||id),E(v.c!=null?v.c:''),E(v.t!=null?v.t:''),E(v.pct!=null?v.pct+'%':''),E((v.tx?v.tx:namesOf(x).join(' & '))+(x.edBy?' (edited by '+x.edBy+')':''))];});}));}))));
     h+=box('School notes',noteList((ss.notes||[]).filter(function(n){return inP(n.date);})));
     h+=box('Recommendations',noteList(mapList(ss.recs).filter(function(n){return inP(n.date);})));
     var subj={};mapList(ss.obsSubj).forEach(function(s){subj[s.id]=s.name;});
@@ -516,7 +516,9 @@ function _arcCleanDay(e,f,yrs,d){
   Object.keys(src).forEach(function(k){
     if(_ARC_BADKEY[k]||k.length>120)return;const v=src[k];
     if(f==='cells'){if(typeof v==='string'&&v.length<=8)out[k]=v;}
-    else if(v&&typeof v==='object'){const n={};['c','t','pct'].forEach(function(q){if(typeof v[q]==='number'&&isFinite(v[q]))n[q]=v[q];});out[k]=n;}
+    else if(v&&typeof v==='object'){const n={};['c','t','pct'].forEach(function(q){if(typeof v[q]==='number'&&isFinite(v[q]))n[q]=v[q];});
+      if(Array.isArray(v.pts)){const pq=v.pts.filter(function(x){return x&&typeof x==='object'&&typeof x.pct==='number'&&isFinite(x.pct);}).slice(0,50).map(function(x){const r={};['c','t','pct'].forEach(function(z){if(typeof x[z]==='number'&&isFinite(x[z]))r[z]=x[z];});['sid','tx','ts'].forEach(function(z){if(typeof x[z]==='string')r[z]=x[z].slice(0,120);});return r;});if(pq.length)n.pts=pq;} // v-EB: one point per session
+      out[k]=n;}
   });
   o[f]=out;
   // a day of a term that moved to a new academic year reads the old timetable that term was recorded under

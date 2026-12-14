@@ -338,7 +338,7 @@ async function saveSession(){
   if(!_hasRealData&&(ss_save.setting||'therapy')!=='shadow'){
     if(!confirm('\u26A0 This session has NO data recorded yet.\n\nSave it empty anyway?\n\nTap Cancel to go back and enter data — nothing you typed will be lost.'))return;
   }
-  const newSess={id:uid(),clientId:selectedClientId,date,txId:currentUser.id,txName:currentUser.name,sessTime,sessType:ss_save.sessType||'overlap',setting:ss_save.setting||'therapy',parentNote:_pnVal,notes:txNotes,lessonData};
+  const newSess={id:(ss_save._sid||uid()),clientId:selectedClientId,date,txId:currentUser.id,txName:currentUser.name,sessTime,sessType:ss_save.sessType||'overlap',setting:ss_save.setting||'therapy',parentNote:_pnVal,notes:txNotes,lessonData};
   // Save to Supabase FIRST — only commit to local state if it succeeds
   toast('Saving session…');
   showSaveStatus('saving','Saving session...');
