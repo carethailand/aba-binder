@@ -375,6 +375,9 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
 .session-locked .unlock-exempt button{pointer-events:auto!important;opacity:1!important;}
 .session-locked .bip-tab-btn,.view-only-mode .bip-tab-btn,.session-locked .bip-seg-btn,.view-only-mode .bip-seg-btn,.session-locked .bip-ctx-b,.view-only-mode .bip-ctx-b{pointer-events:auto!important;opacity:1!important;}   /* v-DY: Log | Plan | Graphs and the 1:1 | School Shadow view switch only change what is SHOWN, so they work before a session starts */
 .session-locked .no-session-banner{display:flex;}
+/* v-EC: a pop-up that opened is meant to be used. Some tabs draw their own #modal-area inside the locked tab, which greyed out the REMOVE box (clean-up needed a visit started first). */
+.session-locked #modal-area input,.session-locked #modal-area textarea,.session-locked #modal-area select,.view-only-mode #modal-area input,.view-only-mode #modal-area textarea,.view-only-mode #modal-area select{pointer-events:auto!important;opacity:1!important;background:#fff;}
+.session-locked #modal-area button,.view-only-mode #modal-area button{pointer-events:auto!important;opacity:1!important;}
 .no-session-banner{display:none;align-items:center;gap:8px;background:#fbeecb;border:1px solid #f2b431;border-radius:8px;padding:8px 14px;margin-bottom:12px;font-size:.85rem;color:#8a6410;}
 
 /* ── Supervisor view-only on unassigned cases ── */

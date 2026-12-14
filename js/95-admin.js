@@ -30,6 +30,8 @@ function renderAdmin(){
     +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Select a client and date range to generate a read-only offline HTML archive. 1:1 data (by care period) and School Shadow (by school term) are archived separately. 💻 Please use a computer, not a phone.</p>'
     +'<button class="unlock-exempt btn btn-outline" onclick="showArchiveModal(\'oneone\')">📦 Archive 1:1 data…</button> '
     +'<button class="unlock-exempt btn btn-outline" onclick="showArchiveModal(\'school\')">🏫 Archive School Shadow…</button>'
+    +' <button class="unlock-exempt btn btn-outline" onclick="showCleanUpFile(null,\'oneone\')">🧹 Clean up 1:1 data from a file…</button>'
+    +' <button class="unlock-exempt btn btn-outline" onclick="showCleanUpFile(null,\'school\')">🧹 Clean up School Shadow from a file…</button>'
     +' <button class="unlock-exempt btn btn-outline" onclick="showLoadArchive()">📂 Load an archive back…</button>'
     +'</div>';
   return '<h2 style="margin-bottom:16px">⚙ Admin</h2>'+_asNav+(adminSection==='data'?_asData:adminSection==='cover'?_cvAdminHtml():_asStaff)+'<div id="modal-area"></div>';

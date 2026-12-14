@@ -37,6 +37,9 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_arcAfter` | js/15-archive-export.js |
 | `_arcCollect` | js/15-archive-export.js |
 | `_arcCleanAsk` | js/15-archive-export.js |
+| `_arcCleanFile` | js/15-archive-export.js |
+| `_arcCleanPlanFile` | js/15-archive-export.js |
+| `_arcCleanStop` | js/15-archive-export.js |
 | `_arcCleanRun` | js/15-archive-export.js |
 | `_arcIsSchool` | js/15-archive-export.js |
 | `_arcKeep` | js/15-archive-export.js |
@@ -480,6 +483,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `showAddLesson` | js/86-lesson-actions.js |
 | `showAddUserModal` | js/95-admin.js |
 | `showArchiveModal` | js/15-archive-export.js |
+| `showCleanUpFile` | js/15-archive-export.js |
 | `showChangePasswordModal` | js/95-admin.js |
 | `showMeetCriteria` | js/86-lesson-actions.js |
 | `showPasswordRecoveryModal` | js/10-data-layer.js |
