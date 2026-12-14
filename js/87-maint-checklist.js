@@ -67,7 +67,7 @@ function renderProgramChecklist(){
           if(ld.dtData){map[ld.lessonId]='ran';}
           else if(nonMaint.length>0){
             const allNA=nonMaint.every(function(t){return t.na;});
-            const hasRealData=nonMaint.some(function(t){return !t.na&&(t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null);});
+            const hasRealData=nonMaint.some(function(t){return !t.na&&(t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null||t.lastTrial!=null);});
             map[ld.lessonId]=allNA?'na':(hasRealData?'ran':'na');
           }
           if(map[ld.lessonId]!=='ran'&&_stimHasMarks(ld.stim))map[ld.lessonId]='ran';

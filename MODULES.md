@@ -43,6 +43,7 @@ To find a function: search `FUNCTIONS.md` (function -> file, in the repo), then 
 | `js/70-school-shadow.js` | School Shadow: setup, grid, ratings, NET, notes, **`_mergeSS` / `_ssMergeMap`** (used by the data layer), `_ssCanRecord` | School Shadow | HIGH |
 | `js/72-school-info.js` | School info tab | School Shadow | |
 | `js/80-session-entry.js` | Session entry screens per target type | Sessions & Lessons | |
+| `js/81-pick-sheet.js` | The ONE pick sheet and the recording values: codes list `_PK_PROMPTS`, `_pkParse` / `_pkVal` (pick value <-> stored C / I / NR / P + code), `_pkPair` boxes, `_pkGet` / `_pkSet`, Mark every empty step, Same as first, draft helpers, "last trial" notes, cheat-sheet. Screen state only, never saves | Sessions & Lessons | HIGH |
 | `js/82-save-mastery.js` | `saveSession`, mastery / criteria rules | Sessions & Lessons | HIGH |
 | `js/85-lessons-view.js` | Lessons list and cards, graphs on screen, **notes edit/delete (`_noteApply`, `_clientListEdit`, `_lessonNoteEdit`)** | Sessions & Lessons | HIGH |
 | `js/86-lesson-actions.js` | Add / edit / delete lessons, SDs, targets | Sessions & Lessons | |
@@ -74,7 +75,7 @@ test kit, and never change these as a side effect of another job.
 | If you changed | Test in the test kit (`await KIT.smoke()` first, then) |
 |---|---|
 | 05, 10, 15 | Save a note, a session and a BIP; simulate a failure (`KIT.failNext('clients',5)`) and check nothing is written; logout warning; Full Export |
-| 20, 80, 82 | Start, record, End & Save a 1:1 session; edit last session; mastery after 3 sessions |
+| 20, 80, 81, 82 | Start, record, End & Save a 1:1 session; edit last session; mastery after 3 sessions; NR / prompt code / last trial saved and shown in History, Day report and the archive file; failed save (`KIT.failNext('sessions',8)`) keeps everything on screen |
 | 30, 40 | Supervision visit; Day report and Finish & Preview print preview |
 | 32, 90, 92 | Add/delete a break and see it on graphs; log BIP (therapist and visit with hours) |
 | 50, 52, 55, 95 | Log in as each role (`director@kit.test`, `supervisor@kit.test`, `senior@kit.test`, `junior@kit.test`, `qcd@kit.test`, `admin@kit.test`); view-only rules; cover day |

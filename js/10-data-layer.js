@@ -285,7 +285,7 @@ function reconcileFirstTrialData(onlyClientId){
         const t=byTarget[te.targetId];if(!t)return;
         if(!t.firstTrialData)t.firstTrialData=[];
         const dup=t.firstTrialData.some(function(f){return f.date===s.date&&f.txId===s.txId;});
-        if(!dup){t.firstTrialData.push({date:s.date,result:te.firstTrial,txId:s.txId,txName:s.txName});healed++;}
+        if(!dup){const _fi={date:s.date,result:te.firstTrial,txId:s.txId,txName:s.txName};if(te.firstNR)_fi.nr=true;if(te.firstPrompt)_fi.pc=te.firstPrompt;t.firstTrialData.push(_fi);healed++;} // v-EF: NR tag + prompt code travel with the point
       });
     });
   });

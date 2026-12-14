@@ -334,26 +334,23 @@ function _doEditSession(sess){
         } else if(te.dataType==='tally'){
           inputHtml='<input type="number" class="se-tally" data-lid="'+_lid+'" data-tid="'+te.targetId+'" min="0" style="width:70px" value="'+(te.count!=null?te.count:'')+'">';
         } else if(te.dataType==='checklist'){
-          inputHtml='<label style="font-size:.82rem">First trial: <select class="se-ft" data-lid="'+_lid+'" data-tid="'+te.targetId+'"><option value="">—</option><option value="C"'+(te.firstTrial==='C'?' selected':'')+'>C</option><option value="P"'+(te.firstTrial==='P'?' selected':'')+'>P</option><option value="I"'+(te.firstTrial==='I'?' selected':'')+'>I</option><option value="N/A"'+(te.firstTrial==='N/A'?' selected':'')+'>N/A</option></select></label>';
+          inputHtml=_seTrialPairs(_lid,te,tName);
         } else if(te.dataType==='ta'){
           const stepRows=(te.steps||[]).map(function(st,si){
             if(st.mastered)return'<div style="font-size:.75rem;color:#4fa14a">✓ '+esc(st.step||'Step '+(si+1))+'</div>';
-            const res=st.result||'';
+            // v-EF: the same pick pair as the Session screen (C / I / NR or a prompt code)
             return'<div style="font-size:.78rem;display:flex;align-items:center;gap:6px;margin:2px 0">'
               +'<span style="flex:1">'+esc(st.step||'Step '+(si+1))+'</span>'
-              +'<select class="se-ta-step" data-lid="'+_lid+'" data-tid="'+te.targetId+'" data-si="'+si+'">'
-              +'<option value="">—</option>'
-              +'<option value="+"'+(res==='+'?' selected':'')+'>+</option>'
-              +'<option value="P"'+(res==='P'?' selected':'')+'>P</option>'
-              +'<option value="-"'+(res==='-'?' selected':'')+'>−</option>'
-              +'</select>'
+              +_pkPair('e_ta_'+_lid+'_'+te.targetId+'_'+si,_pkVal(st.result,st.nr,st.pc),(si+1)+'. '+(st.step||'Step '+(si+1)))
               +'</div>';
           }).join('');
           inputHtml='<div style="margin-top:4px">'+stepRows+'</div>';
         }
         let ftHtml='';
-        if(te.dataType==='percent'||te.dataType==='ta'){
-          ftHtml='<label style="font-size:.75rem;margin-left:12px">1st trial: <select class="se-ft" data-lid="'+_lid+'" data-tid="'+te.targetId+'"><option value="">—</option><option value="+"'+(te.firstTrial==='+'?' selected':'')+'>+</option><option value="P"'+(te.firstTrial==='P'?' selected':'')+'>P</option><option value="-"'+(te.firstTrial==='-'?' selected':'')+'>−</option></select></label>';
+        if(te.dataType==='percent'){
+          ftHtml=_seTrialPairs(_lid,te,tName); // v-EF: first + last trial (before, a saved C showed as blank here and Save changes could drop it)
+        } else if(te.dataType==='ta'){
+          ftHtml='<label style="font-size:.75rem;margin-left:12px">1st trial: <select class="se-ft" data-lid="'+_lid+'" data-tid="'+te.targetId+'"><option value="">—</option><option value="+"'+(_pkVal(te.firstTrial)==='C'?' selected':'')+'>+</option><option value="P"'+(_pkVal(te.firstTrial)==='P'?' selected':'')+'>P</option><option value="-"'+(_pkVal(te.firstTrial)==='I'?' selected':'')+'>−</option></select></label>';
         }
         return'<div style="display:flex;align-items:flex-start;gap:8px;padding:5px 10px;border-bottom:1px solid #eef1f4;flex-wrap:wrap">'
           +'<div style="flex:1;min-width:120px;font-size:.83rem;font-weight:500">'+esc(tName)+(te._missing?'<span style="font-size:.7rem;color:#e6a71f;margin-left:6px">not recorded</span>':'')+'</div>'
@@ -424,6 +421,12 @@ function _doEditSession(sess){
   },80);
 }
 
+// v-EF: first trial + last trial pairs inside the Edit session pop-up (same boxes and same pick sheet as the Session screen)
+function _seTrialPairs(lid,te,tName){
+  return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:.75rem">'
+    +'<span>First trial '+_pkPair('e_ft_'+lid+'_'+te.targetId,_pkVal(te.firstTrial,te.firstNR,te.firstPrompt),tName+' \u00b7 first trial')+'</span>'
+    +'<span>Last trial '+_pkPair('e_lt_'+lid+'_'+te.targetId,_pkVal(te.lastTrial,te.lastNR,te.lastPrompt),tName+' \u00b7 last trial')+'</span></div>';
+}
 function seToggleNA(cb){
   const row=cb.closest('div[style]');
   if(!row)return;
@@ -450,7 +453,7 @@ async function _saveEditedSession(sessId){
     let ld=sess.lessonData.find(function(x){return x.lessonId===lesson.id;});
     if(!ld){
       // Lesson wasn't in original session — create entry only if DOM has data
-      const hasAnyInput=document.querySelector('.se-cor[data-lid="'+lesson.id+'"],.se-tally[data-lid="'+lesson.id+'"],.se-rating[data-lid="'+lesson.id+'"],.se-ta-step[data-lid="'+lesson.id+'"],.se-ft[data-lid="'+lesson.id+'"]');
+      const hasAnyInput=document.querySelector('.se-cor[data-lid="'+lesson.id+'"],.se-tally[data-lid="'+lesson.id+'"],.se-rating[data-lid="'+lesson.id+'"],.se-ta-step[data-lid="'+lesson.id+'"],.se-ft[data-lid="'+lesson.id+'"],.pk-pair[data-pk^="e_"][data-pk*="_'+lesson.id+'_"]');
       if(!hasAnyInput)return;
       ld={lessonId:lesson.id,lessonName:lesson.name,targets:[]};
       sess.lessonData.push(ld);
@@ -466,7 +469,8 @@ async function _saveEditedSession(sessId){
         const ftEl=document.querySelector('.se-ft[data-lid="'+lesson.id+'"][data-tid="'+t.id+'"]');
         const taEl=document.querySelector('.se-ta-step[data-lid="'+lesson.id+'"][data-tid="'+t.id+'"]');
         const naEl=document.querySelector('.se-na[data-lid="'+lesson.id+'"][data-tid="'+t.id+'"]');
-        const hasValue=(corEl&&corEl.value!=='')||(talEl&&talEl.value!=='')||(rEl&&rEl.value!=='')||(ftEl&&ftEl.value!=='')||(taEl&&taEl.value!=='')||(naEl&&naEl.checked);
+        const pkEl=_pkGet('e_ft_'+lesson.id+'_'+t.id)||_pkGet('e_lt_'+lesson.id+'_'+t.id)||document.querySelector('.pk-pair[data-pk^="e_ta_'+lesson.id+'_'+t.id+'_"]:not([data-pkv=""])'); // v-EF
+        const hasValue=(corEl&&corEl.value!=='')||(talEl&&talEl.value!=='')||(rEl&&rEl.value!=='')||(ftEl&&ftEl.value!=='')||(taEl&&taEl.value!=='')||pkEl||(naEl&&naEl.checked);
         if(hasValue)ld.targets.push({targetId:t.id,targetName:t.name,sdId:sd.id,dataType:t.dataType});
       });
     });
@@ -497,16 +501,38 @@ async function _saveEditedSession(sessId){
         const talEl=document.querySelector('.se-tally[data-lid="'+ld.lessonId+'"][data-tid="'+te.targetId+'"]');
         if(talEl&&talEl.value!=='')te.count=parseInt(talEl.value);
       }
-      // TA steps
+      // TA steps (v-EF: one pick pair per step; C = '+', I / NR = '-' (NR also keeps nr:true), a prompt = 'P' + its code; empty = blank, no old field is removed unless the step is cleared)
       if(te.dataType==='ta'){
         document.querySelectorAll('.se-ta-step[data-lid="'+ld.lessonId+'"][data-tid="'+te.targetId+'"]').forEach(function(sel){
           const si=parseInt(sel.dataset.si);
           if(te.steps&&te.steps[si]&&!te.steps[si].mastered)te.steps[si].result=sel.value;
         });
+        (te.steps||[]).forEach(function(st,si){
+          if(!st||st.mastered)return;
+          const pe=document.getElementById('pk_e_ta_'+ld.lessonId+'_'+te.targetId+'_'+si);if(!pe)return;
+          if(pe.getAttribute('data-pkv')===_pkVal(st.result,st.nr,st.pc))return; // untouched: the saved value stays exactly as it is
+          const pk=_pkParse(pe.getAttribute('data-pkv'));
+          st.result=pk.r==='C'?'+':pk.r==='I'?'-':pk.r==='P'?'P':'';
+          if(pk.nr)st.nr=true;else delete st.nr;
+          if(pk.pc)st.pc=pk.pc;else delete st.pc;
+        });
+      }
+      // first trial + last trial (percent, checklist): v-EF
+      const _pkF=document.getElementById('pk_e_ft_'+ld.lessonId+'_'+te.targetId),_pkL=document.getElementById('pk_e_lt_'+ld.lessonId+'_'+te.targetId);
+      if(_pkF&&_pkF.getAttribute('data-pkv')!==_pkVal(te.firstTrial,te.firstNR,te.firstPrompt)){ // changed on screen only
+        const pk=_pkParse(_pkF.getAttribute('data-pkv'));
+        te.firstTrial=pk.r||null;
+        if(pk.nr)te.firstNR=true;else delete te.firstNR;
+        if(pk.pc)te.firstPrompt=pk.pc;else delete te.firstPrompt;
+      }
+      if(_pkL&&_pkL.getAttribute('data-pkv')!==_pkVal(te.lastTrial,te.lastNR,te.lastPrompt)){
+        const pk=_pkParse(_pkL.getAttribute('data-pkv'));
+        if(pk.r){te.lastTrial=pk.r;if(pk.nr)te.lastNR=true;else delete te.lastNR;if(pk.pc)te.lastPrompt=pk.pc;else delete te.lastPrompt;}
+        else{delete te.lastTrial;delete te.lastNR;delete te.lastPrompt;}
       }
       // first trial (percent, ta, checklist)
       const ftEl=document.querySelector('.se-ft[data-lid="'+ld.lessonId+'"][data-tid="'+te.targetId+'"]');
-      if(ftEl&&ftEl.value!==undefined)te.firstTrial=ftEl.value||null;
+      if(ftEl&&ftEl.value!==undefined&&_pkVal(ftEl.value)!==_pkVal(te.firstTrial))te.firstTrial=ftEl.value||null; // v-EF: only when changed on screen (a saved C / I used to show blank here and Save changes blanked it)
     });
   });
 
@@ -554,7 +580,9 @@ async function _saveEditedSession(sessId){
         tgt.firstTrialData=tgt.firstTrialData.filter(function(f){
           return !(f.date===sess.date&&f.txId===sess.txId);
         });
-        tgt.firstTrialData.push({date:sess.date,result:te.firstTrial,txId:sess.txId,txName:sess.txName});
+        const _fti={date:sess.date,result:te.firstTrial,txId:sess.txId,txName:sess.txName};
+        if(te.firstNR)_fti.nr=true;if(te.firstPrompt)_fti.pc=te.firstPrompt; // v-EF
+        tgt.firstTrialData.push(_fti);
         if(tgt.dataType==='checklist')checkFirstTrialCriteria(lesson,tgt);
       });
     });
@@ -613,7 +641,7 @@ function _editSessById(id){var s=DB.sessions.find(function(x){return x.id===id;}
 function _delSessById(id){var s=DB.sessions.find(function(x){return x.id===id;});if(s)_doDeleteSession(s);}
 function _sessionHasData(sess){
   var ld=sess.lessonData||[];
-  var hasLesson=ld.some(function(l){return (l.targets||[]).some(function(t){return t.pct!=null||t.rating!=null||t.count!=null||(t.firstTrial&&t.firstTrial!=='')||(t.steps&&t.steps.some(function(x){return x&&x.result;}))||t.na===true;});});
+  var hasLesson=ld.some(function(l){return (l.targets||[]).some(function(t){return t.pct!=null||t.rating!=null||t.count!=null||(t.firstTrial&&t.firstTrial!=='')||(t.lastTrial&&t.lastTrial!=='')||(t.steps&&t.steps.some(function(x){return x&&x.result;}))||t.na===true;});});
   var hasLnote=ld.some(function(l){return l.note&&(''+l.note).trim();});
   var hasNotes=(sess.notes&&(''+sess.notes).trim())||(sess.parentNote&&(''+sess.parentNote).trim());
   var _mB=function(b){return b.clientId===sess.clientId&&b.date===sess.date&&(b.txId||'')===(sess.txId||'')&&(b.setting||'therapy')===(sess.setting||'therapy');};

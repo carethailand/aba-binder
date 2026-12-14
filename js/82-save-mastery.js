@@ -130,7 +130,7 @@ function retrySaveSession(){
 function saveSessionDraft(){
   if(!selectedClientId)return;
   if(!_clientLoaded[selectedClientId])return; // client still loading — the session form isn't on screen
-  const draft={clientId:selectedClientId,inputs:{},buttons:{},checkboxes:{}};
+  const draft={clientId:selectedClientId,inputs:{},buttons:{},checkboxes:{},picks:{}};
 
   // text inputs + number inputs
   document.querySelectorAll('#tab-content input[type=text],#tab-content input[type=number]').forEach(el=>{
@@ -145,6 +145,8 @@ function saveSessionDraft(){
     const key=(el.dataset.id||'')+'__'+(el.dataset.val||el.textContent.trim());
     draft.buttons[key]=true;
   });
+  // v-EF: first trial / last trial / task-analysis pick pairs (one short value each)
+  try{draft.picks=_pkCollect();}catch(e){}
   // N/A checkboxes
   document.querySelectorAll('#tab-content input[type=checkbox]').forEach(el=>{
     if(el.id)draft.checkboxes[el.id]=el.checked;
@@ -179,6 +181,7 @@ function restoreSessionDraft(){
       // fallback: match by text content for CPI buttons
       document.querySelectorAll('button[data-id="'+dataId+'"]').forEach(b=>{if(b.textContent.trim()===dataVal)btn=b;});
     }
+    if(!btn){try{_pkLegacyDraft(dataId,dataVal);}catch(e){}} // v-EF: a draft made before the pick boxes existed
     if(btn){
       if(btn.classList.contains('ft-btn'))btn.classList.add('ft-sel');
       else if(btn.dataset.id&&btn.dataset.id.startsWith('rt_'))btn.classList.add('rating-sel');
@@ -186,6 +189,8 @@ function restoreSessionDraft(){
       btn.style.background='var(--primary)';btn.style.color='#fff';
     }
   });
+  // v-EF: pick pairs
+  try{_pkRestore(draft.picks);}catch(e){}
   // checkboxes
   Object.keys(draft.checkboxes||{}).forEach(id=>{
     const el=document.getElementById(id);
@@ -206,6 +211,8 @@ function restoreSessionDraft(){
 }
 
 function clearSessionDraft(){
+  // v-EF: a tap made less than a second before End & Save has its draft write still waiting; cancel it so it cannot bring the saved session back as a draft
+  try{if(typeof _draftInputTimer!=='undefined'&&_draftInputTimer){clearTimeout(_draftInputTimer);_draftInputTimer=null;}}catch(e){}
   localStorage.removeItem(SESS_DRAFT_KEY);
 }
 
@@ -251,9 +258,13 @@ async function saveSession(){
             entry.steps=target.taSteps.map((s,i)=>{
               const isMastered=isStepMastered(target,i);
               if(isMastered)return{step:s,stepIdx:i,mastered:true};
-              const sel=document.querySelector('.cpi-btn[data-id="ta_'+id+'_'+i+'"].sel');
-              const res=sel?(sel.classList.contains('plus')?'+':sel.classList.contains('minus')?'-':'P'):'';
-              return{step:s,stepIdx:i,result:res,isTeaching:mode!=='total'&&i===teachIdx};
+              // v-EF: the step's pick pair. C = '+', I and NR = '-' (NR also gets nr:true), a prompt = 'P' (also pc:<code>)
+              const pk=_pkParse(_pkGet('ta_'+id+'_'+i));
+              const res=pk.r==='C'?'+':pk.r==='I'?'-':pk.r==='P'?'P':'';
+              const st={step:s,stepIdx:i,result:res,isTeaching:mode!=='total'&&i===teachIdx};
+              if(pk.nr)st.nr=true;
+              if(pk.pc)st.pc=pk.pc;
+              return st;
             });
             // percent = C steps / total — only record if at least one step was scored
             const cCount=entry.steps.filter(x=>x.result==='+').length;
@@ -284,10 +295,19 @@ async function saveSession(){
             entry._skipped=true; // will be unset below if FT is selected
           }
           // First Trial result (percent + checklist)
-          const ftSelBtn=document.querySelector('.ft-btn[data-id="ft_'+id+'"].ft-sel');
-          if(ftSelBtn){
-            entry.firstTrial=ftSelBtn.dataset.val;
+          // v-EF: first trial (feeds mastery exactly as before) and last trial (NEW, fading prompts only: never feeds mastery or percentages)
+          const _ftPk=_pkParse(_pkGet('ft_'+id)),_ltPk=_pkParse(_pkGet('lt_'+id));
+          if(_ftPk.r){
+            entry.firstTrial=_ftPk.r;               // C / I / P (or an old N/A), same values as before
+            if(_ftPk.nr)entry.firstNR=true;         // no response: stored as I + this tag
+            if(_ftPk.pc)entry.firstPrompt=_ftPk.pc; // prompted: stored as P + the short code
             if(target.dataType==='checklist')entry._skipped=false; // FT is the only data needed
+          }
+          if(_ltPk.r){
+            entry.lastTrial=_ltPk.r;
+            if(_ltPk.nr)entry.lastNR=true;
+            if(_ltPk.pc)entry.lastPrompt=_ltPk.pc;
+            if(target.dataType==='checklist')entry._skipped=false; // a last trial alone is still data (never dropped)
           }
 
           if(!entry._skipped){
@@ -333,7 +353,7 @@ async function saveSession(){
   var _hasRealData=lessonData.some(function(ld){
     if(ld.dtData)return true;
     try{if(_stimHasMarks(ld.stim))return true;}catch(e){}
-    return (ld.targets||[]).some(function(t){return (t.dataType!=='maintenance'&&(t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null))||(t.dataType==='maintenance'&&t.result!=null);});
+    return (ld.targets||[]).some(function(t){return (t.dataType!=='maintenance'&&(t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null||t.lastTrial!=null))||(t.dataType==='maintenance'&&t.result!=null);});
   });
   if(!_hasRealData&&(ss_save.setting||'therapy')!=='shadow'){
     if(!confirm('\u26A0 This session has NO data recorded yet.\n\nSave it empty anyway?\n\nTap Cancel to go back and enter data — nothing you typed will be lost.'))return;
@@ -365,7 +385,9 @@ async function saveSession(){
           const tgt=sd2.targets.find(function(t){return t.id===te.targetId;});
           if(!tgt)return;
           if(!tgt.firstTrialData)tgt.firstTrialData=[];
-          tgt.firstTrialData.push({date:date,result:te.firstTrial,txId:currentUser.id,txName:currentUser.name});
+          const _fti={date:date,result:te.firstTrial,txId:currentUser.id,txName:currentUser.name};
+          if(te.firstNR)_fti.nr=true;if(te.firstPrompt)_fti.pc=te.firstPrompt; // v-EF
+          tgt.firstTrialData.push(_fti);
           if(tgt.dataType==='checklist')checkFirstTrialCriteria(lesson2,tgt);
         });
       });
@@ -499,10 +521,10 @@ function _ftCriteriaProgress(lesson,target){
   if(!target||target.dataType!=='checklist'||target.status==='mastered')return '';
   const e=_ftStepEval(lesson,target);
   if(target.status==='flagged'){
-    return '<div style="margin-top:8px;font-size:.75rem;color:#8a6410;background:#fbeecb;border-radius:6px;padding:5px 9px">⚑ Criteria met (all steps) — ready to master</div>';
+    return '<div style="margin-top:8px;font-size:.75rem;color:#8a6410;background:#fbeecb;border-radius:6px;padding:5px 9px">'+ic('flag',14)+' Criteria met (all steps) — ready to master</div>';
   }
   if(e.met&&!e.isLast){
-    return '<div style="margin-top:8px;font-size:.75rem;color:#234b63;background:#e2f0f7;border-radius:6px;padding:5px 9px">⚑ Step '+(e.cur+1)+' criteria met — ready to advance to Step '+(e.cur+2)+' (tap 🎯 Meet Criteria)</div>';
+    return '<div style="margin-top:8px;font-size:.75rem;color:#234b63;background:#e2f0f7;border-radius:6px;padding:5px 9px">'+ic('flag',14)+' Step '+(e.cur+1)+' criteria met — ready to advance to Step '+(e.cur+2)+' (tap 🎯 Meet Criteria)</div>';
   }
   const remain=Math.max(e.rule.sessions-e.streak,0);
   const stepLbl=(e.steps.length>1)?(' · Step '+(e.cur+1)):'';

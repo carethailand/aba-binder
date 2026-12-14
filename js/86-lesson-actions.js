@@ -378,7 +378,7 @@ function saveEditLesson(id){if(!requireActiveSession())return;
 function deleteLesson(lId){if(!requireActiveSession())return;
   if(!['supervisor','director'].includes(currentUser.role)){toast('Only supervisors can delete lessons.');return;}
   const l=DB.lessons.find(function(x){return x.id===lId;});if(!l)return;
-  const n=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&(s.lessonData||[]).some(function(ld){return ld.lessonId===lId&&(ld.dtData||(ld.targets||[]).some(function(t){return t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null;}));});}).length;
+  const n=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&(s.lessonData||[]).some(function(ld){return ld.lessonId===lId&&(ld.dtData||(ld.targets||[]).some(function(t){return t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null||t.lastTrial!=null;}));});}).length;
   const warn=n>0?'<div style="background:#fbe0da;border:1px solid #e6b3aa;border-radius:8px;padding:10px;margin:10px 0;font-size:.82rem;color:#7a2b20"><strong>⚠ This lesson has recorded data in '+n+' session'+(n>1?'s':'')+'.</strong><br>Deleting removes the lesson and all its SDs/targets. Data already recorded stays in the database but will no longer show in graphs or the checklist.<br><br>Consider <strong>⏸ Hold</strong> or <strong>✅ Maintenance</strong> instead — those keep everything visible.</div>':'<p style="font-size:.82rem;color:var(--muted);margin:10px 0">This lesson has no recorded data. It will be permanently removed.</p>';
   modal('<h3 style="margin-bottom:6px;color:#a3392b">🗑 Delete lesson</h3>'+
     '<p style="font-size:.9rem;margin-bottom:2px"><strong>'+esc(l.name)+'</strong></p>'+warn+
@@ -401,7 +401,7 @@ function deleteSD(lId,sId){if(!requireActiveSession())return;
   const sd=(l.sds||[]).find(function(x){return x.id===sId;});if(!sd)return;
   if((l.sds||[]).length<=1){toast('This is the only SD — delete the whole lesson instead.');return;}
   const tids=(sd.targets||[]).map(function(t){return t.id;});
-  const n=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&(s.lessonData||[]).some(function(ld){return ld.lessonId===lId&&(ld.targets||[]).some(function(t){return tids.indexOf(t.targetId)>=0&&(t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null);});});}).length;
+  const n=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&(s.lessonData||[]).some(function(ld){return ld.lessonId===lId&&(ld.targets||[]).some(function(t){return tids.indexOf(t.targetId)>=0&&(t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null||t.lastTrial!=null);});});}).length;
   const warn=n>0?'<div style="background:#fbe0da;border:1px solid #e6b3aa;border-radius:8px;padding:10px;margin:10px 0;font-size:.82rem;color:#7a2b20"><strong>⚠ This SD has recorded data in '+n+' session'+(n>1?'s':'')+'.</strong><br>Deleting removes the SD and its targets. Recorded data stays in the database but will no longer display. Consider <strong>⏸ Hold SD</strong> instead.</div>':'<p style="font-size:.82rem;color:var(--muted);margin:10px 0">This SD has no recorded data. It will be permanently removed.</p>';
   modal('<h3 style="margin-bottom:6px;color:#a3392b">🗑 Delete SD</h3>'+
     '<p style="font-size:.9rem;margin-bottom:2px"><strong>'+esc(sd.sd)+'</strong></p>'+warn+

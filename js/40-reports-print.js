@@ -68,7 +68,7 @@ function _drParas(txt){return _ssFmt(txt);}
 function _drWho(n){return n?' <span style="color:#6b7280;font-size:.85em">— '+esc(n)+'</span>':'';}
 function _drUserName(id){var u=(DB.users||[]).find(function(x){return x.id===id;});return u?u.name:'';}
 function _drFmtD(d){if(!d)return'';var p=String(d).slice(0,10).split('-');if(p.length<3)return String(d);return ('0'+parseInt(p[2])).slice(-2)+'.'+('0'+parseInt(p[1])).slice(-2)+'.'+p[0].slice(2);} // v-DH: dd.mm.yy everywhere, same as notes (fmtDateShort)
-function _drTdVal(t,td){if(td.rating!=null)return 'rating '+td.rating+'/'+((t.ratingScale&&t.ratingScale.max)||5);if(td.pct!=null)return Math.round(td.pct)+'%';if(td.firstTrial)return normFT(td.firstTrial);if(td.count!=null)return td.count+'';return '';}
+function _drTdVal(t,td){if(td.rating!=null)return 'rating '+td.rating+'/'+((t.ratingScale&&t.ratingScale.max)||5);if(td.pct!=null)return Math.round(td.pct)+'%';if(td.firstTrial)return _trLab(td.firstTrial,td.firstNR,td.firstPrompt)+(td.lastTrial?' (last trial '+_trLab(td.lastTrial,td.lastNR,td.lastPrompt)+')':'');if(td.count!=null)return td.count+'';return '';}
 function _drCtxLabel(cx){return cx==='shadow'?'School Shadow':'1:1';}
 // One target's graph from session entries [{date,sessTime,td}] (already limited to the date window)
 function _drTargetChart(l,t,entries){
@@ -262,8 +262,8 @@ function _dayReportHtml(o){
         const _dv=dayVals.length?dayVals.join(', '):(function(){var e=entries[entries.length-1],v=_drTdVal(t,e.td);return '<span style="color:#6b7280">no data on this day · last '+_drFmtD(e.date)+(v?': '+esc(v):'')+'</span>';})();
         sdi+='<p style="margin:8px 0 2px"><strong>'+esc(t.name)+_drStepAt(t,sd,D)+':</strong> '+_dv+'</p>'+_drTargetChart(l,t,entries);
         // First Trial: the last 4 results up to this day (v-BY)
-        const ftAll=[];cs.filter(function(s){return s.date<=D;}).sort(_sessCmp).forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&!td.na&&td.firstTrial)ftAll.push({date:s.date,r:normFT(td.firstTrial)});});});
-        if(ftAll.length)sdi+='<p style="margin:2px 0 6px"><strong>First trial (last '+Math.min(4,ftAll.length)+'):</strong> '+ftAll.slice(-4).map(function(f){var c=normFTCol(f.r);return '<span style="display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;color:'+c.c+';background:'+c.bg+'">'+esc(f.r)+'</span> <span style="color:#6b7280">'+_drFmtD(f.date)+'</span>';}).join(' · ')+'</p>';
+        const ftAll=[];cs.filter(function(s){return s.date<=D;}).sort(_sessCmp).forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&!td.na&&td.firstTrial)ftAll.push({date:s.date,r:normFT(td.firstTrial),lab:_trLab(td.firstTrial,td.firstNR,td.firstPrompt),nr:!!td.firstNR});});});
+        if(ftAll.length)sdi+='<p style="margin:2px 0 6px"><strong>First trial (last '+Math.min(4,ftAll.length)+'):</strong> '+ftAll.slice(-4).map(function(f){var c=_trCol(f.r,f.nr);return '<span style="display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;color:'+c.c+';background:'+c.bg+'">'+esc(f.lab||f.r)+'</span> <span style="color:#6b7280">'+_drFmtD(f.date)+'</span>';}).join(' · ')+'</p>';
       });
       // 2+ SDs: group this SD's updates under an 'SD#:' heading so notes are not mixed up between SDs
       if(sdi)inner+=multiSD?'<div style="margin:8px 0 2px"><strong>SD'+(si+1)+':</strong> '+esc(sd.sd||'')+'</div><div class="ldet">'+sdi+'</div>':sdi;

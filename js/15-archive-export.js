@@ -167,7 +167,11 @@ async function _arcCleanPlanFile(F,cid,fname,scope){
 
 // v-DU: what stays and what goes. K = 5 days, or the longest "N independent in a row" set on any lesson of this child if that is bigger
 // (the mastery check needs the last N sessions). Counted by DAY, not per target.
-function _arcKeepN(D){var n=5;(D.lessons||[]).forEach(function(l){var x=parseInt(l&&l.masteryRule&&l.masteryRule.sessions,10);if(x>n)n=x;});return n;}
+// v-EG: only lessons still being taught (acquisition / DT) can raise it. Maintenance, on-hold and archived lessons do not: staff set a high
+// "sessions in a row" on a maintenance lesson to keep it on the Maintenance list, not because the mastery check needs that many days.
+function _arcKeepInfo(D){var n=5,who=[];(D.lessons||[]).forEach(function(l){if(!l||l.phase==='maintenance'||l.phase==='hold'||l.phase==='archived')return;var x=parseInt(l.masteryRule&&l.masteryRule.sessions,10);if(x>n){n=x;who=[String(l.name||'')];}else if(x===n&&n>5)who.push(String(l.name||''));});return {n:n,who:who};}
+function _arcKeepN(D){return _arcKeepInfo(D).n;}
+function _arcKeepWhy(D){const I=_arcKeepInfo(D);if(I.n<=5)return '';const nm=I.who.slice(0,3).map(function(x){return '“'+esc(x||'a lesson')+'”';}).join(', ')+(I.who.length>3?' and '+(I.who.length-3)+' more':'');return ', because '+(I.who.length===1?'the lesson ':'the lessons ')+nm+(I.who.length===1?' needs ':' need ')+I.n+' sessions in a row';}
 function _arcLastDates(dates,K){var u=Array.from(new Set(dates.filter(Boolean))).sort();return u.slice(Math.max(0,u.length-K));}
 // v-ED: NOTES. Clean up also removes old notes, but every notes list keeps its newest _ARC_NOTE_KEEP (2) notes, so there are always some on screen.
 // A "list" is one Sup Notes / Team Notes / Behavior notes list, one lesson's supervisor notes, one SD's notes (1:1 clean-up), or the School notes,
@@ -287,7 +291,7 @@ function _arcCleanAsk(){
   const P=_arcPlan(D),sch=D.scope==='school',fd=function(d){return esc(fmtDateShort(d));};
   const back='<button class="btn btn-outline" onclick="_arcKeep()">Cancel</button>';
   if(!P.total){
-    modal('<div><h3 style="margin-bottom:10px">Nothing to clean up</h3><p style="font-size:.88rem;margin-bottom:8px">These dates hold only the last '+P.K+' day'+(P.K===1?'':'s')+' of records, and those always stay in the binder.'+(D.changed?' '+D.changed+' record'+(D.changed===1?' was':'s were')+' changed or added after the archive was made, so they stay too.':'')+' Everything is still in the binder.</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="_arcKeep()">OK</button></div></div>');return;
+    modal('<div><h3 style="margin-bottom:10px">Nothing to clean up</h3><p style="font-size:.88rem;margin-bottom:8px">These dates hold only the last '+P.K+' day'+(P.K===1?'':'s')+' of records'+_arcKeepWhy(D)+', and those always stay in the binder.'+(D.changed?' '+D.changed+' record'+(D.changed===1?' was':'s were')+' changed or added after the archive was made, so they stay too.':'')+' Everything is still in the binder.</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="_arcKeep()">OK</button></div></div>');return;
   }
   const rm=[];
   if(P.remS.length)rm.push(P.remS.length+(sch?' School session':' 1:1 session')+(P.remS.length===1?'':'s'));
@@ -300,7 +304,7 @@ function _arcCleanAsk(){
   const inp='style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem;width:100%"';
   modal('<div style="max-width:480px"><h3 style="margin-bottom:10px;color:#a3392b">Clean up the binder?</h3>'+_arcPcNote()
     +'<p style="font-size:.88rem;margin-bottom:8px">This removes <strong>'+rm.join(', ')+'</strong> ('+esc(D.from)+' to '+esc(D.to)+') from the database, for everyone. Everything removed is in the archive file. <strong>It cannot be undone.</strong></p>'
-    +'<p style="font-size:.82rem;margin-bottom:6px">These days stay, so graphs and history carry on: <strong>'+(P.kept.length?P.kept.slice().reverse().map(fd).join(', '):'none')+'</strong> (the last '+P.K+(P.K>5?', because a lesson needs '+P.K+' sessions in a row':'')+').</p>'
+    +'<p style="font-size:.82rem;margin-bottom:6px">These days stay, so graphs and history carry on: <strong>'+(P.kept.length?P.kept.slice().reverse().map(fd).join(', '):'none')+'</strong> (the last '+P.K+_arcKeepWhy(D)+').</p>'
     +(D.changed?'<p style="font-size:.82rem;margin-bottom:6px;color:#8a6410">'+D.changed+' record'+(D.changed===1?'':'s')+', note'+(D.changed===1?'':'s')+' or school day'+(D.changed===1?'':'s')+' '+(D.changed===1?'was':'were')+' changed or added after the archive file was made. '+(D.changed===1?'It stays':'They stay')+' in the binder; make a new archive to include '+(D.changed===1?'it':'them')+'.</p>':'')
     +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Always stays: case info, lessons, SD and targets (also mastered and on hold), BIP plans'+(sch?', the timetable and School targets':'')+', the newest '+_ARC_NOTE_KEEP+' notes of every notes list, the newest '+P.K+' first-trial results of every target, and everything dated outside these dates.</p>'
     +(sch?'<div style="background:#f5f6f8;border:1px solid #e6e9ee;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:.84rem">'
@@ -474,8 +478,8 @@ function _arcViewer(D){
   var val=function(te){if(te.na)return 'N/A';if(te._skipped)return 'skipped';var p=[];
     if(te.pct!=null)p.push(te.pct+'%'+(te.total!=null?' ('+(te.correct!=null?te.correct:'?')+'/'+te.total+')':''));
     if(te.rating!=null)p.push('rating '+te.rating);if(te.count!=null)p.push('count '+te.count);if(te.result)p.push(te.result);
-    if(te.steps&&te.steps.length)p.push('steps: '+te.steps.map(function(s,i){return (s.name||s.step||('Step '+(i+1)))+' '+(s.result||'–');}).join(', ')+(te.teachIdx!=null?' (teaching step '+(te.teachIdx+1)+')':''));
-    if(te.firstTrial)p.push('first trial '+te.firstTrial);return p.join(' · ')||'—';};
+    if(te.steps&&te.steps.length)p.push('steps: '+te.steps.map(function(s,i){return (s.name||s.step||('Step '+(i+1)))+' '+(s.result?(s.nr?'NR':(s.result==='P'&&s.pc?s.pc:s.result)):'–');}).join(', ')+(te.teachIdx!=null?' (teaching step '+(te.teachIdx+1)+')':''));
+    if(te.firstTrial)p.push('first trial '+(te.firstNR?'NR':(te.firstTrial==='P'&&te.firstPrompt?te.firstPrompt:te.firstTrial)));if(te.lastTrial)p.push('last trial '+(te.lastNR?'NR':(te.lastTrial==='P'&&te.lastPrompt?te.lastPrompt:te.lastTrial)));return p.join(' · ')||'—';};
   var tVal=function(te,t,s){if(te.na||te._skipped)return null;if(te.pct!=null)return +te.pct;if(te.rating!=null)return +te.rating;if(te.count!=null)return (t&&t.dataType==='tally'&&s.sessTime)?Math.round(te.count/s.sessTime*10)/10:+te.count;
     if(te.steps&&te.steps.length)return Math.round(te.steps.filter(function(x){return x.result==='+';}).length/te.steps.length*100);return null;};
   var tabs=[];var add=function(id,label,html){tabs.push({id:id,l:label,h:html});};
@@ -538,7 +542,7 @@ function _arcViewer(D){
           var pts=[];sessions.forEach(function(s){(s.lessonData||[]).forEach(function(ld){if(ld.lessonId!==l.id)return;(ld.targets||[]).forEach(function(te){if(te.targetId!==t.id)return;var v=tVal(te,t,s);if(v!=null)pts.push({d:s.date,l:FD(s.date)+' '+first(s.txName),v:v});});});});
           if(pts.length&&t.dataType!=='checklist'&&t.dataType!=='maintenance')tb+=chart(pts,{suffix:t.dataType==='rating'?'':t.dataType==='tally'?'':'%',max:(t.dataType==='percent'||t.dataType==='ta')?100:null,color:t.dataType==='rating'?'#8b5cf6':t.dataType==='tally'?'#e6a71f':'#1f8ec4',marks:brkMarks});
           var ft=(t.firstTrialData||[]).filter(function(f){return inP(f.date);}).sort(byDate);
-          if(ft.length)tb+='<h5>First trial ('+ft.length+')</h5><div class="ft">'+ft.map(function(f){var r=f.result==='+'?'C':f.result==='-'?'I':f.result;return '<span class="d d'+E(r)+'" title="'+E(FD(f.date)+' '+(f.txName||''))+'">'+E(r)+'<small>'+E(FD(f.date))+'<br>'+E(first(f.txName))+'</small></span>';}).join('')+'</div>';
+          if(ft.length)tb+='<h5>First trial ('+ft.length+')</h5><div class="ft">'+ft.map(function(f){var r=f.result==='+'?'C':f.result==='-'?'I':f.result;var lab=f.nr?'NR':(r==='P'&&f.pc?f.pc:r);return '<span class="d d'+E(r)+'" title="'+E(FD(f.date)+' '+(f.txName||''))+'">'+E(lab)+'<small>'+E(FD(f.date))+'<br>'+E(first(f.txName))+'</small></span>';}).join('')+'</div>';
           var sm=t.stepMasteryRecords||{};var smr=[];Object.keys(sm).forEach(function(k){var nm=(t.taSteps||[])[+k]!=null?(+k+1)+'. '+t.taSteps[+k]:(/^\d+$/.test(k)?'Step '+(+k+1):k);(Array.isArray(sm[k])?sm[k]:[sm[k]]).forEach(function(r){smr.push([E(nm),E(r&&r.date?FD(r.date):''),E(r&&r.result!=null?r.result:txt(r)),E(r&&((D.staff||{})[r.txId]||r.txName)||'')]);});});if(smr.length)tb+='<h5>Step mastery records</h5>'+table(['Step','Date','Result','Therapist'],smr);
           body+=tb+'</div>';});
         body+='</div>';});

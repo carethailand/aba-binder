@@ -1,5 +1,6 @@
 function renderSessionEntry(){
   const ss_check=getSessState();
+  _pkLastIdx=null; // v-EF: the 'last trial last session' notes are read fresh on every redraw
 
   const today=_todayLocal();
   const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId).slice().sort((a,b)=>a.name.localeCompare(b.name));
@@ -8,10 +9,10 @@ function renderSessionEntry(){
   const maint=lessons.filter(l=>l.phase==='maintenance');
   const held=lessons.filter(l=>l.phase==='hold');
   const blocks=active.map(l=>renderLessonSessionBlock(l)).join('');
-  const maintBlock=maint.length?'<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0">🔁 Maintenance Lessons</h2><button class="btn btn-outline btn-sm no-print" onclick="setTab(\'maintenance\')">Open Maintenance tab →</button></div><p style="font-size:.78rem;color:var(--muted);margin:0 0 10px">Maintenance data is recorded in the Maintenance tab.</p>'+maint.map(function(l){var _n=l.sds.flatMap(function(sd){return sd.targets;}).filter(function(t){return t.status==='mastered';}).length;return '<div class="cl-row" style="align-items:center"><span style="flex:1">'+esc(l.name)+' <span class="badge badge-green" style="font-size:.68rem">MAINT</span></span><span style="font-size:.76rem;color:var(--muted)">'+esc(l.maintenanceSchedule||'schedule not set')+(_n?' · '+_n+' target'+(_n>1?'s':''):'')+'</span></div>';}).join('')+'</div>':'';
-  const heldBlock=held.length?'<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0">⏸ Held Lessons</h2><span style="font-size:.76rem;color:var(--muted)">'+held.length+' paused</span></div><p style="font-size:.78rem;color:var(--muted);margin:0 0 10px">Paused — not recorded. A supervisor can resume them in Program Edit.</p>'+held.map(function(l){var _n=l.sds.flatMap(function(sd){return sd.targets;}).filter(function(t){return t.status!=='mastered';}).length;return '<div class="cl-row" style="align-items:center"><span style="flex:1">'+esc(l.name)+' <span class="badge" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e;font-size:.68rem">ON HOLD</span></span><span style="font-size:.76rem;color:var(--muted)">'+(_n?_n+' target'+(_n>1?'s':''):'')+'</span></div>';}).join('')+'</div>':'';
+  const maintBlock=maint.length?'<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0">'+ic('refresh',20)+' Maintenance Lessons</h2><button class="btn btn-outline btn-sm no-print" onclick="setTab(\'maintenance\')">Open Maintenance tab '+ic('arrow-right',14)+'</button></div><p style="font-size:.78rem;color:var(--muted);margin:0 0 10px">Maintenance data is recorded in the Maintenance tab.</p>'+maint.map(function(l){var _n=l.sds.flatMap(function(sd){return sd.targets;}).filter(function(t){return t.status==='mastered';}).length;return '<div class="cl-row" style="align-items:center"><span style="flex:1">'+esc(l.name)+' <span class="badge badge-green" style="font-size:.68rem">MAINT</span></span><span style="font-size:.76rem;color:var(--muted)">'+esc(l.maintenanceSchedule||'schedule not set')+(_n?' · '+_n+' target'+(_n>1?'s':''):'')+'</span></div>';}).join('')+'</div>':'';
+  const heldBlock=held.length?'<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="flex:1;margin:0">'+ic('pause',20)+' Held Lessons</h2><span style="font-size:.76rem;color:var(--muted)">'+held.length+' paused</span></div><p style="font-size:.78rem;color:var(--muted);margin:0 0 10px">Paused — not recorded. A supervisor can resume them in Program Edit.</p>'+held.map(function(l){var _n=l.sds.flatMap(function(sd){return sd.targets;}).filter(function(t){return t.status!=='mastered';}).length;return '<div class="cl-row" style="align-items:center"><span style="flex:1">'+esc(l.name)+' <span class="badge" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e;font-size:.68rem">ON HOLD</span></span><span style="font-size:.76rem;color:var(--muted)">'+(_n?_n+' target'+(_n>1?'s':''):'')+'</span></div>';}).join('')+'</div>':'';
   const txNotesCard='<div class="card" style="margin-top:14px">'
-    +'<h2 style="margin-bottom:8px">📝 Session Notes</h2>'
+    +'<h2 style="margin-bottom:8px">'+ic('file-text',20)+' Session Notes</h2>'
     +'<p style="font-size:.78rem;color:var(--muted);margin-bottom:8px">Record anything significant from this session — behavior observations, client mood, parent communication, environment notes, etc. <strong>Tip:</strong> Type as you go — notes are kept until you End Session.</p>'
     +'<textarea id="tx-sess-notes" rows="4" placeholder="e.g. Client was distracted first 30 min, picked up pace after break. Mom mentioned no sleep last night. Tantrum at 2:15pm, resolved in ~3 min with extinction..." style="font-size:.84rem"></textarea>'
     +'</div>';
@@ -19,16 +20,15 @@ function renderSessionEntry(){
   const _ssNow=getSessState();
   const _parentNoteCard=(_ssNow.setting||'therapy')==='school'?
     '<div class="card" style="margin-top:14px;background:#fdf6e3;border:1px solid #f0d98f">'
-    +'<h2 style="margin-bottom:6px">📝 Daily Parent Note</h2>'
+    +'<h2 style="margin-bottom:6px">'+ic('file-text',20)+' Daily Parent Note</h2>'
     +'<p style="font-size:.78rem;color:var(--muted);margin-bottom:8px">Brief note visible to parents about how today went.</p>'
     +'<textarea id="parent-note-input" rows="3" placeholder="e.g. Great session today! AVM managed Phonics independently for the first time..." style="font-size:.84rem">'+esc(_ssNow.parentNote||'')+'</textarea>'
     +'</div>':'';
-  return '<div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+'<div style="flex:1;min-width:170px">'+'<div style="display:flex;justify-content:space-between;font-size:.75rem;margin-bottom:3px">'+'<span style="font-weight:700;color:var(--text)">Session coverage</span>'+'<span id="cov-bar-lbl" style="color:var(--muted)">0 / 0 recorded</span></div>'+'<div style="height:9px;background:#e6e9ee;border-radius:5px;overflow:hidden">'+'<div id="cov-bar-fill" style="height:9px;width:0%;background:#e6e9ee;transition:width .2s,background .2s"></div></div></div>'+'<div id="draft-ts" style="font-size:.72rem;color:var(--muted);white-space:nowrap">Auto-saving\u2026</div>'+'</div>'+(blocks||'<div class="empty-state">No active lessons.</div>')+maintBlock+heldBlock+txNotesCard+_parentNoteCard;
+  return '<div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+'<div style="flex:1;min-width:170px">'+'<div style="display:flex;justify-content:space-between;font-size:.75rem;margin-bottom:3px">'+'<span style="font-weight:700;color:var(--text)">Session coverage</span>'+'<span id="cov-bar-lbl" style="color:var(--muted)">0 / 0 recorded</span></div>'+'<div style="height:9px;background:#e6e9ee;border-radius:5px;overflow:hidden">'+'<div id="cov-bar-fill" style="height:9px;width:0%;background:#e6e9ee;transition:width .2s,background .2s"></div></div></div>'+'<div id="draft-ts" style="font-size:.72rem;color:var(--muted);white-space:nowrap">Auto-saving\u2026</div>'+'</div>'+(blocks||'<div class="empty-state">No active lessons.</div>')+maintBlock+heldBlock+txNotesCard+_parentNoteCard+_pkCheatHtml();
 }
 
 function renderLessonSessionBlock(lesson){
   const supNote=lesson.supNotes&&lesson.supNotes.length?lesson.supNotes[lesson.supNotes.length-1]:null;
-  const styleBadge='<span class="badge badge-gray">'+lesson.teachingStyle+'</span>';
   const phaseBadge='<span class="badge badge-'+(lesson.phase==='acquisition'?'blue':lesson.phase==='dt'?'purple':'green')+'">'+lesson.phase+'</span>';
   const _sbStar=_isStarred(lesson.id);
   const lessonMMark=lesson.sds.some(function(sd){return sd.targets.some(function(t){return t.status==='flagged';});})?'<span class="badge badge-yellow" title="A target in this lesson is ready to master">M</span>':'';
@@ -44,7 +44,8 @@ function renderLessonSessionBlock(lesson){
       if(!activeTargets.length&&!sessHasMastered&&!sessHasHeld)return;
       const sdTsBadge=sd.teachingStyle?'<span class="badge badge-gray" style="font-size:.7rem">'+esc(sd.teachingStyle)+'</span>':'';
       const sdMMark=sd.targets.some(function(t){return t.status==='flagged';})?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'';
-      body+='<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdTsBadge+sdMMark+'</summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+(sd.notes&&sd.notes.length?_noteFeed(sd.notes.map(function(n,k){return {n:n,i:k};}),{tone:'sd'}):'');
+      // v-EF: an SD is open when its lesson is opened (the SD and R lines are what the therapist needs on screen); it can still be folded
+      body+='<details class="sd-block" data-sdid="'+sd.id+'" open><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63">'+ic('chevron-right',16)+'</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdTsBadge+sdMMark+'</summary><div class="sd-body"><div class="pk-sdr"><b>R</b> '+esc(sd.response)+'</div>'+(sd.notes&&sd.notes.length?_noteFeed(sd.notes.map(function(n,k){return {n:n,i:k};}),{tone:'sd'}):'');
       activeTargets.forEach(t=>{ body+=renderTargetSessionEntry(lesson,sd,t); });
       body+=renderHoldSection(lesson,sd,false);
       body+=renderMasteredSection(lesson,sd,si,false);
@@ -56,14 +57,16 @@ function renderLessonSessionBlock(lesson){
 
   // general note for lesson
   body+='<div style="margin-top:10px"><label>Lesson note (optional)</label><input type="text" id="lnote_'+lesson.id+'" placeholder="Overall note for this lesson..."></div>';
-  return '<details class="lesson-card" style="margin-bottom:10px"><summary style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;list-style:none;user-select:none"><span style="font-size:1.1rem;margin-right:4px">▶</span><h3 style="flex:1;margin:0">'+esc(lesson.name)+'</h3>'+(_sbStar?'<span class="badge" style="background:#fff4d6;color:#b8860b;border:1px solid #f0d98f">⭐ Priority</span>':'')+lessonMMark+phaseBadge+'</summary><div class="lesson-body" style="padding:12px 14px">'+body+'</div></details>';
+  // v-EF: a closed lesson is ONE line: name, how many targets are recorded, phase (the count is filled in by _lessonCovUpdate)
+  return '<details class="lesson-card lc-new" style="margin-bottom:10px"><summary style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;list-style:none;user-select:none"><span class="det-arrow" style="display:inline-block;transition:transform .15s">'+ic('chevron-right',18)+'</span><h3 style="flex:1;margin:0">'+esc(lesson.name)+'</h3>'+(_sbStar?'<span class="badge" style="background:#fff4d6;color:#8a6410;border:1px solid #f0d98f">'+ic('star',13)+' Priority</span>':'')+lessonMMark+'<span class="lc-cnt" id="lcc_'+lesson.id+'"></span>'+phaseBadge+'</summary><div class="lesson-body" style="padding:12px 14px">'+body+'</div></details>';
 }
 
 // ── Target session entry ──
 function _ftDotCell(ft){
-  const cc=normFTCol(ft.result),lab=normFT(ft.result);
+  const cc=_trCol(ft.result,ft.nr,ft.pc),lab=_trLab(ft.result,ft.nr,ft.pc);
+  const fs=lab.length>2?'.6rem':lab.length>1?'.7rem':'.78rem';
   return '<div style="display:flex;flex-direction:column;align-items:center;width:46px;flex:0 0 auto">'
-    +'<div style="width:32px;height:32px;border-radius:50%;background:'+cc.bg+';color:'+cc.c+';display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:700">'+lab+'</div>'
+    +'<div style="width:32px;height:32px;border-radius:50%;background:'+cc.bg+';color:'+cc.c+';display:flex;align-items:center;justify-content:center;font-size:'+fs+';font-weight:700">'+esc(lab)+'</div>'
     +'<div style="font-size:.65rem;color:var(--muted);text-align:center;line-height:1.2;margin-top:2px">'+fmtDateShort(ft.date)+'<br>'+(ft.txName?esc(ft.txName.split(' ')[0]):'')+'</div></div>';
 }
 function _ftMarkerCell(color,label,title){
@@ -105,40 +108,51 @@ function renderTargetSessionEntry(lesson,sd,target){
   if(target.status==='on_hold') return '';
   const id=lesson.id+'_'+sd.id+'_'+target.id;
   const graphId='sg_'+id;
-  // build mini graph data
-  let html='<div class="target-block">';
-  html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">';
-  html+='<strong style="flex:1;font-size:.88rem">🎯 '+esc(target.name)+'</strong>';
+  const _canFT=['junior','senior','qcd','supervisor','director'].includes(currentUser.role);
+  // v-EF: one clean card per target: name + small tags, pinned note, last-trial note, the boxes, History folded
+  let html='<div class="target-block tg">';
+  html+='<div class="tg-h"><strong class="tg-n">'+ic('target',18)+' '+esc(target.name)+'</strong>';
   // N/A checkbox removed — blank = not recorded
   if(target.dataType==='ta'){
     const _cm=target.chainingMode||'total';
-    const _cmLabel=_cm==='forward'?'⬇ Forward Chaining':_cm==='backward'?'⬆ Backward Chaining':'↔ Total Task';
-    html+='<span style="font-size:.75rem;background:#fbeecb;color:#8a6410;padding:2px 8px;border-radius:4px;font-weight:600">'+_cmLabel+'</span>';
+    const _cmLabel=_cm==='forward'?'Forward chaining':_cm==='backward'?'Backward chaining':'Total task';
+    html+='<span class="tg-tag tg-tag-y">'+_cmLabel+'</span>';
     if(_cm!=='total'){
       const ci=getCurrentStepIndex(target);
-      html+='<span style="font-size:.78rem;background:#fdf6e3;color:#8a6410;padding:2px 8px;border-radius:4px">📍 Step '+(ci+1)+'/'+target.taSteps.length+'</span>';
+      html+='<span class="tg-tag tg-tag-y">'+ic('arrow-right',12)+' Step '+(ci+1)+'/'+target.taSteps.length+'</span>';
     }
   }
   if(target.teachingSteps&&target.teachingSteps.length){
     const curStep=target.teachingSteps[target.dtStepIndex||0]||target.teachingSteps[0];
-    html+='<span style="font-size:.75rem;background:#e2f0f7;color:#1a6f94;padding:2px 8px;border-radius:4px;white-space:normal;word-break:break-word" title="'+esc(curStep)+'">📋 '+esc(curStep)+'</span>';
+    html+='<span class="tg-tag tg-tag-b" title="'+esc(curStep)+'">'+ic('clipboard',12)+' '+esc(curStep)+'</span>';
   }
   if(target.status==='flagged'){html+='<span class="target-status status-flagged" title="Ready to master">M</span>';}
-  if(target.dataType!=='checklist'){html+='<button class="btn btn-xs btn-outline no-print" onclick="toggleSessionGraph(\''+graphId+'\',\''+lesson.id+'\',\''+sd.id+'\',\''+target.id+'\')">📊 Graph</button>';}
+  if(target.dataType!=='checklist'){html+='<button type="button" class="btn btn-xs btn-outline no-print tg-gb" onclick="toggleSessionGraph(\''+graphId+'\',\''+lesson.id+'\',\''+sd.id+'\',\''+target.id+'\')">'+ic('chart-line',16)+' Graph</button>';}
   html+='</div>';
-  if(target.note)html+='<div style="background:#fdf6e3;border-left:3px solid #e6a71f;padding:5px 10px;font-size:.8rem;color:#8a6410;border-radius:0 4px 4px 0;margin-bottom:8px">📌 '+esc(target.note)+'</div>';
+  if(target.note)html+='<div class="tg-note">'+ic('pin',16)+' <span>'+esc(target.note)+'</span></div>';
+  if(target.dataType==='percent'||target.dataType==='checklist')html+=_pkLastNote(target.id,false);
+  else if(target.dataType==='ta')html+=_pkLastNote(target.id,true);
 
   // expandable graph
   if(target.dataType!=='checklist'){html+='<div id="'+graphId+'" class="session-graph-wrap hidden"><div class="chart-wrap" style="height:150px"><canvas id="c_'+graphId+'"></canvas></div></div>';}
 
+  // First trial (for mastery) + last trial (for fading prompts): two pairs of the same two boxes
+  const _trialPairs=function(){
+    return '<div class="pk-sec"><div class="pk-lab">First trial <i>for mastery</i></div>'+_pkPair('ft_'+id,'',target.name+' · first trial',true)+'</div>'
+      +'<div class="pk-sec"><div class="pk-lab">Last trial <i>for fading prompts</i><button type="button" class="pk-same no-print" onclick="_pkSame(\''+id+'\')">Same as first</button></div>'+_pkPair('lt_'+id,'',target.name+' · last trial',true)+'</div>';
+  };
+  let _hist='';
+
   // data entry
   if(target.dataType==='percent'){
-    html+='<div class="form-row" style="margin-bottom:0"><div class="fg-sm"><label>Correct</label><input type="number" id="cor_'+id+'" min="0" placeholder="0" style="width:70px" oninput="calcPct(\''+id+'\')"></div><div class="fg-sm"><label>Total trials</label><input type="number" id="tot_'+id+'" min="5" value="'+target.trialCount+'" style="width:70px" oninput="calcPct(\''+id+'\')"></div><div style="display:flex;align-items:flex-end;padding-bottom:9px"><span id="pctlbl_'+id+'" style="font-size:1rem;font-weight:700;color:var(--primary);min-width:50px"></span></div></div>';
+    html+='<div class="tg-row"><div class="tg-fld"><label>Correct</label>'+_pkStep('cor_'+id,'',"calcPct('"+id+"')")+'</div><div class="tg-fld"><label>Total trials</label>'+_pkStep('tot_'+id,target.trialCount,"calcPct('"+id+"')",5)+'</div><span id="pctlbl_'+id+'" class="tg-pct"></span></div>';
+    html+=_canFT?_trialPairs():'<p class="tg-ro">First trial recorded by TX during session.</p>';
+    _hist=_ftStrip(lesson,target,target.firstTrialData||[],'Data recorded',sd);
 
   } else if(target.dataType==='ta'){
     const mode=target.chainingMode||'total';
     const teachIdx=getCurrentStepIndex(target);
-    // Per-step history table (last 3 sessions, oldest→newest)
+    // Per-step history (last 2 sessions, oldest→newest), shown as small chips under each step
     const _sxSess=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>a.date.localeCompare(b.date));
     const _sxRecent=[];
     _sxSess.forEach(s=>{
@@ -150,41 +164,35 @@ function renderTargetSessionEntry(lesson,sd,target){
         });
       });
     });
-    const _sxLast3=_sxRecent.slice(-3);
     const _sxLast2=_sxRecent.slice(-2);
-    // Date header row
-    if(_sxLast2.length){
-      const _dateHdr='<div style="display:flex;align-items:center;gap:6px;padding:2px 0 4px;border-bottom:1px solid var(--border);margin-bottom:4px">'
-        +'<span style="flex:1;font-size:.68rem;color:var(--muted)">Step</span>'
-        +'<div style="display:flex;gap:4px">'
-        +_sxLast2.map(sess=>'<span style="font-size:.65rem;color:var(--muted);min-width:22px;text-align:center;white-space:nowrap">'+fmtDateShort(sess.date)+'</span>').join('')
-        +'</div>'
-        +'<div style="flex-shrink:0;min-width:90px"></div>'
-        +'</div>';
-      html+=_dateHdr;
-    }
-    html+=target.taSteps.map((s,i)=>{
+    const gk='ta_'+id;
+    let nPairs=0;
+    const rows=target.taSteps.map((s,i)=>{
       const isMastered=isStepMastered(target,i);
       const isTeach=mode!=='total'&&i===teachIdx&&!isMastered;
-      const rowBg=isTeach?'background:#fdf6e3;':'';
-      const teachLabel=isTeach?'<span style="font-size:.68rem;color:#c98a12;font-weight:700;margin-left:3px">←TEACH</span>':'';
-      const mastLabel=isMastered?'<span style="font-size:.68rem;color:#4fa14a;margin-left:3px">✓</span>':'';
-      // history cells (last 2) — date shown as header only, not per row
+      const teachLabel=isTeach?'<span class="pk-teach">TEACH</span>':'';
       const histCells=_sxLast2.map(sess=>{
         const sr=sess.steps&&sess.steps[i];const res=sr?sr.result:'';
-        const bg=res==='+'?'#e2f2df':res==='-'?'#fbe0da':res==='P'?'#fbeecb':'#eef1f4';
-        const col=res==='+'?'#4fa14a':res==='-'?'#d84a3a':res==='P'?'#b88a10':'#94a0ae';
-        return'<span style="background:'+bg+';color:'+col+';font-weight:700;font-size:.72rem;border-radius:4px;padding:1px 5px;min-width:22px;text-align:center;display:inline-block">'+(res||'—')+'</span>';
+        if(!res)return '<span class="pk-h pk-h0" title="'+esc(fmtDateShort(sess.date))+'">–</span>';
+        const cc=_trCol(res,sr.nr,sr.pc);
+        return '<span class="pk-h" title="'+esc(fmtDateShort(sess.date))+'" style="background:'+cc.bg+';color:'+cc.c+'">'+esc(_trLab(res,sr.nr,sr.pc))+'</span>';
       }).join('');
       let ctrl='';
-      if(isMastered){ctrl='<span style="font-size:.75rem;color:#4fa14a;white-space:nowrap">✓ mastered</span>';}
-      else{ctrl='<div class="cpi-group"><button class="cpi-btn plus" data-id="ta_'+id+'_'+i+'" onclick="toggleCPI(this)">+</button><button class="cpi-btn P" data-id="ta_'+id+'_'+i+'" onclick="toggleCPI(this)">P</button><button class="cpi-btn minus" data-id="ta_'+id+'_'+i+'" onclick="toggleCPI(this)">−</button></div>';}
-      return '<div class="ta-row" style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;'+rowBg+'">'
-        +'<span style="flex:1;font-size:.78rem;min-width:0"><b>'+(i+1)+'.</b> '+esc(s)+teachLabel+mastLabel+'</span>'
-        +(histCells?'<div style="display:flex;gap:4px;align-items:center">'+histCells+'</div>':'')
-        +'<div style="flex-shrink:0">'+ctrl+'</div>'
+      if(isMastered){ctrl='<span class="pk-mast">'+ic('check',14)+' mastered</span>';}
+      else{nPairs++;ctrl=_pkPair('ta_'+id+'_'+i,'','Step '+(i+1)+' · '+s);}
+      return '<div class="ta-row pk-row'+(isTeach?' teach':'')+'">'
+        +'<span class="pk-sn">'+(i+1)+'</span>'
+        +'<span class="pk-st">'+esc(s)+teachLabel+(histCells?'<span class="pk-hs">'+histCells+'</span>':'')+'</span>'
+        +'<span class="pk-ctl">'+ctrl+'</span>'
         +'</div>';
     }).join('');
+    html+='<div class="pk-group" id="pkg_'+gk+'">'
+      +'<div class="pk-cnt">0 of '+nPairs+' steps recorded</div>'
+      +'<div class="pk-lab">Mark every empty step</div>'
+      +'<div class="pk-mk"><button type="button" class="pk pk-mkb" onclick="_pkOpenMark(\''+gk+'\',\'res\',\'Mark all steps\')"><span class="pk-ph">All C / I</span>'+ic('chevron-down',14)+'</button><button type="button" class="pk pk-mkb" onclick="_pkOpenMark(\''+gk+'\',\'prm\',\'Mark all steps prompted\')"><span class="pk-ph">All prompted</span>'+ic('chevron-down',14)+'</button></div>'
+      +'<div class="pk-clr"><button type="button" class="pk-mini no-print" onclick="_pkClearAll(\''+gk+'\',this)">Clear all steps</button></div>'
+      +'<div class="pk-colh"><span class="pk-colh-n">Step'+(_sxLast2.length?' <small>(small boxes: last '+_sxLast2.length+' session'+(_sxLast2.length>1?'s':'')+')</small>':'')+'</span><span>Result</span><span>Prompt</span></div>'
+      +rows+'</div>';
 
   } else if(target.dataType==='rating'){
     const rs=target.ratingScale||{min:1,max:5,labels:{}};
@@ -196,64 +204,23 @@ function renderTargetSessionEntry(lesson,sd,target){
     html+='</div>';
   } else if(target.dataType==='tally'){
     const goalTxt=target.tallyGoal?(` — goal: ${target.tallyGoal}`+(target.tallyPeriod?` per ${target.tallyPeriod} min`:'')):''
-    html+='<div style="margin-top:6px">';
-    html+='<label style="font-size:.82rem;color:var(--muted)">Count observed'+goalTxt+'</label>';
-    html+='<div style="display:flex;align-items:center;gap:8px;margin-top:4px">';
-    html+='<button class="cpi-btn minus" style="font-size:1.2rem;width:36px;height:36px" onclick="adjustTally(\'dec_'+id+'\',\'tally_'+id+'\')">−</button>';
-    html+='<input type="number" id="tally_'+id+'" min="0" value="" placeholder="0" style="width:70px;font-size:1.3rem;font-weight:700;text-align:center;border:2px solid var(--primary);border-radius:8px;padding:4px">';
-    html+='<button class="cpi-btn plus" style="font-size:1.2rem;width:36px;height:36px" onclick="adjustTally(\'inc_'+id+'\',\'tally_'+id+'\')">\+</button>';
-    html+='</div></div>';
+    html+='<div class="tg-row"><div class="tg-fld"><label>Count observed'+esc(goalTxt)+'</label>'+_pkStep('tally_'+id,'')+'</div></div>';
   } else if(target.dataType==='checklist'){
-    // First Trial only — C/P/I/N/A buttons are the sole data entry
-    html+='<div style="margin-top:8px">';
-    html+='<div style="font-size:.78rem;font-weight:600;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px">First Trial</div>';
-    if(['junior','senior','qcd','supervisor','director'].includes(currentUser.role)){
-      html+='<div style="display:flex;gap:6px;margin-bottom:6px">';
-      html+='<button class="ft-btn" data-id="ft_'+id+'" data-val="C" onclick="toggleFT(this)" style="flex:1;padding:8px 0;font-size:.95rem;font-weight:700;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer">C</button>';
-      html+='<button class="ft-btn" data-id="ft_'+id+'" data-val="P" onclick="toggleFT(this)" style="flex:1;padding:8px 0;font-size:.95rem;font-weight:700;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer">P</button>';
-      html+='<button class="ft-btn" data-id="ft_'+id+'" data-val="I" onclick="toggleFT(this)" style="flex:1;padding:8px 0;font-size:.95rem;font-weight:700;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer">I</button>';
-      html+='<button class="ft-btn" data-id="ft_'+id+'" data-val="N/A" onclick="toggleFT(this)" style="flex:1;padding:8px 0;font-size:.95rem;font-weight:700;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer">N/A</button>';
-      html+='</div>';
-    }
-    html+=_ftStrip(lesson,target,target.firstTrialData||[],'Recent',sd);
+    // First trial + last trial are the data entry (no Correct / Total)
+    if(_canFT)html+=_trialPairs();
+    _hist=_ftStrip(lesson,target,target.firstTrialData||[],'Recent',sd);
     html+=_ftCriteriaProgress(lesson,target);
-    html+='</div>';
   }
 
-  // First Trial recorder — percent only
-  if(target.dataType==='percent'){
-  html+='<div class="ft-section" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">';
-  html+='<div style="font-size:.78rem;font-weight:600;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px">First Trial</div>';
-  if(['junior','senior','qcd','supervisor','director'].includes(currentUser.role)){
-    html+='<div style="display:flex;gap:6px;margin-bottom:6px">';
-    html+='<button class="ft-btn" data-id="ft_'+id+'" data-val="C" onclick="toggleFT(this)" style="flex:1;padding:6px 0;font-size:.88rem;font-weight:600;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer">C</button>';
-    html+='<button class="ft-btn" data-id="ft_'+id+'" data-val="P" onclick="toggleFT(this)" style="flex:1;padding:6px 0;font-size:.88rem;font-weight:600;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer">P</button>';
-    html+='<button class="ft-btn" data-id="ft_'+id+'" data-val="I" onclick="toggleFT(this)" style="flex:1;padding:6px 0;font-size:.88rem;font-weight:600;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer">I</button>';
-    html+='<button class="ft-btn" data-id="ft_'+id+'" data-val="N/A" onclick="toggleFT(this)" style="flex:1;padding:6px 0;font-size:.88rem;font-weight:600;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer">N/A</button>';
-    html+='</div>';
-  } else {
-    html+='<p style="font-size:.78rem;color:var(--muted)">First trial recorded by TX during session.</p>';
+  // History: folded (the strip of earlier results + what each marker on it means)
+  if(_hist){
+    const _n=(target.firstTrialData||[]).length;
+    html+='<details class="pk-hist"><summary>History · '+_n+' result'+(_n===1?'':'s')+'</summary>'+_hist+'</details>';
   }
-  // history dots (all roles see this)
-  html+=_ftStrip(lesson,target,target.firstTrialData||[],'Data recorded',sd);
-  html+='</div>';
-  } // end First Trial recorder
 
   html+='</div>';
 
   return html;
-}
-
-function toggleFT(btn){
-  const id=btn.dataset.id;
-  // deselect all buttons for this target
-  document.querySelectorAll('.ft-btn[data-id="'+id+'"]').forEach(function(b){
-    b.style.background='var(--bg)';b.style.color='var(--text)';b.style.borderColor='var(--border)';b.classList.remove('ft-sel');
-  });
-  // select this one
-  const val=btn.dataset.val;
-  const col=val==='C'?{bg:'#e2f2df',c:'#0F6E56',b:'#5DCAA5'}:val==='P'?{bg:'#EEEDFE',c:'#534AB7',b:'#AFA9EC'}:val==='I'?{bg:'#fbe0da',c:'#b23a2a',b:'#ef8f6f'}:{bg:'#eef1f4',c:'#6b7280',b:'#cdd3db'};
-  btn.style.background=col.bg;btn.style.color=col.c;btn.style.borderColor=col.b;btn.classList.add('ft-sel');
 }
 
 function calcPct(id){
@@ -368,7 +335,7 @@ function renderDTSessionEntry(lesson){
   const dtSteps=lesson.teachingStyle==='DTT'?(lesson.dtType==='successive'?DT_SUCCESSIVE:DT_SIMULTANEOUS):[];
   if(!dtSteps.length)return'<p style="color:var(--muted);font-size:.87rem">DT phase active.</p>';
   const currentIdx=lesson.dtStepIndex||0;
-  let html='<div class="phase-banner phase-dt">🔀 DT Phase — '+lesson.dtType.toUpperCase()+' &nbsp;|&nbsp; Step '+(currentIdx+1)+'/'+dtSteps.length+': <strong>'+dtSteps[currentIdx]+'</strong></div>';
+  let html='<div class="phase-banner phase-dt">'+ic('refresh',16)+' DT Phase — '+lesson.dtType.toUpperCase()+' &nbsp;|&nbsp; Step '+(currentIdx+1)+'/'+dtSteps.length+': <strong>'+dtSteps[currentIdx]+'</strong></div>';
   const id='dt_'+lesson.id;
   html+='<div class="dt-step-row active-dt">';
   html+='<p style="font-weight:600;font-size:.9rem;margin-bottom:10px">'+dtSteps[currentIdx]+'</p>';
@@ -389,29 +356,41 @@ function calcDtPct(id){
 // target of an acquisition lesson (not mastered, not on hold, not stimuli) and one DT step per DT lesson. "Has
 // data" uses the same rules as saveSession (js/82): a typed number counts, including a tally of 0. Read only.
 function _sessCoverage(){
-  var total=0,done=0;
+  var total=0,done=0,by={};
   DB.lessons.filter(function(l){return l.clientId===selectedClientId&&!_stimOnlyLesson(l);}).forEach(function(l){
+    var lt=0,ld=0;
     if(l.phase==='acquisition'){
       (l.sds||[]).forEach(function(sd){(sd.targets||[]).filter(function(t){return t.status!=='mastered'&&t.status!=='on_hold'&&!_isStimT(t);}).forEach(function(t){
-        total++;
+        lt++;
         var id=l.id+'_'+sd.id+'_'+t.id,has=false;
         if(t.dataType==='percent'){var e=document.getElementById('cor_'+id);has=!!(e&&e.value.trim()!=='');}
         else if(t.dataType==='rating'){has=!!document.querySelector('.cpi-btn[data-id="rt_'+id+'"].rating-sel');}
         else if(t.dataType==='tally'){var te=document.getElementById('tally_'+id);has=!!(te&&!isNaN(parseInt(te.value.trim())));}
-        else if(t.dataType==='ta'){has=!!document.querySelector('.cpi-btn[data-id^="ta_'+id+'_"].sel');}
-        else if(t.dataType==='checklist'){has=!!document.querySelector('.ft-btn[data-id="ft_'+id+'"].ft-sel');}
-        if(has)done++;
+        else if(t.dataType==='ta'){has=!!document.querySelector('.pk-pair[id^="pk_ta_'+id+'_"]:not([data-pkv=""])');} // v-EF: any step picked
+        else if(t.dataType==='checklist'){has=!!(_pkGet('ft_'+id)||_pkGet('lt_'+id));} // v-EF: first OR last trial picked (saveSession saves both)
+        if(has)ld++;
       });});
     } else if(l.phase==='dt'&&l.teachingStyle==='DTT'){
       // the DT step box (renderDTSessionEntry): saved when First trial is tapped or Total trials is above 0
-      total++;
+      lt++;
       var did='dt_'+l.id;
       var ft=document.querySelector('.cpi-btn[data-id="dtft_'+did+'"].sel');
       var tot=parseInt((document.getElementById('dttot_'+did)||{}).value)||0;
-      if(ft||tot>0)done++;
+      if(ft||tot>0)ld++;
     }
+    total+=lt;done+=ld;by[l.id]={total:lt,done:ld};
   });
-  return {total:total,done:done};
+  return {total:total,done:done,by:by};
+}
+// v-EF: the "n of m recorded" on each closed lesson line. Look only: it reads the same count as the coverage bar (called from _updateCoverageBar).
+function _lessonCovUpdate(c){
+  if(!c||!c.by)return;
+  Object.keys(c.by).forEach(function(k){
+    var el=document.getElementById('lcc_'+k);if(!el)return;
+    var x=c.by[k];
+    el.textContent=x.total?(x.done+' of '+x.total+' recorded'):'';
+    el.className='lc-cnt'+(x.total&&x.done>=x.total?' full':(x.done?' part':''));
+  });
 }
 
 // ── Maintenance ──

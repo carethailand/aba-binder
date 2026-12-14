@@ -142,9 +142,10 @@ function renderLessonCard(lesson){
             const _cols=_taLast3.map(sess=>{
               const sr=sess.steps&&sess.steps[si];
               const res=sr?sr.result:'';
-              const bg=res==='+'?'#e2f2df':res==='-'?'#fbe0da':res==='P'?'#fbeecb':'#eef1f4';
-              const col=res==='+'?'#4fa14a':res==='-'?'#d84a3a':res==='P'?'#b88a10':'#94a0ae';
-              const disp=res||'—';
+              // v-EF: C / I / NR or the prompt code (old + / - / P results read the same: + = C, - = I, P = P)
+              const _cc=res?_trCol(res,sr.nr,sr.pc):{c:'#94a0ae',bg:'#eef1f4'};
+              const bg=_cc.bg,col=_cc.c;
+              const disp=res?_trLab(res,sr.nr,sr.pc):'—';
               return'<td style="text-align:center;padding:2px 6px;background:'+bg+';color:'+col+';font-weight:700;font-size:.78rem">'+disp+'</td>';
             }).join('');
             const stepBg=isMast?'#f0faed':'';

@@ -125,6 +125,7 @@ function _updateCoverageBar(){
   fill.style.width=pct+'%';
   fill.style.background=pct>=100?'#4fa14a':(pct>0?'#e6a71f':'#e6e9ee');
   lbl.textContent=done+' / '+total+' targets recorded';
+  if(typeof _lessonCovUpdate==='function')_lessonCovUpdate(_c); // v-EF: "n of m recorded" on each lesson line (look only)
 }
 function _scheduleDraftSave(){
   if(typeof _updateCoverageBar==='function')_updateCoverageBar();
