@@ -770,3 +770,5 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 .pk-same{flex:none;}
 .pk-teach{white-space:nowrap;display:inline-block;}
 @media (min-width:700px){.pk-pair.big,.pk-mk{max-width:440px;}.pk-same{margin-left:12px;}.pk-lab{justify-content:flex-start;}}
+/* the pick sheet sits in the MIDDLE of the screen on tablets and computers (on phones it stays at the bottom, within thumb reach) */
+@media (min-width:700px){.pk-pan{top:50%;bottom:auto;transform:translate(-50%,-50%);border-radius:22px;padding-bottom:22px;max-height:86vh;}}

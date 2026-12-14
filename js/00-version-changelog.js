@@ -1,8 +1,9 @@
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-12-14-EI';
+const APP_VERSION='v2026-12-14-EJ';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[
+  {version:'v2026-12-14-EJ',date:'14 Dec 2026',added:'',improved:'The pick sheet (the pop-up that opens when you tap a C / I / NR or Prompt box) now opens in the middle of the screen on tablets and computers. On phones it stays at the bottom, within thumb reach. Look only: nothing that is saved changed.',fixed:''},
   {version:'v2026-12-14-EI',date:'14 Dec 2026',added:'',improved:'The 1:1 archive and the 1:1 Clean up now count a session recorded at school that holds lesson data as a 1:1 session, the same way the Program Checklist does. Before, those older sessions showed on the checklist but were left out of the 1:1 archive, so Clean up could never remove them and the archive pop-up could say 0 sessions. Sessions with no lesson data, and School Shadow sessions, still belong to the School Shadow archive. The archive pop-up now also says how many sessions of the other kind fall in the dates, and warns when this client has sessions but none inside the dates.',fixed:''},
   {version:'v2026-12-14-EH',date:'14 Dec 2026',added:'',improved:'Clean up: when records stay because they were "changed or added after the archive was made", the pop-up now adds a Detail line that says what differs (counts and field names only, no client data): sessions, behavior logs, ABC, school days, notes and first-trial results.',fixed:''},
   {version:'v2026-12-14-EG',date:'14 Dec 2026',added:'',improved:'Clean up: a lesson that is on Maintenance, on hold or archived no longer makes Clean up keep more days. Before, a high "sessions in a row" on one maintenance lesson (used to keep it on the Maintenance list) made the whole child keep that many days. Only lessons still being taught count now (the newest 5 days stay, or more if a lesson being taught needs more). When more than 5 days stay, the pop-up now names the lesson that needs them.',fixed:''},
