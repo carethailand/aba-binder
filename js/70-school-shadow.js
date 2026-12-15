@@ -35,7 +35,7 @@ function _ssFace(isRt,v,c){
   var m=_ssCM((c==='NR'&&_ssCodeOk(v,c))?'NR':v)||_ssCM('/');return {c:m.c,bg:m.bg,b:m.b,t:_ssLbl(v,c),w:700};
 }
 function _ssKeyTxt(t){var sc=_ssScale(t),p=[];for(var v=sc.min;v<=sc.max;v++){var l=String(sc.labels[v]||'').trim();p.push(v+(l?' = '+l:''));}return p.join(' · ');}
-function _ssRtTag(t){if(!_ssIsRt(t))return '';var sc=_ssScale(t);return '<span style="background:#e3f1fa;color:#1b5f86;border-radius:4px;padding:0 6px;font-size:.66rem;font-weight:700">RATING '+sc.min+'–'+sc.max+'</span>';}
+function _ssRtTag(t){if(!_ssIsRt(t))return '';var sc=_ssScale(t);return '<span class="su-b rt">RATING '+sc.min+'–'+sc.max+'</span>';}
 function _ssRtLegend(list){var rows=(list||[]).filter(_ssIsRt).map(function(t){return '<div style="font-size:.76rem;color:#374151;margin-top:5px;line-height:1.5"><strong>'+esc(t.name)+'</strong> <span style="color:#6b7280">(rating)</span>: '+esc(_ssKeyTxt(t))+'</div>';}).join('');return rows;}
 function _ssHeadCell(t){return '<span style="text-align:center;white-space:normal;word-break:break-word;line-height:1.2" title="'+esc(t.name)+'">'+esc(t.name)+(_ssIsRt(t)?'<span style="display:block;font-weight:400;font-size:.68rem;color:#4b5563;margin-top:2px">Rating '+_ssScale(t).min+'\u2013'+_ssScale(t).max+'</span>':'')+'</span>';}
 function _ssClient(){return DB.clients.find(function(x){return x.id===selectedClientId;});}
@@ -47,12 +47,12 @@ function _ssSlotMap(tt){var m={};(tt.slots||[]).forEach(function(x){m[x.id]=x;})
 // v-DU: archived terms (ss.years: one entry per archived term, merged entry by entry). Look + a reminder only.
 function _ssYearsBanner(ss){
   return _ssMapList(ss.years).filter(function(y){return y.next==='new'&&!y.checked;}).map(function(y){
-    return '<div style="background:#fff7e0;border:1px solid #f0d58a;color:#7a5a00;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">🗓 <b>New academic year.</b> The timetable below is a copy of last year’s. Change the periods and subjects for the new year, then press the button. Days kept from last year keep the old timetable.</span><button type="button" class="btn btn-xs btn-outline" data-id="'+esc(y.id)+'" onclick="_ssYearChecked(this.dataset.id)">Timetable checked ✓</button></div>';}).join('');
+    return '<div style="background:#fff7e0;border:1px solid #f0d58a;color:#7a5a00;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">'+ic('calendar',16)+' <b>New academic year.</b> The timetable below is a copy of last year’s. Change the periods and subjects for the new year, then press the button. Days kept from last year keep the old timetable.</span><button type="button" class="btn btn-xs btn-outline" data-id="'+esc(y.id)+'" onclick="_ssYearChecked(this.dataset.id)">'+ic('check',14)+' Timetable checked</button></div>';}).join('');
 }
 function _ssYearsList(ss){
   var L=_ssMapList(ss.years).sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));});if(!L.length)return '';
   return '<div style="margin-top:14px"><div class="section-title">Archived terms</div>'+L.map(function(y){
-    return '<div style="font-size:.8rem;background:#f5f6f8;border:1px solid #eef1f4;border-radius:6px;padding:5px 10px;margin-bottom:5px"><b>'+esc(y.name||'Term')+'</b> · '+esc(fmtDateShort(y.from))+' → '+esc(fmtDateShort(y.to))+'<span style="color:#6b7280"> · archived '+esc(fmtDateShort(String(y.at||'').slice(0,10)))+(y.by?' by '+esc(String(y.by).split(' ')[0]):'')+' · '+(y.next==='new'?'new academic year':'same schedule continues')+' · '+(+y.days||0)+' school day'+((+y.days||0)===1?'':'s')+' removed, last '+((y.kept||[]).length)+' kept</span></div>';}).join('')+'</div>';
+    return '<div class="su-yr"><b>'+esc(y.name||'Term')+'</b> · '+esc(fmtDateShort(y.from))+' '+ic('arrow-right',12)+' '+esc(fmtDateShort(y.to))+'<span style="color:#6b7280"> · archived '+esc(fmtDateShort(String(y.at||'').slice(0,10)))+(y.by?' by '+esc(String(y.by).split(' ')[0]):'')+' · '+(y.next==='new'?'new academic year':'same schedule continues')+' · '+(+y.days||0)+' school day'+((+y.days||0)===1?'':'s')+' removed, last '+((y.kept||[]).length)+' kept</span></div>';}).join('')+'</div>';
 }
 function _ssYearChecked(id){
   if(!_ssCanSetup())return;var ss=_ssGet();var y=(ss.years||{})[id];if(!y)return;
@@ -229,14 +229,14 @@ function _ssEditDayOpen(d){
   var list=(DB.sessions||[]).filter(function(s){return s.clientId===selectedClientId&&s.date===d&&_sessIsSchool(s);});
   if(list.length===1){_doEditSession(list[0]);return;}
   if(!list.length){_ssGridEditGo(d);return;}
-  modal('<div><h3 style="margin-bottom:4px">✏ Edit School day — '+esc(fmtDateShort(d))+'</h3><p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">More than one School Shadow session was saved on this day. Choose one to edit its hours, School BIP logs and notes.</p>'
+  modal('<div><h3 style="margin-bottom:4px">'+ic('pencil',16)+' Edit School day — '+esc(fmtDateShort(d))+'</h3><p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">More than one School Shadow session was saved on this day. Choose one to edit its hours, School BIP logs and notes.</p>'
     +list.map(function(s){return '<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px"><div style="flex:1;font-size:.85rem"><b>'+esc(s.txName||'Unknown TX')+'</b>'+(s.sessTime?' · '+esc(String(s.sessTime))+'h':'')+'</div><button class="btn btn-sm btn-outline" onclick="closeModal();setTimeout(function(){_editSessById(\''+s.id+'\');},80)">Select</button></div>';}).join('')
-    +(_ssDayHasData(d)?'<button class="btn btn-sm btn-outline" style="margin-top:4px" onclick="_ssGridEditGo(\''+d+'\')">✏ Edit grid &amp; NET for this day</button>':'')
+    +(_ssDayHasData(d)?'<button class="btn btn-sm btn-outline" style="margin-top:4px" onclick="_ssGridEditGo(\''+d+'\')">'+ic('pencil',14)+' Edit grid &amp; NET for this day</button>':'')
     +'<div style="margin-top:12px;text-align:right"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
 function _ssGridEditGo(d){
   var s=getSessState();
-  if(s&&s.started){modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">⚠️</div><h3 style="margin-bottom:8px">A session is running</h3><p style="color:var(--muted);margin-bottom:16px">End &amp; Save (or cancel) the session that is running on this device first, then edit past School days.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');return;}
+  if(s&&s.started){modal('<div style="text-align:center;padding:10px"><div style="margin-bottom:10px;color:#c98a12">'+ic('alert-triangle',34)+'</div><h3 style="margin-bottom:8px">A session is running</h3><p style="color:var(--muted);margin-bottom:16px">End &amp; Save (or cancel) the session that is running on this device first, then edit past School days.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');return;}
   if(!_ssCanEditDay(d)){toast('You can edit School days you recorded. Ask a supervisor to change other days.','error',5000);return;}
   if(!_ssDayHasData(d)){toast('No School grid boxes or NET numbers were saved on this day.','error',5000);return;}
   closeModal();
@@ -244,7 +244,7 @@ function _ssGridEditGo(d){
   if(selectedTab!=='schoolshadow')setTab('schoolshadow');else render();
   setTimeout(function(){var el=document.getElementById('ss-daylog');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});},150);
 }
-function _ssEditBtns(){return '<div class="no-print ss-edit-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn btn-primary" onclick="_ssSaveDayEdit()">\uD83D\uDCBE Save changes</button><button type="button" class="btn btn-outline" onclick="_ssEditCancel()">Cancel</button></div>';}
+function _ssEditBtns(){return '<div class="no-print ss-edit-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn btn-primary" onclick="_ssSaveDayEdit()">'+ic('device-floppy',15)+' Save changes</button><button type="button" class="btn btn-outline" onclick="_ssEditCancel()">Cancel</button></div>';}
 function _ssEditCancel(force){
   if(!_ssEditDay){render();return;}
   var k=_ssEditKey(_ssEditDay.cid,_ssEditDay.date),has=null;try{has=localStorage.getItem(k);}catch(e){}
@@ -258,7 +258,7 @@ async function _ssSaveDayEdit(){
   if(!_ssEditOn()){toast('Nothing to save.','error');return;}
   var d=_ssEditDay.date,cid=_ssEditDay.cid;
   if(!_ssCanEditDay(d)){toast('You can edit School days you recorded. Ask a supervisor to change other days.','error',5000);return;}
-  if(_ssNetMissingTotal()){modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">⚠️</div><h3 style="margin-bottom:8px">NET total missing</h3><p style="color:var(--muted);margin-bottom:16px">A NET target has <strong>Correct</strong> but no <strong>Total</strong>, so its % can’t be saved.<br>Add the Total (or clear the Correct box), then press Save changes again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');return;}
+  if(_ssNetMissingTotal()){modal('<div style="text-align:center;padding:10px"><div style="margin-bottom:10px;color:#c98a12">'+ic('alert-triangle',34)+'</div><h3 style="margin-bottom:8px">NET total missing</h3><p style="color:var(--muted);margin-bottom:16px">A NET target has <strong>Correct</strong> but no <strong>Total</strong>, so its % can’t be saved.<br>Add the Total (or clear the Correct box), then press Save changes again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');return;}
   var ss=_ssGet();if(!ss.log)ss.log={};if(!ss.netLog)ss.netLog={};
   var now=new Date().toISOString(),me=currentUser.name;
   var oldL=ss.log[d]||null,oldN=ss.netLog[d]||null;
@@ -326,7 +326,7 @@ function _ssDeleteDay(d){
   var names=Array.from(new Set(list.map(function(x){return x.txName||'';}).concat(_ssTxs((_ssGet().log||{})[d])).filter(Boolean)));
   var what=[];if(grid)what.push('the School grid boxes and NET numbers of this day');if(list.length)what.push(list.length+' School Shadow session'+(list.length>1?'s':'')+' (hours and session notes)');if(nB)what.push(nB+' School BIP log'+(nB>1?'s':''));if(nA)what.push(nA+' ABC entr'+(nA>1?'ies':'y'));
   if(!what.length){toast('Nothing is saved for this day.','error');return;}
-  var head='<div style="max-width:460px"><h3 style="margin-bottom:6px;color:#a3392b">\uD83D\uDDD1 Delete School day</h3><p style="font-size:.85rem;color:var(--muted);margin-bottom:6px">'+esc(fmtDateShort(d))+(names.length?' \u00b7 '+esc(names.join(', ')):'')+'</p><p style="font-size:.83rem;margin-bottom:6px">This removes '+what.join(', ')+'.</p><p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Team notes and observation notes are kept. 1:1 sessions on this date are not touched. <strong style="color:#a3392b">This cannot be undone.</strong></p>';
+  var head='<div style="max-width:460px"><h3 style="margin-bottom:6px;color:#a3392b">'+ic('trash',18)+' Delete School day</h3><p style="font-size:.85rem;color:var(--muted);margin-bottom:6px">'+esc(fmtDateShort(d))+(names.length?' \u00b7 '+esc(names.join(', ')):'')+'</p><p style="font-size:.83rem;margin-bottom:6px">This removes '+what.join(', ')+'.</p><p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">Team notes and observation notes are kept. 1:1 sessions on this date are not touched. <strong style="color:#a3392b">This cannot be undone.</strong></p>';
   var easy=!grid&&!nB&&!nA&&!list.some(_sessionHasData);
   if(easy){modal(head+'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-danger" onclick="_ssReallyDeleteDay(\''+d+'\')">Delete</button></div></div>');return;}
   modal(head+'<label style="font-weight:600;font-size:.82rem;display:block;margin-bottom:4px">Type <strong>DELETE</strong> to confirm</label><input id="ssdel-confirm" type="text" autocomplete="off" style="width:100%" placeholder="DELETE"><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-danger" onclick="var i=document.getElementById(\'ssdel-confirm\');if(!i||i.value.trim().toUpperCase()!==\'DELETE\'){toast(\'Type DELETE to confirm.\');return;}_ssReallyDeleteDay(\''+d+'\')">Delete</button></div></div>');
@@ -341,7 +341,7 @@ async function _ssReallyDeleteDay(d){
     var list=_ssDaySessions(d),nB=0,nA=0,left=0;
     for(var i=0;i<list.length;i++){
       var r=await _delSessCore(list[i]);
-      if(!r){closeModal();toast('\u26a0 Could not delete this School day. '+(i?'Part of it was removed \u2014 press \uD83D\uDDD1 again to finish.':'Nothing was changed.')+' Check your connection and try again.','error',8000);render();return;}
+      if(!r){closeModal();toast('\u26a0 Could not delete this School day. '+(i?'Part of it was removed \u2014 press Delete again to finish.':'Nothing was changed.')+' Check your connection and try again.','error',8000);render();return;}
       nB+=r.nB;nA+=r.nA;left+=r.left;
     }
     var ss=_ssGet(),cid=selectedClientId;if(!ss.log)ss.log={};if(!ss.netLog)ss.netLog={};
@@ -351,7 +351,7 @@ async function _ssReallyDeleteDay(d){
       var ok=false;try{ok=await _ssSave();}catch(e){ok=false;}
       if(ok!==true){
         if(oldL!==undefined)ss.log[d]=oldL;if(oldN!==undefined)ss.netLog[d]=oldN;
-        closeModal();toast('\u26a0 The School grid of this day could not be removed (connection). '+(list.length?'Its session was deleted. ':'')+'Press \uD83D\uDDD1 again to finish.','error',9000);render();return;
+        closeModal();toast('\u26a0 The School grid of this day could not be removed (connection). '+(list.length?'Its session was deleted. ':'')+'Press Delete again to finish.','error',9000);render();return;
       }
     }
     try{localStorage.removeItem(_ssEditKey(cid,d));localStorage.removeItem('care_ss_draft:'+cid+':'+d);}catch(e){}
@@ -368,7 +368,7 @@ var _ssEndBusy=false;
 async function _ssEndAndSave(){
   if(_ssEndBusy)return;
   if(document.querySelector('.ssn-c')&&_ssNetMissingTotal()){
-    modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">⚠️</div><h3 style="margin-bottom:8px">NET total missing</h3><p style="color:var(--muted);margin-bottom:16px">A NET target has <strong>Correct</strong> but no <strong>Total</strong>, so its % can’t be saved.<br>Add the Total (or clear the Correct box), then press End &amp; Save again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');
+    modal('<div style="text-align:center;padding:10px"><div style="margin-bottom:10px;color:#c98a12">'+ic('alert-triangle',34)+'</div><h3 style="margin-bottom:8px">NET total missing</h3><p style="color:var(--muted);margin-bottom:16px">A NET target has <strong>Correct</strong> but no <strong>Total</strong>, so its % can’t be saved.<br>Add the Total (or clear the Correct box), then press End &amp; Save again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');
     return;
   }
   _ssEndBusy=true;
@@ -380,7 +380,7 @@ async function _ssEndAndSave(){
       var ok=false;try{ok=await p;}catch(e){ok=false;}
       if(ok!==true){
         // Not confirmed: keep the session open and keep the device copy, so nothing is lost.
-        modal('<div style="text-align:center;padding:10px"><div style="font-size:2rem;margin-bottom:10px">⚠️</div><h3 style="margin-bottom:8px">School Shadow not saved yet</h3><p style="color:var(--muted);margin-bottom:16px">The boxes could not be saved (connection).<br><strong>Your taps are still here on this device.</strong><br>Check the connection, then press End &amp; Save again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');
+        modal('<div style="text-align:center;padding:10px"><div style="margin-bottom:10px;color:#c98a12">'+ic('alert-triangle',34)+'</div><h3 style="margin-bottom:8px">School Shadow not saved yet</h3><p style="color:var(--muted);margin-bottom:16px">The boxes could not be saved (connection).<br><strong>Your taps are still here on this device.</strong><br>Check the connection, then press End &amp; Save again.</p><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');
         return;
       }
       _ssClearDraftIfSaved(sn);
@@ -510,29 +510,29 @@ function _ssChecklist(ss){
   var tg=(ss.targets||[]).filter(_isAct);
   var net=(ss.net||[]).filter(_isAct);
   // v-DK: School days are edited here (hours, School BIP logs, notes); 1:1 sessions from the Program Checklist
-  var _edBtn=(!isViewOnly()&&(DB.sessions||[]).some(function(x){return x.clientId===selectedClientId&&(x.setting==='shadow'||x.setting==='school');}))?'<button class="btn btn-outline btn-sm no-print" onclick="editLastSession(\'school\')" title="Edit a recent School Shadow day: hours, School BIP logs, notes">✏ Edit a School day</button>':'';
-  var head='<div style="display:flex;align-items:center;gap:8px"><div class="section-title" style="flex:1;margin-bottom:0">📋 School checklist</div>'+_edBtn+'</div><div style="height:8px"></div>';
+  var _edBtn=(!isViewOnly()&&(DB.sessions||[]).some(function(x){return x.clientId===selectedClientId&&(x.setting==='shadow'||x.setting==='school');}))?'<button class="btn btn-outline btn-sm no-print" onclick="editLastSession(\'school\')" title="Edit a recent School Shadow day: hours, School BIP logs, notes">'+ic('pencil',14)+' Edit a School day</button>':'';
+  var head='<div style="display:flex;align-items:center;gap:8px"><div class="section-title" style="flex:1;margin-bottom:0">'+ic('clipboard',16)+' School checklist</div>'+_edBtn+'</div><div style="height:8px"></div>';
   var _retHtml=function(){
     var pick=function(pred,dk){var L=[];(ss.targets||[]).forEach(function(t){if(pred(t))L.push({n:t.name,tag:'School',d:t[dk]});});(ss.net||[]).forEach(function(t){if(pred(t))L.push({n:t.name,tag:'NET',d:t[dk]});});return L;};
     var tagCss={School:'background:#e2f0f7;color:#1a6f94',NET:'background:#efe9fb;color:#5b3fa0'};
     var col=function(title,color,L){if(!L.length)return '';return '<div><div style="font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:'+color+';margin-bottom:6px">'+title+' ('+L.length+')</div>'
       +L.map(function(x){return '<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;margin-bottom:5px;background:#f7f9fb;border:1px solid #eef1f4;border-radius:6px;font-size:.85rem"><span style="flex:1;min-width:0">'+esc(x.n)+'</span><span style="'+tagCss[x.tag]+';border-radius:4px;padding:0 6px;font-size:.66rem;font-weight:700;white-space:nowrap">'+x.tag+'</span>'+(x.d?'<span style="color:#94a0ae;font-size:.74rem;white-space:nowrap">'+_drFmtD(x.d)+'</span>':'')+'</div>';}).join('')+'</div>';};
-    var m=col('✓ Mastered','#2f6b2c',pick(_isMast,'masteredDate')),h=col('⏸ On hold','#8a6410',pick(_isHold,'heldDate'));
+    var m=col(ic('check',13)+' Mastered','#2f6b2c',pick(_isMast,'masteredDate')),h=col(ic('pause',13)+' On hold','#8a6410',pick(_isHold,'heldDate'));
     if(!m&&!h)return '';
     return '<div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px">'+m+h+'</div>';
   };
   if(!cols.length||(!tg.length&&!net.length))return '<div class="card">'+head+'<p style="font-size:.82rem;color:var(--muted);margin:0">'+(cols.length?'No active targets.':'No school days recorded yet.')+'</p>'+_retHtml()+'</div>';
-  var hdr='<tr><td style="background:#e2f0f7;font-weight:700;min-width:150px;padding:7px 10px;position:sticky;left:0;z-index:3">Target</td>'+cols.map(function(d){var tx=_ssByNames(log[d])||_ssByNames(nlog[d])||(''+(_sTx[d]||'')).split(' ')[0];return '<td style="text-align:center;background:#e2f0f7;padding:4px 6px;min-width:52px;vertical-align:middle"><div style="white-space:nowrap;font-size:.72rem;font-weight:600;line-height:1.5">'+_drFmtD(d)+'<br>'+esc(tx)+'</div>'+((_ssCanEditDay(d)||_ssCanDeleteDay(d))?'<div class="no-print" style="white-space:nowrap;margin-top:2px">'+(_ssCanEditDay(d)?'<span onclick="_ssEditDayOpen(\''+d+'\')" title="Edit this School day" style="cursor:pointer;font-size:.74rem;color:#1f8ec4;padding:0 3px">✏</span>':'')+(_ssCanDeleteDay(d)?'<span onclick="_ssDeleteDay(\''+d+'\')" title="Delete this School day" style="cursor:pointer;font-size:.74rem;color:#a3392b;padding:0 3px">🗑</span>':'')+'</div>':'')+'</td>';}).join('')+'</tr>';
-  var cell=function(on,title,bg){return '<td style="text-align:center;background:'+bg+';padding:6px"'+(title?' title="'+esc(title)+'"':'')+'>'+(on?'<div style="width:22px;height:22px;background:#4fa14a;border-radius:4px;display:flex;align-items:center;justify-content:center;margin:0 auto;color:#fff;font-size:.8rem">✓</div>':'<div style="width:22px;height:22px;border:2px solid #d5dae1;border-radius:4px;margin:0 auto"></div>')+'</td>';};
+  var hdr='<tr><td style="background:#e2f0f7;font-weight:700;min-width:150px;padding:7px 10px;position:sticky;left:0;z-index:3">Target</td>'+cols.map(function(d){var tx=_ssByNames(log[d])||_ssByNames(nlog[d])||(''+(_sTx[d]||'')).split(' ')[0];return '<td style="text-align:center;background:#e2f0f7;padding:4px 6px;min-width:52px;vertical-align:middle"><div style="white-space:nowrap;font-size:.72rem;font-weight:600;line-height:1.5">'+_drFmtD(d)+'<br>'+esc(tx)+'</div>'+((_ssCanEditDay(d)||_ssCanDeleteDay(d))?'<div class="no-print" style="white-space:nowrap;margin-top:2px">'+(_ssCanEditDay(d)?'<span class="ss-dayic" onclick="_ssEditDayOpen(\''+d+'\')" title="Edit this School day" style="color:#1f8ec4">'+ic('pencil',14)+'</span>':'')+(_ssCanDeleteDay(d)?'<span class="ss-dayic" onclick="_ssDeleteDay(\''+d+'\')" title="Delete this School day" style="color:#a3392b">'+ic('trash',14)+'</span>':'')+'</div>':'')+'</td>';}).join('')+'</tr>';
+  var cell=function(on,title,bg){return '<td style="text-align:center;background:'+bg+';padding:6px"'+(title?' title="'+esc(title)+'"':'')+'>'+(on?'<div style="width:22px;height:22px;background:#4fa14a;border-radius:4px;display:flex;align-items:center;justify-content:center;margin:0 auto;color:#fff">'+ic('check',14)+'</div>':'<div style="width:22px;height:22px;border:2px solid #d5dae1;border-radius:4px;margin:0 auto"></div>')+'</td>';};
   var sec=function(label,color){return '<tr><td style="background:#eef1f4;font-size:.72rem;font-weight:700;color:'+(color||'#6b7280')+';text-transform:uppercase;letter-spacing:.05em;padding:5px 10px;position:sticky;left:0;z-index:2">'+label+'</td><td colspan="'+cols.length+'" style="background:#eef1f4"></td></tr>';};
   var name=function(t,bg){return '<td style="padding:7px 10px;font-size:.87rem;background:'+bg+';border-right:2px solid #b8dcef;position:sticky;left:0;z-index:2;min-width:150px">'+esc(t.name)+'</td>';};
   // v-DO/DQ: active targets only get tick boxes. Same ticks, same hover counts.
-  var tRow=function(t,i){var bg=i%2?'#ffffff':'#f0faed';return '<tr>'+name(t,bg)+cols.map(function(d){var n=cnt(t,d),tot=n.C+n.P+n['-']+n.R.length;var avg=n.R.length?n.R.reduce(function(x,y){return x+y;},0)/n.R.length:null;return cell(tot>0,tot?(_ssIsRt(t)?('Average '+_ssAvgTxt(avg)+' / '+_ssScale(t).max+' ('+n.R.length+' rated)'):('C '+n.C+' · P '+n.P+' · − '+n['-'])):'',bg);}).join('')+'</tr>';};
+  var tRow=function(t,i){var bg=i%2?'#ffffff':'#f0faed';return '<tr>'+name(t,bg)+cols.map(function(d){var n=cnt(t,d),tot=n.C+n.P+n['-']+n.R.length;var avg=n.R.length?n.R.reduce(function(x,y){return x+y;},0)/n.R.length:null;return cell(tot>0,tot?(_ssIsRt(t)?('Average '+_ssAvgTxt(avg)+' / '+_ssScale(t).max+' ('+n.R.length+' rated)'):('C '+n.C+' · P '+n.P+' · I '+n['-'])):'',bg);}).join('')+'</tr>';};
   var nRow=function(nt,i){var bg=i%2?'#ffffff':'#f0faed';return '<tr>'+name(nt,bg)+cols.map(function(d){var v=((nlog[d]||{}).data||{})[nt.id];return cell(!!v,v?_ssPtsOf(v).map(function(p){return p.pct+'% ('+p.c+'/'+p.t+')';}).join(' \u00b7 '):'',bg);}).join('')+'</tr>';}; // v-EB: one entry per session
   var rows='';
   if(tg.length){rows+=sec('School targets ('+tg.length+')','#2f6b2c');tg.forEach(function(t,i){rows+=tRow(t,i);});}
   if(net.length){rows+=sec('NET targets ('+net.length+')','#2f6b2c');net.forEach(function(t,i){rows+=nRow(t,i);});}
-  return '<div class="card">'+head+'<div class="scroll-newest" style="overflow-x:auto"><table style="border-collapse:collapse;width:auto;min-width:100%">'+hdr+rows+'</table></div><p style="font-size:.72rem;color:var(--muted);margin:6px 0 0">✓ = recorded that day (hover or long-press a tick for C / P / − counts, the average rating or NET %). Last 30 school days, newest on the right.</p>'+_retHtml()+'</div>';
+  return '<div class="card">'+head+'<div class="scroll-newest" style="overflow-x:auto"><table style="border-collapse:collapse;width:auto;min-width:100%">'+hdr+rows+'</table></div><p style="font-size:.72rem;color:var(--muted);margin:6px 0 0">A green tick = recorded that day (hover or long-press a tick for C / P / I counts, the average rating or NET %). Last 30 school days, newest on the right.</p>'+_retHtml()+'</div>';
 }
 // ── School Shadow merge, piece by piece (v-BL) ──
 // School Shadow used to merge as ONE block: a therapist saving the daily log and a supervisor editing
@@ -762,7 +762,7 @@ function _ssObsRow(n,store){
 function _ssRecsCard(ss){
   var L=_ssMapList(ss.recs).sort(_ssNewestFirst),w=_ssObsCanWrite();
   if(!L.length&&!_ssCanSetup())return '';
-  var h='<div class="card"><div class="section-title">💡 Recommendations</div>';
+  var h='<div class="card"><div class="section-title">'+ic('info-circle',16)+' Recommendations</div>';
   // v-DG: shared notes look: add box on top, then the list (newest on top, scroll box)
   if(w)h+=_noteAddBox('ss-rec-in','Recommendations for the school / team…','onclick="_ssAddRec()"');
   else if(_ssCanSetup())h+='<p class="no-print" style="font-size:.74rem;color:var(--muted);margin:0 0 8px">Start a School observation visit to add recommendations.</p>';
@@ -772,7 +772,7 @@ function _ssRecsCard(ss){
 function _ssSubjCard(ss){
   var subs=_ssSubjects(ss),all=_ssMapList(ss.snotes),w=_ssObsCanWrite(),can=_ssCanSetup(),cust=_ssMapList(ss.obsSubj);
   if(!subs.length&&!can)return '';
-  var h='<div class="card"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><div class="section-title" style="flex:1;margin:0">📚 Observation notes by subject</div>'
+  var h='<div class="card"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><div class="section-title" style="flex:1;margin:0">'+ic('book',16)+' Observation notes by subject</div>'
     +(subs.length?'<button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssSubjAll(true)">Open all</button><button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssSubjAll(false)">Close all</button>':'')
     +(can?'<button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssAddSubjectModal()">+ Add subject</button>':'')+'</div>';
   if(can&&!w)h+='<p class="no-print" style="font-size:.74rem;color:var(--muted);margin:0 0 8px">Start a School observation visit to write subject notes.</p>';
@@ -857,8 +857,8 @@ function _ssStatusLists(arr,scope){
   var held=(arr||[]).filter(function(t){return t.status==='on_hold';}),mast=(arr||[]).filter(function(t){return t.status==='mastered';});
   var row=function(t,d){return '<div style="font-size:.82rem;padding:3px 0;color:#374151">'+esc(t.name)+(t.sd&&scope==='net'?' <span style="color:#94a0ae">· SD: '+esc(t.sd)+'</span>':'')+(d?' <span style="color:#94a0ae;font-size:.74rem">· '+_drFmtD(d)+'</span>':'')+'</div>';};
   var h='';
-  if(held.length)h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:.82rem;font-weight:700;color:#8a6410">⏸ On hold ('+held.length+')</summary><div style="padding:4px 0 0 18px">'+held.map(function(t){return row(t,t.heldDate);}).join('')+'</div></details>';
-  if(mast.length)h+='<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.82rem;font-weight:700;color:#2f6b2c">✓ Mastered ('+mast.length+')</summary><div style="padding:4px 0 0 18px">'+mast.map(function(t){return row(t,t.masteredDate);}).join('')+'</div></details>';
+  if(held.length)h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:.82rem;font-weight:700;color:#8a6410">'+ic('pause',14)+' On hold ('+held.length+')</summary><div style="padding:4px 0 0 18px">'+held.map(function(t){return row(t,t.heldDate);}).join('')+'</div></details>';
+  if(mast.length)h+='<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.82rem;font-weight:700;color:#2f6b2c">'+ic('check',14)+' Mastered ('+mast.length+')</summary><div style="padding:4px 0 0 18px">'+mast.map(function(t){return row(t,t.masteredDate);}).join('')+'</div></details>';
   return h;
 }
 // Daily log: current school targets with their notes, then On hold / Mastered
@@ -942,7 +942,7 @@ function _ssMonthlyOverview(ss){
   var rdiff=targets.filter(_ssIsRt).map(function(t){var a=_ssRtAgg(ss,t,function(d){return d>=ovF&&d<=ovT;});if(!a.all.n)return '';var sc=_ssScale(t),av=_ssAvg(a.all),fr=sc.max>sc.min?(av-sc.min)/(sc.max-sc.min):0;return _ssMoCard('rt_'+t.id,esc(t.name)+' <span style="color:#1f8ec4;font-weight:600">— average '+_ssAvgTxt(av)+' / '+sc.max+'</span>',_ssRing(fr,_ssAvgTxt(av),fr*100),_ssRtBody(a,t,false,true));}).join('');
   var _moHas=!!(diff||rdiff);
   if(!diff&&!rdiff)diff='<p style="font-size:.85rem;color:var(--muted)">No school-shadow data recorded between these dates.</p>';
-  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0;min-width:90px">📊 Overview</div>'+(_moHas?'<button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(true)">Open all</button><button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(false)">Close all</button>':'')+'<span class="no-print" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap"><label style="margin:0;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:#6b7280">From<input type="date" value="'+ovF+'" max="'+ovT+'" onchange="_ssSetOv(\'from\',this.value)" style="width:auto"></label><label style="margin:0;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:#6b7280">To<input type="date" value="'+ovT+'" min="'+ovF+'" onchange="_ssSetOv(\'to\',this.value)" style="width:auto"></label></span><span class="print-only" style="font-size:.8rem;color:#4b5563">'+esc(fmtDateShort(ovF))+' \u2013 '+esc(fmtDateShort(ovT))+'</span></div>'
+  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0;min-width:90px">'+ic('chart-line',16)+' Overview</div>'+(_moHas?'<button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(true)">Open all</button><button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(false)">Close all</button>':'')+'<span class="no-print" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap"><label style="margin:0;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:#6b7280">From<input type="date" value="'+ovF+'" max="'+ovT+'" onchange="_ssSetOv(\'from\',this.value)" style="width:auto"></label><label style="margin:0;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:#6b7280">To<input type="date" value="'+ovT+'" min="'+ovF+'" onchange="_ssSetOv(\'to\',this.value)" style="width:auto"></label></span><span class="print-only" style="font-size:.8rem;color:#4b5563">'+esc(fmtDateShort(ovF))+' \u2013 '+esc(fmtDateShort(ovT))+'</span></div>'
     +(diff?'<div class="section-title" style="font-size:.8rem">First-trial difficulty</div>'+diff:'')+(rdiff?'<div class="section-title" style="font-size:.8rem">Ratings — average</div>'+rdiff:'')
     +'</div>';
 }
@@ -961,25 +961,25 @@ function renderSchoolShadowTab(){
   const editing=!active&&_ssEditOn()&&_ssCanEditDay(date);const _cellsOn=active||editing;
   const slots=_ssSortSlots(ss.slots);const targets=ss.targets||[];
   const ttGtc='84px repeat(5,minmax(96px,1fr)) 26px';
-  let h='<div class="ss-tab"><h3 style="margin-bottom:12px">🏫 School Shadow — '+esc(c.name)+'</h3>';
+  let h='<div class="ss-tab"><h3 style="margin-bottom:12px;display:flex;align-items:center;gap:8px">'+ic('school',20)+' School Shadow — '+esc(c.name)+'</h3>';
   var _canSSNote=['admin','supervisor','director'].includes(currentUser.role)&&!_ssTxMode();
   // v-DG: shared notes look (add box on top, newest on top, scroll box); add/edit/delete handlers unchanged
   var _ssNoteCards=_noteFeed((ss.notes||[]).map(function(nn,k){return {n:nn,i:k,tag:nn.role?'<span>('+esc(nn.role)+')</span>':'',btns:_canSSNote?_nfBtns('_ssNoteEdit(\''+nn.id+'\')','_ssDelNoteAsk(\''+nn.id+'\')'):''};}),{tone:'ss'});
   var _ssNoteAdd=_canSSNote?_noteAddBox('ssn-note-in','Overlap overview / recommendations for the team...','onclick="_ssAddNote()"'):'';
   // v-DR: the pieces are collected first, then laid out in sections per role (see the end of this function)
-  var _obsH='<div class="card"><div class="section-title">📝 Supervisor observation notes</div>'+_ssNoteAdd+_ssNoteCards+'</div>',_recH=_ssRecsCard(ss),_subjH=_ssSubjCard(ss),_setupH='';
+  var _obsH='<div class="card"><div class="section-title">'+ic('message',16)+' Supervisor observation notes</div>'+_ssNoteAdd+_ssNoteCards+'</div>',_recH=_ssRecsCard(ss),_subjH=_ssSubjCard(ss),_setupH='';
   if(canSetup){
     var ttHead='<div style="display:grid;grid-template-columns:'+ttGtc+';gap:6px;margin-bottom:6px;font-size:.72rem;font-weight:700;color:#234b63"><span style="text-align:center">Time</span>'+_SS_DAYS.map(function(d){return '<span style="text-align:center">'+_SS_DAYLABEL[d].slice(0,3)+'</span>';}).join('')+'<span></span></div>';
-    var rows=slots.map(function(s){var subs=_SS_DAYS.map(function(d){return '<input type="text" data-day="'+d+'" data-slot="'+s.id+'" value="'+esc((ss.grid[d]||{})[s.id]||'')+'" onchange="_ssGridSet(this)" placeholder="—" style="width:100%;font-size:.8rem;padding:4px 6px;box-sizing:border-box">';}).join('');return '<div style="display:grid;grid-template-columns:'+ttGtc+';gap:6px;align-items:center;margin-bottom:6px"><input type="text" data-id="'+s.id+'" value="'+esc(s.time||'')+'" onchange="_ssSlotTime(this)" placeholder="8:00" style="width:100%;font-size:.8rem;padding:4px 6px;text-align:center;box-sizing:border-box">'+subs+'<button type="button" data-id="'+s.id+'" onclick="_ssSlotDel(this)" style="color:#a3392b;background:none;border:none;cursor:pointer;font-size:.9rem">✕</button></div>';}).join('');
+    var rows=slots.map(function(s){var subs=_SS_DAYS.map(function(d){return '<input type="text" data-day="'+d+'" data-slot="'+s.id+'" value="'+esc((ss.grid[d]||{})[s.id]||'')+'" onchange="_ssGridSet(this)" placeholder="—" style="width:100%;font-size:.8rem;padding:4px 6px;box-sizing:border-box">';}).join('');return '<div style="display:grid;grid-template-columns:'+ttGtc+';gap:6px;align-items:center;margin-bottom:6px"><input type="text" data-id="'+s.id+'" value="'+esc(s.time||'')+'" onchange="_ssSlotTime(this)" placeholder="8:00" style="width:100%;font-size:.8rem;padding:4px 6px;text-align:center;box-sizing:border-box">'+subs+'<button type="button" class="su-ib del" data-id="'+s.id+'" onclick="_ssSlotDel(this)" title="Delete this time row" aria-label="Delete this time row">'+ic('x',16)+'</button></div>';}).join('');
     if(!slots.length)rows='<p style="font-size:.8rem;color:var(--muted);margin:4px 0">No periods yet — add a time row.</p>';
-    var _ssStBadge=function(st){return st==='mastered'?'<span style="background:#e2f2df;color:#2f6b2c;border-radius:4px;padding:0 6px;font-size:.66rem;font-weight:700">MASTERED</span>':st==='on_hold'?'<span style="background:#fbeecb;color:#8a6410;border-radius:4px;padding:0 6px;font-size:.66rem;font-weight:700">ON HOLD</span>':'';};
-    var _ssBtns=function(id,st,editFn,statFn,delFn){var b='<button type="button" title="Edit" data-id="'+id+'" onclick="'+editFn+'(this.dataset.id)" style="background:none;border:none;cursor:pointer;font-size:.85rem">✏</button>';if((st||'active')==='active'){b+='<button type="button" title="Mastered" data-id="'+id+'" data-st="mastered" onclick="'+statFn+'(this)" style="color:#2f6b2c;background:none;border:none;cursor:pointer;font-size:.85rem">✓</button><button type="button" title="Hold" data-id="'+id+'" data-st="on_hold" onclick="'+statFn+'(this)" style="color:#8a6410;background:none;border:none;cursor:pointer;font-size:.85rem">⏸</button>';}else{b+='<button type="button" title="Reactivate" data-id="'+id+'" data-st="active" onclick="'+statFn+'(this)" style="color:#1f8ec4;background:none;border:none;cursor:pointer;font-size:.85rem">↺</button>';}b+='<button type="button" title="Delete" data-id="'+id+'" onclick="'+delFn+'(this)" style="color:#a3392b;background:none;border:none;cursor:pointer;font-size:.85rem">✕</button>';return b;};
-    var tgtChips=targets.map(function(t){var st=t.status||'active';return '<div style="display:flex;align-items:center;gap:6px;background:#f5f6f8;border:1px solid #eef1f4;border-radius:6px;padding:4px 10px;margin-bottom:6px"><span style="flex:1;font-size:.85rem">'+esc(t.name)+'</span>'+_ssRtTag(t)+_ssStBadge(st)+_ssBtns(t.id,st,'_ssTargetModal','_ssSetTargetStatus','_ssTargetDel')+'</div>';}).join('');
-    var netChips=(ss.net||[]).map(function(nn){var st=nn.status||'active';return '<div style="display:flex;align-items:center;gap:6px;background:#f5f6f8;border:1px solid #eef1f4;border-radius:6px;padding:4px 10px;margin-bottom:6px"><span style="flex:1;font-size:.85rem"><b>'+esc(nn.name)+'</b>'+(nn.sd?'<span style="color:#6b7280"> · SD: '+esc(nn.sd)+'</span>':'')+'</span>'+_ssStBadge(st)+_ssBtns(nn.id,st,'_ssNetModal','_ssSetNetStatus','_ssNetDel')+'</div>';}).join('');
+    var _ssStBadge=function(st){return st==='mastered'?'<span class="su-b mast">MASTERED</span>':st==='on_hold'?'<span class="su-b hold">ON HOLD</span>':'';};
+    var _ssBtns=function(id,st,editFn,statFn,delFn){var b='<button type="button" class="su-ib" title="Edit" aria-label="Edit" data-id="'+id+'" onclick="'+editFn+'(this.dataset.id)">'+ic('pencil',16)+'</button>';if((st||'active')==='active'){b+='<button type="button" class="su-ib ok" title="Mastered" aria-label="Mastered" data-id="'+id+'" data-st="mastered" onclick="'+statFn+'(this)">'+ic('check',16)+'</button><button type="button" class="su-ib hold" title="Hold" aria-label="Hold" data-id="'+id+'" data-st="on_hold" onclick="'+statFn+'(this)">'+ic('pause',16)+'</button>';}else{b+='<button type="button" class="su-ib" title="Reactivate" aria-label="Reactivate" data-id="'+id+'" data-st="active" onclick="'+statFn+'(this)">'+ic('undo',16)+'</button>';}b+='<button type="button" class="su-ib del" title="Delete" aria-label="Delete" data-id="'+id+'" onclick="'+delFn+'(this)">'+ic('trash',16)+'</button>';return b;};
+    var tgtChips=targets.map(function(t){var st=t.status||'active';return '<div class="su-row"><span class="su-nm">'+esc(t.name)+'</span>'+_ssRtTag(t)+_ssStBadge(st)+'<span class="su-bt">'+_ssBtns(t.id,st,'_ssTargetModal','_ssSetTargetStatus','_ssTargetDel')+'</span></div>';}).join('');
+    var netChips=(ss.net||[]).map(function(nn){var st=nn.status||'active';return '<div class="su-row"><span class="su-nm"><b>'+esc(nn.name)+'</b>'+(nn.sd?'<span class="su-sd"> · SD: '+esc(nn.sd)+'</span>':'')+'</span>'+_ssStBadge(st)+'<span class="su-bt">'+_ssBtns(nn.id,st,'_ssNetModal','_ssSetNetStatus','_ssNetDel')+'</span></div>';}).join('');
     _setupH='<div class="card">'+_ssYearsBanner(ss)
-      +'<div><div class="section-title">Weekly timetable</div><div style="overflow-x:auto"><div style="min-width:620px">'+ttHead+rows+'</div></div><button type="button" class="btn btn-xs btn-outline" style="margin-top:4px" onclick="_ssSlotAdd()">+ Add time row</button><p style="font-size:.72rem;color:var(--muted);margin-top:6px">Enter the time once on the left, then type each day’s subject. Blank = no class that period. Rows sort by time; morning/lunch/afternoon set from the time.</p></div>'
-      +'<div style="margin-top:14px"><div class="section-title">School targets (first trial or rating)</div>'+(tgtChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline" onclick="_ssTargetModal()">+ Add target</button></div>'
-      +'<div style="margin-top:14px"><div class="section-title">NET targets (% correct)</div>'+(netChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No NET targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline" onclick="_ssNetModal()">+ Add NET target</button></div>'
+      +'<div><div class="section-title">Weekly timetable</div><div style="overflow-x:auto"><div style="min-width:620px">'+ttHead+rows+'</div></div><button type="button" class="btn btn-xs btn-outline su-add" style="margin-top:4px" onclick="_ssSlotAdd()">'+ic('plus',14)+' Add time row</button><p style="font-size:.72rem;color:var(--muted);margin-top:6px">Enter the time once on the left, then type each day’s subject. Blank = no class that period. Rows sort by time; morning/lunch/afternoon set from the time.</p></div>'
+      +'<div style="margin-top:14px"><div class="section-title">School targets (first trial or rating)</div>'+(tgtChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline su-add" onclick="_ssTargetModal()">'+ic('plus',14)+' Add target</button></div>'
+      +'<div style="margin-top:14px"><div class="section-title">NET targets (% correct)</div>'+(netChips||'<p style="font-size:.8rem;color:var(--muted);margin-bottom:6px">No NET targets yet.</p>')+'<button type="button" class="btn btn-xs btn-outline su-add" onclick="_ssNetModal()">'+ic('plus',14)+' Add NET target</button></div>'
       +_ssYearsList(ss)
       +'</div>';
   }
@@ -991,13 +991,13 @@ function renderSchoolShadowTab(){
   const activeNet=(ss.net||[]).filter(function(x){return (x.status||'active')==='active'||(!active&&!!_dayNet[x.id]);});
   const entry=(ss.log&&ss.log[date])||{cells:{}};const cells=entry.cells||{};
   var _recDates=Array.from(new Set([].concat(Object.keys(ss.log||{}),Object.keys(ss.netLog||{})))).filter(Boolean).sort().reverse();
-  var _recBy=(entry&&entry.tx)?('<span style="font-size:.72rem;color:#234b63;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 9px;white-space:nowrap">✎ Recorded by '+esc(_ssByNames(entry))+(entry.edBy?(' \u00b7 edited by '+esc((''+entry.edBy).split(' ')[0])):'')+'</span>'):'';
+  var _recBy=(entry&&entry.tx)?('<span style="font-size:.72rem;color:#234b63;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:2px 9px;white-space:nowrap">'+ic('pencil',12)+' Recorded by '+esc(_ssByNames(entry))+(entry.edBy?(' \u00b7 edited by '+esc((''+entry.edBy).split(' ')[0])):'')+'</span>'):'';
   var _dpick=(!active&&!editing)?('<div class="no-print" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><input type="date" value="'+date+'" max="'+_todayStr+'" onchange="_ssSetViewDate(this.value)" style="width:auto;font-size:.8rem;padding:2px 6px">'+(_recDates.length?('<select onchange="if(this.value)_ssSetViewDate(this.value)" style="width:auto;font-size:.78rem;padding:2px 6px"><option value="">Recorded days\u2026</option>'+_recDates.map(function(dk){return '<option value="'+dk+'"'+(dk===date?' selected':'')+'>'+esc(fmtDateShort(dk))+((ss.log&&ss.log[dk]&&ss.log[dk].tx)?(' \u00b7 '+esc((''+ss.log[dk].tx).split(' ')[0])):'')+'</option>';}).join('')+'</select>'):'')+((date!==_todayStr)?'<button type="button" class="btn btn-xs btn-outline" onclick="_ssSetViewDate(\'\')">Today</button>':'')+'</div>'):'';
   var _head=h;h='';
   h+='<div class="card" id="ss-daylog"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:'+(_recBy?'10':'0')+'px"><div style="flex:1"></div>'+_recBy+'</div>'+_dpick;
-  if(editing)h+='<div class="no-print" style="background:#fff7e0;border:1px solid #f0d58a;color:#7a5a00;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">\u270f <b>Editing '+fmtDateShort(date)+'</b>. Tap boxes or change NET numbers below, then press <b>Save changes</b>. Only what you change is updated.'+_ssEditBtns()+'</div>';
-  else if(!active&&date!==_todayStr)h+='<div class="no-print" style="background:#eef6fb;border:1px solid #cfe6f5;color:#234b63;border-radius:8px;padding:6px 10px;font-size:.8rem;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1">Viewing '+fmtDateShort(date)+' \u2014 past day, read only.</span>'+((!_sess.started&&_ssCanEditDay(date)&&_ssDayHasData(date))?'<button type="button" class="btn btn-xs btn-outline" onclick="_ssGridEditGo(\''+date+'\')">\u270f Edit this day</button>':'')+'</div>';
-  if(!active&&!editing)h+='<div style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">'+(_isTherapist?'▶ Start a session with Type = School Shadow to record data. You can still review below.':((['supervisor','director'].includes(currentUser.role)&&(!isViewOnly()||_coverMode(selectedClientId)==='record'))?'▶ To record school shadow data, press Start Session (as therapist) and choose Shadow. You can still review below.':'👁 Read only — school shadow data is recorded by therapists during a School Shadow session.'))+'</div>';
+  if(editing)h+='<div class="no-print" style="background:#fff7e0;border:1px solid #f0d58a;color:#7a5a00;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">'+ic('pencil',15)+' <b>Editing '+fmtDateShort(date)+'</b>. Tap boxes or change NET numbers below, then press <b>Save changes</b>. Only what you change is updated.'+_ssEditBtns()+'</div>';
+  else if(!active&&date!==_todayStr)h+='<div class="no-print" style="background:#eef6fb;border:1px solid #cfe6f5;color:#234b63;border-radius:8px;padding:6px 10px;font-size:.8rem;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1">Viewing '+fmtDateShort(date)+' \u2014 past day, read only.</span>'+((!_sess.started&&_ssCanEditDay(date)&&_ssDayHasData(date))?'<button type="button" class="btn btn-xs btn-outline" onclick="_ssGridEditGo(\''+date+'\')">'+ic('pencil',14)+' Edit this day</button>':'')+'</div>';
+  if(!active&&!editing)h+='<div style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:8px 12px;font-size:.82rem;margin-bottom:10px">'+(_isTherapist?ic('player-play',14)+' Start a session with Type = School Shadow to record data. You can still review below.':((['supervisor','director'].includes(currentUser.role)&&(!isViewOnly()||_coverMode(selectedClientId)==='record'))?ic('player-play',14)+' To record school shadow data, press Start Session (as therapist) and choose Shadow. You can still review below.':ic('eye',14)+' Read only — school shadow data is recorded by therapists during a School Shadow session.'))+'</div>';
   if(!dTargets.length){h+='<p style="color:var(--muted);font-size:.85rem">'+(targets.length?'No active targets — all mastered or on hold.':'No school targets yet.'+(canSetup?' Add them in setup above.':''))+'</p>';}
   else if(!periods.length){h+='<p style="color:var(--muted);font-size:.85rem">No timetable for '+(_SS_DAYLABEL[wd]||wd)+' yet.'+(canSetup?' Add it in setup above.':'')+'</p>';}
   else{
@@ -1044,19 +1044,19 @@ function renderSchoolShadowTab(){
   var m=_sup?(_visit?'sv':'s'):(active?'tl':'t');
   var _sn=[].concat(ss.notes||[],_ssMapList(ss.recs)).map(function(x){return x&&x.date;}).filter(Boolean).sort();
   var _snR=_sn.length?(_sn.length+' note'+(_sn.length!==1?'s':'')+' \u00b7 latest '+fmtDateShort(_sn[_sn.length-1])):'No notes yet';
-  var _dayT=(active||editing)?'\u270f School day \u2014 tap the boxes':'\uD83D\uDCC5 Daily log';
+  var _dayT=(active||editing)?ic('pencil',16)+' School day \u2014 tap the boxes':ic('calendar',16)+' Daily log';
   var _dayR=(_SS_DAYLABEL[wd]||wd)+', '+fmtDateShort(date);
-  var _subj=_ssSec('subj',m,'\uD83D\uDCDA Observation notes by subject','',_subjH,m==='sv',true);
-  var _prog=_ssSec('chk',m,'\uD83D\uDCCB School checklist','',_ssChecklist(ss),m!=='tl',true)+_ssSec('mo',m,'\uD83D\uDCCA Overview','',_ssMonthlyOverview(ss),m!=='tl',true);
+  var _subj=_ssSec('subj',m,ic('book',16)+' Observation notes by subject','',_subjH,m==='sv',true);
+  var _prog=_ssSec('chk',m,ic('clipboard',16)+' School checklist','',_ssChecklist(ss),m!=='tl',true)+_ssSec('mo',m,ic('chart-line',16)+' Overview','',_ssMonthlyOverview(ss),m!=='tl',true);
   if(_sup){
-    h+=_ssSec('sup',m,'\uD83D\uDCA1 From the supervisor',_snR,_obsH+_recH,true,false,_ssHasFd(['ssn-note-in','ss-rec-in']));
-    h+=_ssSec('setup',m,'\u2699 Timetable &amp; targets setup','',_setupH,true);
-    h+=_ssSec('tn',m,'\uD83D\uDDD2 Target by period',_ssTbpCount(ss),_tnH,false,true);
-    h+=_ssGrp('School days',_ssSec('day',m,_dayT,_dayR,_dayH,false,false,editing)+_ssSec('net',m,'\uD83C\uDFAF NET targets (% correct)','',_netH,false,false,editing));
+    h+=_ssSec('sup',m,ic('info-circle',16)+' From the supervisor',_snR,_obsH+_recH,true,false,_ssHasFd(['ssn-note-in','ss-rec-in']));
+    h+=_ssSec('setup',m,ic('settings',16)+' Timetable &amp; targets setup','',_setupH,true);
+    h+=_ssSec('tn',m,ic('list-details',16)+' Target by period',_ssTbpCount(ss),_tnH,false,true);
+    h+=_ssGrp('School days',_ssSec('day',m,_dayT,_dayR,_dayH,false,false,editing)+_ssSec('net',m,ic('target',16)+' NET targets (% correct)','',_netH,false,false,editing));
   }else{
-    h+=_ssSec('sup',m,'\uD83D\uDCA1 From the supervisor',_snR+' \u00b7 read only',_obsH+_recH,false);
-    h+=_ssSec('tn',m,'\uD83D\uDDD2 Target by period',_ssTbpCount(ss),_tnH,false,true);
-    h+=_ssGrp(active?('Today \u00b7 '+_dayR):'School days',_ssSec('day',m,_dayT,active?'':_dayR,_dayH,true,false,editing)+_ssSec('net',m,'\uD83C\uDFAF NET targets (% correct)','',_netH,true,false,editing)+_ssSec('sess',m,'\uD83D\uDCDD Session note (for the team)','',_sessH,true,true));
+    h+=_ssSec('sup',m,ic('info-circle',16)+' From the supervisor',_snR+' \u00b7 read only',_obsH+_recH,false);
+    h+=_ssSec('tn',m,ic('list-details',16)+' Target by period',_ssTbpCount(ss),_tnH,false,true);
+    h+=_ssGrp(active?('Today \u00b7 '+_dayR):'School days',_ssSec('day',m,_dayT,active?'':_dayR,_dayH,true,false,editing)+_ssSec('net',m,ic('target',16)+' NET targets (% correct)','',_netH,true,false,editing)+_ssSec('sess',m,ic('message',16)+' Session note (for the team)','',_sessH,true,true));
   }
   h+=_ssGrp('Notes by subject',_subj);
   h+=_ssGrp('Progress',_prog);

@@ -900,3 +900,20 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
   #as-q{flex:1 1 100%!important;min-height:44px;}
   .as-wrap select{min-height:44px;}
 }
+
+/* ══ School setup + School Shadow tab icons (v-ER, redesign step B6c) ══ LOOK ONLY: same buttons, boxes and functions, rows and icon buttons instead of emoji */
+.su-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#faf7f2;border:1px solid var(--border);border-radius:12px;padding:6px 8px 6px 12px;margin-bottom:8px;}
+.su-nm{flex:1;min-width:140px;font-size:.88rem;overflow-wrap:anywhere;}
+.su-sd{color:var(--muted);}
+.su-bt{display:inline-flex;gap:2px;margin-left:auto;}
+.su-ib{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:none;background:none;border-radius:10px;cursor:pointer;color:var(--c11-d);padding:0;}
+.su-ib:hover{background:#fff;}
+.su-ib.ok{color:#2f6b2c;}.su-ib.hold{color:#8a6410;}.su-ib.del{color:#a3392b;}
+.su-b{border-radius:99px;padding:1px 8px;font-size:.66rem;font-weight:800;letter-spacing:.03em;white-space:nowrap;}
+.su-b.mast{background:#e2f2df;color:#2f6b2c;}
+.su-b.hold{background:#fbeecb;color:#8a6410;}
+.su-b.rt{background:#e3f1fa;color:#1b5f86;}
+.su-yr{font-size:.8rem;background:#faf7f2;border:1px solid var(--border);border-radius:12px;padding:7px 12px;margin-bottom:6px;overflow-wrap:anywhere;}
+.ss-dayic{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;cursor:pointer;border-radius:8px;}
+.su-add{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;}
+@media (max-width:600px){.ss-dayic{min-width:36px;min-height:36px;}.su-ib{width:44px;height:44px;}.su-add{min-height:44px;}.su-row{padding:6px 4px 6px 12px;}}
