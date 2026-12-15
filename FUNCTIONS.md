@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -341,11 +341,13 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssCellHtml` | js/70-school-shadow.js |
 | `_ssCellSubjects` | js/70-school-shadow.js |
 | `_ssChecklist` | js/70-school-shadow.js |
+| `_ssChip` | js/70-school-shadow.js |
 | `_ssClassCode` | js/70-school-shadow.js |
 | `_ssClearDraftIfSaved` | js/70-school-shadow.js |
 | `_ssClearShadowDraft` | js/70-school-shadow.js |
 | `_ssClient` | js/70-school-shadow.js |
 | `_ssCM` | js/70-school-shadow.js |
+| `_ssCodeOk` | js/70-school-shadow.js |
 | `_ssCycle` | js/70-school-shadow.js |
 | `_ssDayHasData` | js/70-school-shadow.js |
 | `_ssDayOwn` | js/70-school-shadow.js |
@@ -369,6 +371,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssFace` | js/70-school-shadow.js |
 | `_ssFmt` | js/70-school-shadow.js |
 | `_ssGet` | js/70-school-shadow.js |
+| `_ssGridCollect` | js/70-school-shadow.js |
 | `_ssGridEditGo` | js/70-school-shadow.js |
 | `_ssGridSet` | js/70-school-shadow.js |
 | `_ssGrp` | js/70-school-shadow.js |
@@ -420,6 +423,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssPct` | js/70-school-shadow.js |
 | `_ssPctOf` | js/70-school-shadow.js |
 | `_ssPick` | js/70-school-shadow.js |
+| `_ssPickToStore` | js/70-school-shadow.js |
 | `_ssPtsOf` | js/70-school-shadow.js |
 | `_ssRBar` | js/70-school-shadow.js |
 | `_ssReallyDeleteDay` | js/70-school-shadow.js |
@@ -451,8 +455,11 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssSetDate` | js/70-school-shadow.js |
 | `_ssSetMonth` | js/70-school-shadow.js |
 | `_ssSetNetStatus` | js/70-school-shadow.js |
+| `_ssSetOv` | js/70-school-shadow.js |
 | `_ssSetTargetStatus` | js/70-school-shadow.js |
 | `_ssSetViewDate` | js/70-school-shadow.js |
+| `_ssSheetClose` | js/70-school-shadow.js |
+| `_ssSheetPick` | js/70-school-shadow.js |
 | `_ssSId` | js/70-school-shadow.js |
 | `_ssSKey` | js/70-school-shadow.js |
 | `_ssSlotAdd` | js/70-school-shadow.js |
@@ -470,6 +477,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssSupChanges` | js/30-supervision.js |
 | `_ssTargetDel` | js/70-school-shadow.js |
 | `_ssTargetModal` | js/70-school-shadow.js |
+| `_ssTbpCount` | js/70-school-shadow.js |
 | `_ssTimeMin` | js/70-school-shadow.js |
 | `_ssTNotes` | js/70-school-shadow.js |
 | `_ssTopOpts` | js/70-school-shadow.js |

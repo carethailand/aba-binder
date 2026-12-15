@@ -40,7 +40,7 @@ To find a function: search `FUNCTIONS.md` (function -> file, in the repo), then 
 | `js/52-cover-days.js` | Cover days (`_coverMode`, `_cvCanManage`, cover calendar, admin Cover tab helpers) | People & Access | |
 | `js/55-client-list-view.js` | Client list (`.cl-item` rows, `_clDot`), client page header (name shown once, the 12 tabs with icons), `isViewOnly`, `requireActiveSession` | People & Access | |
 | `js/60-stimuli-router.js` | Stimuli checklist (local drafts), tab switching | Sessions & Lessons | |
-| `js/70-school-shadow.js` | School Shadow: setup, grid, ratings, NET, notes, **`_mergeSS` / `_ssMergeMap`** (used by the data layer), `_ssCanRecord` | School Shadow | HIGH |
+| `js/70-school-shadow.js` | School Shadow: setup, grid + its pick sheet (`_ssPick`, `_ssSheetPick`, box tags `_ssCodeOk` / `_ssGridCollect`, v-EO), ratings, NET, Target by period cards (`_ssSchoolNotesCard`), Overview dates (`_ssOvFrom` / `_ssOvTo`), notes, **`_mergeSS` / `_ssMergeMap`** (used by the data layer), `_ssCanRecord` | School Shadow | HIGH |
 | `js/72-school-info.js` | School info tab | School Shadow | |
 | `js/80-session-entry.js` | Session entry screens per target type | Sessions & Lessons | |
 | `js/81-pick-sheet.js` | The ONE pick sheet and the recording values: codes list `_PK_PROMPTS`, `_pkParse` / `_pkVal` (pick value <-> stored C / I / NR / P + code), `_pkPair` boxes, `_pkGet` / `_pkSet`, Mark every empty step, Same as first, draft helpers, "last trial" notes, cheat-sheet. Screen state only, never saves | Sessions & Lessons | HIGH |
@@ -61,6 +61,7 @@ test kit, and never change these as a side effect of another job.
 
 - School Shadow merging (`_mergeSS`, `_ssMergeMap`) is in **70-school-shadow** but is called by the data layer's
   `_mergeClientRow`. Changing it is a Data & Safety job too. Breaks also merge through `_ssMergeMap`.
+- The School Shadow pick sheet reuses the panel, chips, `_pkCodes` / `_pkCls` and the cheat-sheet (`_pkCheatHtml`) of **81-pick-sheet** but its handlers (`_ssPick`, `_ssSheetPick`) live in **70-school-shadow**; the NR / prompt tag of a School box is saved in `log[date].codes` (not in `cells`) and merged in `_ssMergeDay` (v-EO).
 - Notes edit/delete for ALL note types lives in **85-lessons-view**.
 - The ONE notes look for every notes list and add-note box (`_noteFeed`, `_noteAddBox`, `_nfBtns`, v-DG) also lives in **85-lessons-view**; its CSS is the `.nf-*` block in css/app.css. Every notes list calls it (js/70, 80, 85, 92). New notes lists must use it too.
 - The ONE "Note saved ✓" message for a new note (`_noteSaved`, `_noteSavedLesson`, v-DH) also lives in **85-lessons-view**; new add-note handlers must use it.

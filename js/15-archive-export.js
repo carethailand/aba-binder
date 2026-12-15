@@ -624,7 +624,7 @@ function _arcViewer(D){
     var namesOf=function(e){if(!e||typeof e!=='object')return [];var a=Array.isArray(e.txs)?e.txs.slice():[];if(e.tx&&a.indexOf(e.tx)<0)a.push(e.tx);return a.filter(function(n,i){return n&&a.indexOf(n)===i;});};
     var isRt=function(t){return !!t&&t.kind==='rating';};
     var lab=function(t,v){var l=((t&&t.scale&&t.scale.labels)||{})[v];return l?String(l):'';};
-    var cc=function(t,v){if(v==null||v==='')return '';if(v==='/')return '<span class="na">N/A</span>';if(v==='C')return '<span class="cc dC" title="Correct / independent">C</span>';if(v==='P')return '<span class="cc dP" title="Prompted">P</span>';if(v==='-')return '<span class="cc dI" title="Incorrect / no response">–</span>';
+    var cc=function(t,v,c){if(v==null||v==='')return '';if(v==='/')return '<span class="na">N/A</span>';if(v==='C')return '<span class="cc dC" title="Correct / independent">C</span>';if(v==='P')return '<span class="cc dP" title="Prompted">'+(c&&/^[A-Z]{2}$/.test(c)?E(c):'P')+'</span>';if(v==='-')return '<span class="cc dI" title="Incorrect / no response">'+(c==='NR'?'NR':'I')+'</span>';
       return '<span class="cc dR"'+(lab(t,v)?' title="'+E(lab(t,v))+'"':'')+'>'+E(v)+'</span>';};
     var dayTxt=function(t,vals){var sm=0,n=0,c=0,op=0;vals.forEach(function(v){if(isRt(t)){if(/^\d+$/.test(v||'')){sm+=+v;n++;}}else if(v==='C'){c++;op++;}else if(v==='P'||v==='-')op++;});
       if(isRt(t)){var hi=t.scale&&t.scale.max!=null?t.scale.max:5;return n?(Math.round(sm/n*10)/10)+' / '+hi:'–';}return op?Math.round(c/op*100)+'%':'–';};
@@ -663,11 +663,11 @@ function _arcViewer(D){
     var tl=function(arr,netList){return table(['Target','SD','R','Type','Status','Added'],(arr||[]).map(function(t){return [E(t.name),E(t.sd||''),E(t.r||''),E(netList?'NET':t.kind==='rating'?('rating '+scaleTxt(t.scale)):'first trial'),E(stx(t.status)+(t.masteredDate?' '+FD(t.masteredDate):'')+(t.heldDate?' '+FD(t.heldDate):'')),E(t.addedDate?FD(t.addedDate):'')];}));};
     h+=box('School targets',tl(ss.targets)||none('None.'))+box('NET targets',tl(ss.net,true)||none('None.'));
 
-    if(days.length)h+='<h4>School days (newest first)</h4>'+days.slice().reverse().map(function(d){var e=log[d]||{},cells=e.cells||{};var wd=['sun','mon','tue','wed','thu','fri','sat'][new Date(d+'T00:00').getDay()];var rowsByT={};
-      Object.keys(cells).forEach(function(k){var i=k.lastIndexOf('_');var tid=k.slice(0,i),sid=k.slice(i+1);(rowsByT[tid]=rowsByT[tid]||{})[sid]=cells[k];});
+    if(days.length)h+='<h4>School days (newest first)</h4>'+days.slice().reverse().map(function(d){var e=log[d]||{},cells=e.cells||{};var wd=['sun','mon','tue','wed','thu','fri','sat'][new Date(d+'T00:00').getDay()];var rowsByT={},codeBy={};
+      Object.keys(cells).forEach(function(k){var i=k.lastIndexOf('_');var tid=k.slice(0,i),sid=k.slice(i+1);(rowsByT[tid]=rowsByT[tid]||{})[sid]=cells[k];codeBy[tid+'|'+sid]=(e.codes||{})[k]||'';});
       var tz=ttOf(d),gridD=tz.grid;var used=tz.slots.filter(function(s){return Object.keys(rowsByT).some(function(t){return rowsByT[t][s.id]!=null;});});
       var head=['Target'].concat(used.map(function(s){return s.time+((gridD[wd]||{})[s.id]?' '+(gridD[wd]||{})[s.id]:'');})).concat(['Day']);
-      var rows=Object.keys(rowsByT).map(function(tid){var t=tById[tid];return [E(tn[tid]||tid)].concat(used.map(function(s){return cc(t,rowsByT[tid][s.id]);})).concat(['<strong>'+E(dayTxt(t,Object.keys(rowsByT[tid]).map(function(k){return rowsByT[tid][k];})))+'</strong>']);});
+      var rows=Object.keys(rowsByT).map(function(tid){var t=tById[tid];return [E(tn[tid]||tid)].concat(used.map(function(s){return cc(t,rowsByT[tid][s.id],codeBy[tid+'|'+s.id]);})).concat(['<strong>'+E(dayTxt(t,Object.keys(rowsByT[tid]).map(function(k){return rowsByT[tid][k];})))+'</strong>']);});
       var who2=namesOf(e).join(' & '),ed=e.edBy?' · edited by '+E(e.edBy)+(isoDay(e.edAt)?' '+E(isoDay(e.edAt)):''):'';
       return '<details class="card"><summary><strong>'+E(FD(d))+'</strong> · school day'+(who2?' · '+E(who2):'')+ed+'</summary><div class="cb">'+(table(head,rows)||none('No boxes filled.'))+'</div></details>';}).join('');
 
@@ -781,6 +781,7 @@ function _arcCleanDay(e,f,yrs,d){
       out[k]=n;}
   });
   o[f]=out;
+  if(f==='cells'&&e.codes&&typeof e.codes==='object'&&!Array.isArray(e.codes)){const cd={};Object.keys(e.codes).forEach(function(k){const v=e.codes[k];if(_ARC_BADKEY[k]||k.length>120||typeof v!=='string'||v.length>3||!out[k])return;cd[k]=v;});if(Object.keys(cd).length)o.codes=cd;} // v-EO: NR / prompt tags travel with their boxes
   // a day of a term that moved to a new academic year reads the old timetable that term was recorded under
   const y=(yrs||[]).filter(function(x){return x&&x.tt&&x.from&&x.to&&d>=x.from&&d<=x.to;})[0];if(y)o.tt=y.id;
   return o;

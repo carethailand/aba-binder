@@ -791,7 +791,7 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 .pk-x{width:44px;height:44px;border:1.5px solid var(--border);border-radius:12px;background:var(--card);display:grid;place-items:center;cursor:pointer;color:var(--text);flex:none;}
 .pk-sl{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;}
 .pk-sg{display:grid;gap:8px;}
-.pk-sg.c2{grid-template-columns:repeat(2,1fr);}.pk-sg.c3{grid-template-columns:repeat(3,1fr);}.pk-sg.c5{grid-template-columns:repeat(5,1fr);}
+.pk-sg.c2{grid-template-columns:repeat(2,1fr);}.pk-sg.c3{grid-template-columns:repeat(3,1fr);}.pk-sg.c4{grid-template-columns:repeat(4,1fr);}.pk-sg.c5{grid-template-columns:repeat(5,1fr);}
 .pk-chip{display:grid;place-items:center;height:56px;border-radius:12px;font-weight:800;font-size:1.1rem;border:2px solid var(--border);cursor:pointer;background:#fff;font-family:inherit;color:var(--text);}
 .pk-chip.bC{background:#e2f2df;color:#2f6b2c;border-color:#4fa14a;}
 .pk-chip.bI{background:#fbe0da;color:#b23a2a;border-color:#d84a3a;}
@@ -812,6 +812,7 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
   .pk-keyg{grid-template-columns:1fr;}
 }
 @media print{#pk-sheet,.pk-cheat-wrap{display:none!important;}}
+.print-only{display:none;}@media print{.print-only{display:inline!important;}}  /* v-EO: the Overview prints its From - To dates instead of the date boxes */
 .lesson-card.lc-new>summary h3{flex:1 1 55%!important;min-width:0;}
 .pk-lab{flex-wrap:wrap;row-gap:4px;}
 .pk-same{flex:none;}

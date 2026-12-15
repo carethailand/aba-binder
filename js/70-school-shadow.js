@@ -1,18 +1,38 @@
 const _SS_DAYS=['mon','tue','wed','thu','fri'];
 const _SS_DAYLABEL={mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday'};
-var _ssDate='';var _ssViewDate='';var _ssEditDay=null;var _ssSetupOpen=true;var _ssMonth='';
+var _ssDate='';var _ssViewDate='';var _ssEditDay=null;var _ssSetupOpen=true;var _ssMonth='';var _ssOvFrom='',_ssOvTo=''; // v-EO: the Overview shows From date - To date (screen state only, never saved)
 const _SS_CODES=[['C','C'],['P','P'],['-','−'],['/','N/A']];
 // v-CX: School Shadow RATING targets (t.kind==='rating', t.scale={min:0|1,max,labels}). A target's type and scale never change after it is created.
 // A rating cell stores the number as text ('0'..'5'); '/' = N/A; '' = not recorded. 0 is a real rating and counts as data.
 function _ssIsRt(t){return !!(t&&t.kind==='rating');}
 function _ssScale(t){var sc=(t&&t.scale)||{};var lo=(sc.min===0||sc.min==='0')?0:1;var hi=parseInt(sc.max,10);if(!(hi>lo))hi=lo===0?4:5;if(hi-lo>4)hi=lo+4;return {min:lo,max:hi,labels:sc.labels||{}};}
 function _ssIsData(v){return v==='C'||v==='P'||v==='-'||/^\d+$/.test(v||'');}
+// v-EO (B5): School boxes use the ONE pick sheet. A box STILL stores C / P / - / / / a number, so every old count, % and report works unchanged.
+// NR (no response) and the prompt codes are an extra tag in ss.log[date].codes['<targetId>_<periodId>']: NR only on a '-' box, a prompt code only on a 'P' box.
+// A tag that does not match its box is ignored (never shown, never counted), so a merge can never make the two disagree.
+function _ssCodeOk(v,c){return !!c&&(c==='NR'?v==='-':(v==='P'&&typeof _pkIsCode==='function'&&_pkIsCode(c)));}
+function _ssPickToStore(pv){ // pick-sheet choice -> what the box stores
+  pv=(pv==null)?'':String(pv);
+  if(pv==='C')return {v:'C',c:''};
+  if(pv==='I')return {v:'-',c:''};
+  if(pv==='NR')return {v:'-',c:'NR'};
+  if(pv==='N/A')return {v:'/',c:''};
+  if(/^\d+$/.test(pv))return {v:pv,c:''};
+  if(typeof _pkIsCode==='function'&&_pkIsCode(pv))return {v:'P',c:pv};
+  return {v:'',c:''};
+}
+// the on-screen boxes -> {cells, codes} exactly as they are saved (codes only where the tag matches the box)
+function _ssGridCollect(){
+  var cells={},codes={};
+  document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){if(!b.dataset.v)return;var k=b.dataset.t+'_'+b.dataset.p;cells[k]=b.dataset.v;if(_ssCodeOk(b.dataset.v,b.dataset.c))codes[k]=b.dataset.c;});
+  return {cells:cells,codes:codes};
+}
 function _ssCycle(isRt,lo,hi){var a=[''];if(isRt){for(var v=lo;v<=hi;v++)a.push(String(v));}else{a.push('C','P','-');}a.push('/');return a;}
-function _ssFace(isRt,v){
+function _ssFace(isRt,v,c){
   if(!v)return {c:'#94a0ae',bg:'#f5f6f8',b:'#e6e9ee',t:'·',w:600}; // v-DR: grey like the 1:1 C / P / I buttons
   if(v==='/')return {c:'#6b7280',bg:'#eef1f4',b:'#d5dae1',t:'N/A',w:700};
   if(isRt)return {c:'#1b5f86',bg:'#e3f1fa',b:'#9ccbe6',t:v,w:700};
-  var m=_ssCM(v)||_ssCM('/');return {c:m.c,bg:m.bg,b:m.b,t:_ssLbl(v),w:700};
+  var m=_ssCM((c==='NR'&&_ssCodeOk(v,c))?'NR':v)||_ssCM('/');return {c:m.c,bg:m.bg,b:m.b,t:_ssLbl(v,c),w:700};
 }
 function _ssKeyTxt(t){var sc=_ssScale(t),p=[];for(var v=sc.min;v<=sc.max;v++){var l=String(sc.labels[v]||'').trim();p.push(v+(l?' = '+l:''));}return p.join(' · ');}
 function _ssRtTag(t){if(!_ssIsRt(t))return '';var sc=_ssScale(t);return '<span style="background:#e3f1fa;color:#1b5f86;border-radius:4px;padding:0 6px;font-size:.66rem;font-weight:700">RATING '+sc.min+'–'+sc.max+'</span>';}
@@ -56,23 +76,53 @@ function _ssSave(){return sbSaveClient(_ssClient());} // v-DB: returns the save 
 function _ssTxMode(){var s=getSessState();return ['supervisor','director','admin'].includes(currentUser.role)&&!!(s&&s.started&&s.clientId===selectedClientId);} // v-CS: a supervisor running a session as therapist
 function _ssCanSetup(){return ['admin','supervisor','director'].includes(currentUser.role)&&!_coverSupLimited()&&!_ssTxMode();} // not while covering another supervisor's case, nor while acting as therapist
 function _ssActive(){var isSup=['supervisor','director'].includes(currentUser&&currentUser.role||'');var se=getSessState();if(isSup){var sv=getSupState();return (sv.started&&sv.clientId===selectedClientId)||(se.started&&se.clientId===selectedClientId);}return se.started&&se.clientId===selectedClientId;}
-function _ssCM(code){return {'C':{c:'#2f6b2c',bg:'#e2f2df',b:'#9fce97'},'P':{c:'#8a6410',bg:'#fbeecb',b:'#e8c14e'},'-':{c:'#b23a2a',bg:'#fbe0da',b:'#e6b3aa'},'/':{c:'#6b7280',bg:'#eef1f4',b:'#d5dae1'}}[code];}
+function _ssCM(code){return {'NR':{c:'#5b4a9c',bg:'#ece8f7',b:'#cfc6ea'},'C':{c:'#2f6b2c',bg:'#e2f2df',b:'#9fce97'},'P':{c:'#8a6410',bg:'#fbeecb',b:'#e8c14e'},'-':{c:'#b23a2a',bg:'#fbe0da',b:'#e6b3aa'},'/':{c:'#6b7280',bg:'#eef1f4',b:'#d5dae1'}}[code];}
 function _ssBtnStyle(active,code){var m=_ssCM(code);return active?('background:'+m.bg+';color:'+m.c+';border:1px solid '+m.b+';font-weight:700'):('background:#fff;color:#c0c7ce;border:1px solid #e6e9ee;font-weight:600');}
-function _ssLbl(v){return v==='/'?'N/A':(v==='-'?'−':(v||'·'));}
-function _ssCellHtml(tid,pid,v,active,tg){
-  var rt=_ssIsRt(tg),sc=_ssScale(tg),f=_ssFace(rt,v);
-  var at=' data-t="'+tid+'" data-p="'+pid+'" data-v="'+esc(v)+'" data-k="'+(rt?'r':'f')+'" data-lo="'+sc.min+'" data-hi="'+sc.max+'"';
+function _ssLbl(v,c){if(_ssCodeOk(v,c))return c;return v==='/'?'N/A':(v==='-'?'I':(v||'·'));} // v-EO: a '-' box is shown as I (same short codes as 1:1)
+function _ssCellHtml(tid,pid,v,active,tg,c,title){
+  var rt=_ssIsRt(tg),sc=_ssScale(tg);c=_ssCodeOk(v,c)?c:'';var f=_ssFace(rt,v,c);
+  var at=' data-t="'+tid+'" data-p="'+pid+'" data-v="'+esc(v)+'" data-c="'+esc(c)+'" data-k="'+(rt?'r':'f')+'" data-lo="'+sc.min+'" data-hi="'+sc.max+'" data-title="'+esc(title||'')+'"'+(rt?' data-key="'+esc(_ssKeyTxt(tg))+'"':'');
   var st='height:'+(active?'40':'32')+'px;width:100%;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:.95rem;background:'+f.bg+';color:'+f.c+';border:1px solid '+f.b+';font-weight:'+f.w;
   if(!active)return '<div class="ss-cell"'+at+' style="display:flex"><div style="'+st+'">'+esc(f.t)+'</div></div>';
   return '<div class="ss-cell"'+at+' style="display:flex"><button type="button" onclick="_ssPick(this)" style="'+st+';cursor:pointer;padding:0">'+esc(f.t)+'</button></div>';
 }
 function _ssDraftKey(){if(_ssEditOn())return _ssEditKey(selectedClientId,_ssDate);return 'care_ss_draft:'+(typeof selectedClientId!=='undefined'&&selectedClientId||'')+':'+_ssDate;}
-function _ssApplyCellValue(cell,v){try{var rt=cell.dataset.k==='r';v=v||'';if(v&&_ssCycle(rt,+cell.dataset.lo,+cell.dataset.hi).indexOf(v)<0)return;cell.dataset.v=v;var f=_ssFace(rt,v);var b=cell.querySelector('button');if(b){b.textContent=f.t;b.style.background=f.bg;b.style.color=f.c;b.style.borderColor=f.b;b.style.fontWeight=f.w;}}catch(e){}}
-function _ssSaveShadowDraft(){try{if(!((typeof _ssCanRecord==='function'&&_ssCanRecord())||_ssEditOn()))return;var grid=document.getElementById('ss-grid');var hasNet=document.querySelector('.ssn-c');if(!grid&&!hasNet)return;var d={v:2,cells:{},net:{}};if(grid){document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){if(b.dataset.tp==='1')d.cells[b.dataset.t+'_'+b.dataset.p]=b.dataset.v||'';});}if(hasNet){document.querySelectorAll('.ssn-c').forEach(function(cel){var id=cel.dataset.nk||cel.dataset.id;var t=document.querySelector('.ssn-t[data-nk="'+id+'"]');d.net[id]={c:(cel.value||''),t:(t?(t.value||''):'')};});}try{localStorage.setItem(_ssDraftKey(),JSON.stringify(d));}catch(e){}}catch(e){}}
+function _ssApplyCellValue(cell,v,c){try{var rt=cell.dataset.k==='r';v=v||'';if(v&&_ssCycle(rt,+cell.dataset.lo,+cell.dataset.hi).indexOf(v)<0)return;cell.dataset.v=v;cell.dataset.c=_ssCodeOk(v,c)?c:'';var f=_ssFace(rt,v,cell.dataset.c);var b=cell.querySelector('button');if(b){b.textContent=f.t;b.style.background=f.bg;b.style.color=f.c;b.style.borderColor=f.b;b.style.fontWeight=f.w;}}catch(e){}}
+function _ssSaveShadowDraft(){try{if(!((typeof _ssCanRecord==='function'&&_ssCanRecord())||_ssEditOn()))return;var grid=document.getElementById('ss-grid');var hasNet=document.querySelector('.ssn-c');if(!grid&&!hasNet)return;var d={v:2,cells:{},codes:{},net:{}};if(grid){document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){if(b.dataset.tp==='1'){var _k=b.dataset.t+'_'+b.dataset.p;d.cells[_k]=b.dataset.v||'';if(b.dataset.c)d.codes[_k]=b.dataset.c;}});}if(hasNet){document.querySelectorAll('.ssn-c').forEach(function(cel){var id=cel.dataset.nk||cel.dataset.id;var t=document.querySelector('.ssn-t[data-nk="'+id+'"]');d.net[id]={c:(cel.value||''),t:(t?(t.value||''):'')};});}try{localStorage.setItem(_ssDraftKey(),JSON.stringify(d));}catch(e){}}catch(e){}}
 function _ssClearShadowDraft(){try{localStorage.removeItem(_ssDraftKey());}catch(e){}}
-function _ssRestoreShadowDraft(){try{var grid=document.getElementById('ss-grid');var netc=document.querySelector('.ssn-c');var editable=(grid&&grid.querySelector('button'))||netc;if(!editable)return;var raw=null;try{raw=localStorage.getItem(_ssDraftKey());}catch(e){}if(!raw)return;var d=null;try{d=JSON.parse(raw);}catch(e){return;}if(!d)return;if(grid&&grid.querySelector('button')&&d.cells){document.querySelectorAll('#ss-grid .ss-cell').forEach(function(cell){var k=cell.dataset.t+'_'+cell.dataset.p;if(Object.prototype.hasOwnProperty.call(d.cells,k)&&(d.v===2||d.cells[k])){cell.dataset.tp='1';if(d.cells[k]!==(cell.dataset.v||''))_ssApplyCellValue(cell,d.cells[k]);}});try{_ssRecalc();}catch(e){}}if(netc&&d.net){Object.keys(d.net).forEach(function(id){var c=document.querySelector('.ssn-c[data-nk="'+id+'"]');var t=document.querySelector('.ssn-t[data-nk="'+id+'"]');var dv=d.net[id]||{};if(_ssEditOn()){if(c&&dv.c!=null)c.value=dv.c;if(t&&dv.t!=null)t.value=dv.t;}else{if(c&&dv.c!=null&&dv.c!==''&&(''+(c.value||''))===''){c.value=dv.c;}if(t&&dv.t!=null&&dv.t!==''&&(''+(t.value||''))===''){t.value=dv.t;}}if(c&&typeof _ssNetCalc==='function'){try{_ssNetCalc(c);}catch(e){}}});}}catch(e){}}
+function _ssRestoreShadowDraft(){try{var grid=document.getElementById('ss-grid');var netc=document.querySelector('.ssn-c');var editable=(grid&&grid.querySelector('button'))||netc;if(!editable)return;var raw=null;try{raw=localStorage.getItem(_ssDraftKey());}catch(e){}if(!raw)return;var d=null;try{d=JSON.parse(raw);}catch(e){return;}if(!d)return;if(grid&&grid.querySelector('button')&&d.cells){document.querySelectorAll('#ss-grid .ss-cell').forEach(function(cell){var k=cell.dataset.t+'_'+cell.dataset.p;if(Object.prototype.hasOwnProperty.call(d.cells,k)&&(d.v===2||d.cells[k])){cell.dataset.tp='1';var _dc=(d.codes&&d.codes[k])||'';if(d.cells[k]!==(cell.dataset.v||'')||_dc!==(cell.dataset.c||''))_ssApplyCellValue(cell,d.cells[k],_dc);}});try{_ssRecalc();}catch(e){}}if(netc&&d.net){Object.keys(d.net).forEach(function(id){var c=document.querySelector('.ssn-c[data-nk="'+id+'"]');var t=document.querySelector('.ssn-t[data-nk="'+id+'"]');var dv=d.net[id]||{};if(_ssEditOn()){if(c&&dv.c!=null)c.value=dv.c;if(t&&dv.t!=null)t.value=dv.t;}else{if(c&&dv.c!=null&&dv.c!==''&&(''+(c.value||''))===''){c.value=dv.c;}if(t&&dv.t!=null&&dv.t!==''&&(''+(t.value||''))===''){t.value=dv.t;}}if(c&&typeof _ssNetCalc==='function'){try{_ssNetCalc(c);}catch(e){}}});}}catch(e){}}
 document.addEventListener('input',function(ev){try{var el=ev.target;if(el&&el.classList&&(el.classList.contains('ssn-c')||el.classList.contains('ssn-t')))_ssSaveShadowDraft();}catch(e){}},true);
-function _ssPick(btn){var cell=btn.parentNode;cell.dataset.tp='1';var rt=cell.dataset.k==='r';var seq=_ssCycle(rt,+cell.dataset.lo,+cell.dataset.hi);var i=seq.indexOf(cell.dataset.v||'');_ssApplyCellValue(cell,seq[(i+1)%seq.length]);_ssRecalc();_ssSaveShadowDraft();}
+// the pick sheet (same panel and chips as the 1:1 recording, js/81 look): one tap chooses and closes. Look + the box value only, nothing saves here.
+function _ssChip(label,cls){return '<button type="button" class="pk-chip '+cls+'" onclick="_ssSheetPick(\''+label+'\')">'+esc(label)+'</button>';}
+function _ssPick(btn){
+  var cell=btn&&btn.parentNode;if(!cell)return;
+  window._ssSheetCell=cell;
+  var rt=cell.dataset.k==='r',lo=+cell.dataset.lo,hi=+cell.dataset.hi,title=cell.dataset.title||'Choose';
+  var host=document.getElementById('pk-sheet');
+  if(!host){host=document.createElement('div');host.id='pk-sheet';document.body.appendChild(host);}
+  var clr='<button type="button" class="pk-chip clr" onclick="_ssSheetPick(\'\')">Clear</button>',body;
+  if(rt){
+    var nums=[];for(var n=lo;n<=hi;n++)nums.push(String(n));
+    body='<div class="pk-sl">Rating</div><div class="pk-sg c'+Math.min(nums.length,5)+'">'+nums.map(function(x){return _ssChip(x,'');}).join('')+'</div>'
+      +(cell.dataset.key?'<div class="pk-keyn" style="margin-top:8px">'+esc(cell.dataset.key)+'</div>':'')
+      +'<div class="pk-sg" style="margin-top:8px;grid-template-columns:1fr">'+_ssChip('N/A','bN')+'</div>'+clr;
+  } else {
+    body='<div class="pk-sl">Result</div><div class="pk-sg c4">'+['C','I','NR','N/A'].map(function(x){return _ssChip(x,_pkCls(x));}).join('')+'</div>'
+      +'<div class="pk-sl" style="margin-top:10px">Prompt used</div><div class="pk-sg c5">'+_pkCodes().map(function(x){return _ssChip(x,'bP');}).join('')+'</div>'+clr;
+  }
+  _pkCur={key:'',slot:'ss'}; // so the Escape key closes it too
+  host.className='unlock-exempt on';
+  host.innerHTML='<div class="pk-bk" onclick="_ssSheetClose()"></div><div class="pk-pan" role="dialog" aria-label="'+esc(title)+'"><div class="pk-pt"><span>'+esc(title)+'</span><button type="button" class="pk-x" onclick="_ssSheetClose()" aria-label="Close">'+ic('x',18)+'</button></div>'+body+'</div>';
+}
+function _ssSheetClose(){window._ssSheetCell=null;if(typeof _pkClose==='function')_pkClose();}
+function _ssSheetPick(pv){
+  var cell=window._ssSheetCell;window._ssSheetCell=null;
+  if(typeof _pkClose==='function')_pkClose();
+  if(!cell||!document.body.contains(cell))return;
+  var st=_ssPickToStore(pv);
+  cell.dataset.tp='1';
+  _ssApplyCellValue(cell,st.v,st.c);_ssRecalc();_ssSaveShadowDraft();
+}
 function _ssDayTxt(vals,rt,hi){
   if(rt){var sm=0,n=0;vals.forEach(function(v){if(/^\d+$/.test(v||'')){sm+=+v;n++;}});return n?(Math.round(sm/n*10)/10)+' / '+hi:'–';}
   var cn=0,op=0;vals.forEach(function(v){if(v==='C'){cn++;op++;}else if(v==='P'||v==='-')op++;});return op?Math.round(cn/op*100)+'%':'–';
@@ -128,7 +178,7 @@ function _ssNetPill(p){return '<div style="font-size:.82rem;color:#374151;margin
 function _ssNetBox(nid,sid,p,label){var k=nid+(sid?'|'+sid:'');var a=' data-id="'+nid+'" data-sid="'+esc(sid)+'" data-nk="'+esc(k)+'" type="number" min="0" oninput="_ssNetCalc(this)" style="width:64px"';
   return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0">'+(label?'<span style="font-size:.74rem;color:#6b7280;min-width:56px">'+esc(label)+'</span>':'')+'<label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Correct <input class="ssn-c"'+a+' value="'+(p&&p.c!=null?p.c:'')+'"></label><span style="color:#c0c7ce">/</span><label style="font-size:.78rem;margin:0;display:inline-flex;align-items:center;gap:5px">Total <input class="ssn-t"'+a+' value="'+(p&&p.t!=null?p.t:'')+'"></label><span style="margin-left:auto;font-size:.85rem;font-weight:700;color:#1f8ec4;background:#eef6fb;border:1px solid #cfe6f5;border-radius:999px;padding:3px 12px;white-space:nowrap">= <span id="ssn-p-'+esc(k)+'">'+(p&&p.pct!=null?p.pct+'%':'\u2013')+'</span></span></div>';}
 function _ssNetCalc(el){var id=el.dataset.nk||el.dataset.id;var c=parseFloat((document.querySelector('.ssn-c[data-nk="'+id+'"]')||{}).value);var t=parseFloat((document.querySelector('.ssn-t[data-nk="'+id+'"]')||{}).value);var p=document.getElementById('ssn-p-'+id);if(!p)return;if(t>0&&c>=0){if(c>t)c=t;p.textContent=Math.round(c/t*100)+'%';}else{p.textContent='–';}}
-function _ssSaveEntry(){if(!_ssCanRecord()){toast('Start a session on this case to record school shadow data.');return;}if(!requireActiveSession())return;var ss=_ssGet();var cells={};document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){if(b.dataset.v)cells[b.dataset.t+'_'+b.dataset.p]=b.dataset.v;});ss.log[_ssDate]=_ssWithTx(ss.log[_ssDate],{tx:currentUser.name,cells:cells,ts:new Date().toISOString()});_ssSave();toast('Day saved ✓');render();}
+function _ssSaveEntry(){if(!_ssCanRecord()){toast('Start a session on this case to record school shadow data.');return;}if(!requireActiveSession())return;var ss=_ssGet();var _g=_ssGridCollect(),cells=_g.cells;var _o={tx:currentUser.name,cells:cells,ts:new Date().toISOString()};if(Object.keys(_g.codes).length)_o.codes=_g.codes;ss.log[_ssDate]=_ssWithTx(ss.log[_ssDate],_o);_ssSave();toast('Day saved ✓');render();}
 function _ssSaveNetDay(){if(!_ssCanRecord()){toast('Start a session on this case to record school shadow data.');return;}if(!requireActiveSession())return;var ss=_ssGet();var day={};(ss.net||[]).forEach(function(nt){var c=parseFloat((document.querySelector('.ssn-c[data-id="'+nt.id+'"]')||{}).value);var t=parseFloat((document.querySelector('.ssn-t[data-id="'+nt.id+'"]')||{}).value);if(t>0&&c>=0){if(c>t)c=t;day[nt.id]={c:c,t:t,pct:Math.round(c/t*100)};}});ss.netLog[_ssDate]=_ssWithTx(ss.netLog[_ssDate],{tx:currentUser.name,data:day,ts:new Date().toISOString()});_ssSave();toast('NET saved ✓');render();}
 function _ssCanRecord(){
   var r=currentUser.role;
@@ -144,7 +194,7 @@ function _ssCaptureAll(){
   if(!_ssCanRecord())return false;
   if(_ssEditOn())return false; // v-DL: a past School day being edited is saved only by its own Save changes button
   var ss=_ssGet();var changed=false;
-  if(document.getElementById('ss-grid')){var cells={};document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){if(b.dataset.v)cells[b.dataset.t+'_'+b.dataset.p]=b.dataset.v;});if(Object.keys(cells).length){ss.log[_ssDate]=_ssWithTx(ss.log[_ssDate],{tx:currentUser.name,cells:cells,ts:new Date().toISOString()});changed=true;}}
+  if(document.getElementById('ss-grid')){var _g=_ssGridCollect(),cells=_g.cells;if(Object.keys(cells).length){var _o={tx:currentUser.name,cells:cells,ts:new Date().toISOString()};if(Object.keys(_g.codes).length)_o.codes=_g.codes;ss.log[_ssDate]=_ssWithTx(ss.log[_ssDate],_o);changed=true;}}
   if(document.querySelector('.ssn-c')){ // v-EB: only THIS session's NET point is written; points of other sessions are never touched
     var sid=_ssSessId(),me=currentUser.name,now=new Date().toISOString(),e=ss.netLog[_ssDate]?JSON.parse(JSON.stringify(ss.netLog[_ssDate])):{tx:me,ts:now,data:{}},nch=false;
     (ss.net||[]).forEach(function(nt){
@@ -213,8 +263,8 @@ async function _ssSaveDayEdit(){
   var now=new Date().toISOString(),me=currentUser.name;
   var oldL=ss.log[d]||null,oldN=ss.netLog[d]||null;
   // start from everything saved for the day, then change only the boxes / NET rows on screen
-  var cells=Object.assign({},(oldL&&oldL.cells)||{});
-  document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){var k=b.dataset.t+'_'+b.dataset.p;if(b.dataset.v)cells[k]=b.dataset.v;else delete cells[k];});
+  var cells=Object.assign({},(oldL&&oldL.cells)||{}),codes=Object.assign({},(oldL&&oldL.codes)||{}); // v-EO: boxes AND their NR / prompt tags
+  document.querySelectorAll('#ss-grid .ss-cell').forEach(function(b){var k=b.dataset.t+'_'+b.dataset.p;if(b.dataset.v){cells[k]=b.dataset.v;if(_ssCodeOk(b.dataset.v,b.dataset.c))codes[k]=b.dataset.c;else delete codes[k];}else{delete cells[k];delete codes[k];}});
   // v-EB: NET is one point per session. Each row on screen is ONE point (data-sid); a row with sid 'new' adds a point; other
   // sessions' points and targets that are not on screen stay exactly as saved.
   var eN=oldN?JSON.parse(JSON.stringify(oldN)):{tx:me,ts:now,data:{}},W={},dirty={};
@@ -232,10 +282,10 @@ async function _ssSaveDayEdit(){
   Object.keys(dirty).forEach(function(id){_ssNetSet(eN,id,W[id].sort(function(x,y){return (x.ts||'').localeCompare(y.ts||'');}));});
   var data=eN.data||{};
   var J=JSON.stringify;
-  var cellsCh=J(cells)!==J((oldL&&oldL.cells)||{}),netCh=J(data)!==J((oldN&&oldN.data)||{});
+  var cellsCh=J(cells)!==J((oldL&&oldL.cells)||{})||J(codes)!==J((oldL&&oldL.codes)||{}),netCh=J(data)!==J((oldN&&oldN.data)||{});
   if(!cellsCh&&!netCh){try{localStorage.removeItem(_ssEditKey(cid,d));}catch(e){}_ssEditDay=null;toast('No changes to save.');render();return;}
   // keep who recorded the day; add who edited it
-  if(cellsCh)ss.log[d]=Object.assign({},oldL||{tx:me,ts:now},{cells:cells,edBy:me,edAt:now});
+  if(cellsCh){var _nd=Object.assign({},oldL||{tx:me,ts:now},{cells:cells,edBy:me,edAt:now});if(Object.keys(codes).length)_nd.codes=codes;else delete _nd.codes;ss.log[d]=_nd;}
   if(netCh)ss.netLog[d]=Object.assign({},oldN||{tx:me,ts:now},{data:data,edBy:me,edAt:now});
   _ssEditBusy=true;showSaveStatus('saving','Saving School day...');
   var ok=false;try{ok=await _ssSave();}catch(e){ok=false;}
@@ -354,7 +404,8 @@ async function _ssSaveAll(){
 }
 function _ssAddNote(){if(!['admin','supervisor','director'].includes(currentUser.role)){toast('Only supervisors can add observation notes.');return;}var ss=_ssGet();var el=document.getElementById('ssn-note-in');var t=el?el.value.trim():'';if(!t){toast('Type a note first');return;}ss.notes.push({id:uid(),kind:_workKind(),date:_workDate(),author:currentUser.name,role:currentUser.role,text:t});_noteSaved(_ssSave());_clearFieldDraft('ssn-note-in');render();}
 function _ssDelNote(btn){if(!['admin','supervisor','director'].includes(currentUser.role))return;var ss=_ssGet();ss.notes=(ss.notes||[]).filter(function(n){return n.id!==btn.dataset.id;});_ssSave();render();}
-function _ssSetMonth(v){if(v){_ssMonth=v;render();}}
+function _ssSetMonth(v){if(v){_ssOvFrom=v+'-01';_ssOvTo=v+'-31';render();}} // kept for old callers; the Overview now has From / To dates
+function _ssSetOv(which,v){if(!v)return;if(which==='from')_ssOvFrom=v;else _ssOvTo=v;if(_ssOvFrom>_ssOvTo){if(which==='from')_ssOvTo=_ssOvFrom;else _ssOvFrom=_ssOvTo;}render();} // v-EO
 function _ssPctOf(o){return o&&o.op?Math.round(o.c/o.op*100):0;}
 function _ssBar(label,pct){
   var col=pct>=80?'#3b6d11':pct>=50?'#BA7517':'#A32D2D';
@@ -582,6 +633,7 @@ function _ssMergeDay(d,s,b,f){
   var bo=(b&&typeof b==='object')?b:{};
   var out=Object.assign({},s,d);
   out[f]=(f==='data')?_ssMergeNetDay(d[f],s[f],bo[f]):_ssMergeMap(d[f],s[f],bo[f]); // v-EB: NET targets merge point by point
+  if(f==='cells'){var _cm=_ssMergeMap(d.codes,s.codes,bo.codes);if(Object.keys(_cm).length)out.codes=_cm;else delete out.codes;} // v-EO: NR / prompt tags merge box by box like the boxes
   var n=_ssTxs(s);_ssTxs(d).forEach(function(x){if(n.indexOf(x)<0)n.push(x);});if(n.length>1)out.txs=n;
   if(s.ts&&d.ts&&s.ts>d.ts)out.ts=s.ts;
   if(s.edAt&&(!d.edAt||s.edAt>d.edAt)){out.edBy=s.edBy;out.edAt=s.edAt;}
@@ -810,12 +862,20 @@ function _ssStatusLists(arr,scope){
   return h;
 }
 // Daily log: current school targets with their notes, then On hold / Mastered
+// v-EO (B5): "Target by period" = one closed card per ACTIVE School target (first trial or rating). Each card holds that target's notes
+// (the same notes and rules as before: supervisors add / edit / delete, everyone reads; NET keeps its own area). Open / closed is kept in memory only.
+var _ssTbpOpen={};
+function _ssTbpCount(ss){var act=(ss.targets||[]).filter(function(t){return (t.status||'active')==='active';});var n=0;act.forEach(function(t){n+=_ssTNotes(ss,t.id,'school').length;});return act.length?(act.length+' target'+(act.length!==1?'s':'')+' \u00b7 '+n+' note'+(n!==1?'s':'')):'';}
 function _ssSchoolNotesCard(ss){
   var tg=ss.targets||[];if(!tg.length)return '';
   var act=tg.filter(function(t){return (t.status||'active')==='active';});
-  var h='<div class="card"><div class="section-title">School targets — notes</div>';
-  h+=act.length?act.map(function(t){return '<div style="border:1px solid #e6e9ee;border-radius:8px;padding:8px 12px;margin-bottom:8px"><div style="font-size:.86rem"><span style="color:#6b7280">Current target:</span> <strong>'+esc(t.name)+'</strong></div>'+_ssNotesBlock(ss,t,'school')+'</div>';}).join(''):'<p style="font-size:.82rem;color:var(--muted);margin:0">No active school targets.</p>';
-  return h+_ssStatusLists(tg,'school')+'</div>';
+  var h=act.length?act.map(function(t){
+    var n=_ssTNotes(ss,t.id,'school').length,open=(t.id in _ssTbpOpen)?_ssTbpOpen[t.id]:_ssHasFd(['sstn-school-'+t.id]);
+    return '<details class="ss-tbp" data-k="'+esc(t.id)+'"'+(open?' open':'')+' ontoggle="_ssTbpOpen[this.dataset.k]=this.open" style="border:1px solid #e6e9ee;border-radius:8px;padding:8px 12px;margin-bottom:8px">'
+      +'<summary style="cursor:pointer;font-weight:700;font-size:.92rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:140px">'+esc(t.name)+'</span>'+_ssRtTag(t)+'<span style="font-weight:600;font-size:.74rem;color:#6b7280">'+(n?n+' note'+(n!==1?'s':''):'no notes')+'</span></summary>'
+      +'<div style="margin-top:8px">'+_ssNotesBlock(ss,t,'school')+'</div></details>';
+  }).join(''):'<p style="font-size:.82rem;color:var(--muted);margin:0">No active school targets.</p>';
+  return h+_ssStatusLists(tg,'school');
 }
 // ✓ / ⏸ / ↺ on school + NET targets are dated (and labelled with the visit type) for the Day report
 function _ssStampStatus(t,st){
@@ -850,13 +910,13 @@ function _ssMoCard(key,nameHtml,ring,body){
   return '<details class="ss-mo" data-k="'+esc(key)+'"'+(_ssMoOpen[key]===false?'':' open')+' ontoggle="_ssMoOpen[this.dataset.k]=this.open" style="border:1px solid #e6e9ee;border-radius:8px;padding:8px 12px;margin-bottom:10px"><summary style="cursor:pointer;font-weight:700;font-size:.92rem">'+ring+nameHtml+'</summary><div style="margin-top:8px">'+body+'</div></details>';
 }
 function _ssMonthlyOverview(ss){
-  if(!_ssMonth)_ssMonth=_todayLocal().slice(0,7);
-  var mon=_ssMonth;
+  if(!_ssOvFrom||!_ssOvTo){var _t0=_todayLocal();_ssOvFrom=_t0.slice(0,8)+'01';_ssOvTo=_t0;} // v-EO: starts as this month so far
+  var ovF=_ssOvFrom,ovT=_ssOvTo;
   var targets=ss.targets||[];
   var slotById={};(ss.slots||[]).forEach(function(s){slotById[s.id]=s;});
   var agg={};targets.forEach(function(t){agg[t.id]={overall:{c:0,op:0},subj:{},bucket:{Morning:{c:0,op:0},Lunch:{c:0,op:0},Afternoon:{c:0,op:0}}};});
   Object.keys(ss.log||{}).forEach(function(d){
-    if(d.slice(0,7)!==mon)return;
+    if(d<ovF||d>ovT)return;
     var wd=_ssWeekday(d);var _tt=_ssTT(ss,d),_sm=_tt===ss?slotById:_ssSlotMap(_tt);var grid=(_tt.grid&&_tt.grid[wd])||{};var cells=(ss.log[d].cells)||{};
     Object.keys(cells).forEach(function(k){
       var v=cells[k];if(v!=='C'&&v!=='P'&&v!=='-')return;
@@ -879,10 +939,10 @@ function _ssMonthlyOverview(ss){
     var hardest=(hSubj||hBk)?'<div style="background:#faeeda;border:1px solid #FAC775;border-radius:6px;padding:6px 10px;font-size:.8rem;color:#633806;margin-top:8px">Hardest: '+(hSubj?'<b>'+esc(hSubj)+' ('+hs+'%)</b>':'')+(hSubj&&hBk?' &amp; ':'')+(hBk?'<b>'+hBk+' ('+hb+'%)</b>':'')+'</div>':'';
     return _ssMoCard('ft_'+t.id,esc(t.name),_ssRing(ov/100,ov+'%',ov),_ssMoStack(subjRows,bkRows)+hardest);
   }).join('');
-  var rdiff=targets.filter(_ssIsRt).map(function(t){var a=_ssRtAgg(ss,t,function(d){return d.slice(0,7)===mon;});if(!a.all.n)return '';var sc=_ssScale(t),av=_ssAvg(a.all),fr=sc.max>sc.min?(av-sc.min)/(sc.max-sc.min):0;return _ssMoCard('rt_'+t.id,esc(t.name)+' <span style="color:#1f8ec4;font-weight:600">— average '+_ssAvgTxt(av)+' / '+sc.max+'</span>',_ssRing(fr,_ssAvgTxt(av),fr*100),_ssRtBody(a,t,false,true));}).join('');
+  var rdiff=targets.filter(_ssIsRt).map(function(t){var a=_ssRtAgg(ss,t,function(d){return d>=ovF&&d<=ovT;});if(!a.all.n)return '';var sc=_ssScale(t),av=_ssAvg(a.all),fr=sc.max>sc.min?(av-sc.min)/(sc.max-sc.min):0;return _ssMoCard('rt_'+t.id,esc(t.name)+' <span style="color:#1f8ec4;font-weight:600">— average '+_ssAvgTxt(av)+' / '+sc.max+'</span>',_ssRing(fr,_ssAvgTxt(av),fr*100),_ssRtBody(a,t,false,true));}).join('');
   var _moHas=!!(diff||rdiff);
-  if(!diff&&!rdiff)diff='<p style="font-size:.85rem;color:var(--muted)">No school-shadow data recorded for this month.</p>';
-  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0">📊 Monthly overview</div>'+(_moHas?'<button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(true)">Open all</button><button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(false)">Close all</button>':'')+'<input type="month" value="'+mon+'" onchange="_ssSetMonth(this.value)" style="width:auto"></div>'
+  if(!diff&&!rdiff)diff='<p style="font-size:.85rem;color:var(--muted)">No school-shadow data recorded between these dates.</p>';
+  return '<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="section-title" style="flex:1;margin:0;min-width:90px">📊 Overview</div>'+(_moHas?'<button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(true)">Open all</button><button type="button" class="btn btn-xs btn-outline no-print" onclick="_ssMoAll(false)">Close all</button>':'')+'<span class="no-print" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap"><label style="margin:0;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:#6b7280">From<input type="date" value="'+ovF+'" max="'+ovT+'" onchange="_ssSetOv(\'from\',this.value)" style="width:auto"></label><label style="margin:0;display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:#6b7280">To<input type="date" value="'+ovT+'" min="'+ovF+'" onchange="_ssSetOv(\'to\',this.value)" style="width:auto"></label></span><span class="print-only" style="font-size:.8rem;color:#4b5563">'+esc(fmtDateShort(ovF))+' \u2013 '+esc(fmtDateShort(ovT))+'</span></div>'
     +(diff?'<div class="section-title" style="font-size:.8rem">First-trial difficulty</div>'+diff:'')+(rdiff?'<div class="section-title" style="font-size:.8rem">Ratings — average</div>'+rdiff:'')
     +'</div>';
 }
@@ -944,17 +1004,17 @@ function renderSchoolShadowTab(){
     const gtc='1.5fr repeat('+dTargets.length+',minmax(125px,1fr))';
     var head='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;background:#eef6fb;padding:7px 8px;font-size:.72rem;font-weight:700;color:#234b63;border-radius:6px 6px 0 0"><span>Period</span>'+dTargets.map(_ssHeadCell).join('')+'</div>';
     var lastB='';var body='';
-    periods.forEach(function(pp){var b=_ssBucket(pp.time);if(b!==lastB){body+='<div style="background:#fafbfc;padding:3px 8px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#94a0ae;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4">'+b+'</div>';lastB=b;}var cc=dTargets.map(function(t){return _ssCellHtml(t.id,pp.id,cells[t.id+'_'+pp.id]||'',_cellsOn,t);}).join('');body+='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;align-items:center;padding:4px 8px;border-bottom:1px solid #f2f4f6"><span style="font-size:.78rem"><strong style="color:#1f2733">'+esc(pp.time||'')+'</strong> <span style="color:#4b5563">'+esc(pp.subject||'')+'</span></span>'+cc+'</div>';});
-    var pctRow='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;background:#f5f6f8;padding:7px 8px;font-weight:700;border-radius:0 0 6px 6px"><span style="font-size:.78rem" title="Independent (C) ÷ opportunities (C + P + −). N/A is not counted.">Daily % <span style="color:#94a0ae;font-weight:400">ⓘ</span></span>'+dTargets.map(function(t){return '<span class="ss-pct" data-t="'+t.id+'" style="text-align:center;font-size:.82rem;color:#1f8ec4">'+_ssPct(cells,t,periods)+'</span>';}).join('')+'</div>';
+    periods.forEach(function(pp){var b=_ssBucket(pp.time);if(b!==lastB){body+='<div style="background:#fafbfc;padding:3px 8px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#94a0ae;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4">'+b+'</div>';lastB=b;}var cc=dTargets.map(function(t){var _ck=t.id+'_'+pp.id;return _ssCellHtml(t.id,pp.id,cells[_ck]||'',_cellsOn,t,(entry.codes||{})[_ck]||'',t.name+' \u00b7 '+(pp.time||'')+(pp.subject?' '+pp.subject:''));}).join('');body+='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;align-items:center;padding:4px 8px;border-bottom:1px solid #f2f4f6"><span style="font-size:.78rem"><strong style="color:#1f2733">'+esc(pp.time||'')+'</strong> <span style="color:#4b5563">'+esc(pp.subject||'')+'</span></span>'+cc+'</div>';});
+    var pctRow='<div style="display:grid;grid-template-columns:'+gtc+';gap:5px;background:#f5f6f8;padding:7px 8px;font-weight:700;border-radius:0 0 6px 6px"><span style="font-size:.78rem" title="Independent (C) ÷ opportunities (C + prompted + I). N/A is not counted.">Daily % <span style="color:#94a0ae;font-weight:400">ⓘ</span></span>'+dTargets.map(function(t){return '<span class="ss-pct" data-t="'+t.id+'" style="text-align:center;font-size:.82rem;color:#1f8ec4">'+_ssPct(cells,t,periods)+'</span>';}).join('')+'</div>';
     h+='<div style="overflow-x:auto"><div id="ss-grid" style="min-width:'+(170+dTargets.length*130)+'px;border:1px solid #e6e9ee;border-radius:8px;overflow:hidden">'+head+body+pctRow+'</div></div>'
       +'<div style="margin-top:8px"><div style="display:flex;gap:12px 18px;font-size:.74rem;color:#4b5563;flex-wrap:wrap;align-items:center">'
         +'<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;border-radius:4px;font-weight:700;font-size:.72rem;background:#e2f2df;color:#2f6b2c;border:1px solid #9fce97">C</span>independent</span>'
-        +'<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;border-radius:4px;font-weight:700;font-size:.72rem;background:#fbeecb;color:#8a6410;border:1px solid #e8c14e">P</span>shadow support</span>'
-        +'<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;border-radius:4px;font-weight:700;font-size:.72rem;background:#fbe0da;color:#b23a2a;border:1px solid #e6b3aa">−</span>did not perform</span>'
+        +'<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;border-radius:4px;font-weight:700;font-size:.72rem;background:#fbeecb;color:#8a6410;border:1px solid #e8c14e">FP</span>prompted (the code shows which prompt)</span>'
+        +'<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;border-radius:4px;font-weight:700;font-size:.72rem;background:#fbe0da;color:#b23a2a;border:1px solid #e6b3aa">I</span>did not perform \u00b7 <b>NR</b> no response (counts as I)</span>'
         +'<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:20px;border-radius:4px;font-weight:700;font-size:.66rem;background:#eef1f4;color:#6b7280;border:1px solid #d5dae1">N/A</span>no opportunity</span>'
       +'</div>'
       +_ssRtLegend(dTargets)
-      +'<div style="font-size:.72rem;color:#6b7280;margin-top:6px"><b style="color:#1f8ec4">Daily %</b> = independent (C) ÷ opportunities (C + P + −). N/A doesn’t count. Rating targets show the average rating instead (blank and N/A don’t count).</div>'+(_cellsOn?'<div class="no-print" style="font-size:.72rem;color:#6b7280;margin-top:4px">Tap a box to change it, and keep tapping to go round: blank → C → P → − → N/A → blank. Rating boxes go blank → numbers → N/A → blank.</div>':'')+'</div>';
+      +'<div style="font-size:.72rem;color:#6b7280;margin-top:6px"><b style="color:#1f8ec4">Daily %</b> = independent (C) ÷ opportunities (C + prompted + I). N/A doesn’t count. Rating targets show the average rating instead (blank and N/A don’t count).</div>'+(_cellsOn?'<div class="no-print" style="font-size:.72rem;color:#6b7280;margin-top:4px">Tap a box to choose the result (C, I, NR, N/A) or the prompt used. Rating boxes: choose a number or N/A. Clear empties the box.</div>':'')+(_cellsOn?_pkCheatHtml():'')+'</div>';
     if(active)h+='<button type="button" class="btn btn-primary" style="margin-top:10px" onclick="_ssSaveAll()">Save day</button>';
     else if(editing)h+=_ssEditBtns();
   }
@@ -987,14 +1047,15 @@ function renderSchoolShadowTab(){
   var _dayT=(active||editing)?'\u270f School day \u2014 tap the boxes':'\uD83D\uDCC5 Daily log';
   var _dayR=(_SS_DAYLABEL[wd]||wd)+', '+fmtDateShort(date);
   var _subj=_ssSec('subj',m,'\uD83D\uDCDA Observation notes by subject','',_subjH,m==='sv',true);
-  var _prog=_ssSec('chk',m,'\uD83D\uDCCB School checklist','',_ssChecklist(ss),m!=='tl',true)+_ssSec('mo',m,'\uD83D\uDCCA Monthly overview','',_ssMonthlyOverview(ss),m!=='tl',true);
+  var _prog=_ssSec('chk',m,'\uD83D\uDCCB School checklist','',_ssChecklist(ss),m!=='tl',true)+_ssSec('mo',m,'\uD83D\uDCCA Overview','',_ssMonthlyOverview(ss),m!=='tl',true);
   if(_sup){
     h+=_ssSec('sup',m,'\uD83D\uDCA1 From the supervisor',_snR,_obsH+_recH,true,false,_ssHasFd(['ssn-note-in','ss-rec-in']));
     h+=_ssSec('setup',m,'\u2699 Timetable &amp; targets setup','',_setupH,true);
-    h+=_ssSec('tn',m,'\uD83D\uDDD2 School target notes','',_tnH,false,true);
+    h+=_ssSec('tn',m,'\uD83D\uDDD2 Target by period',_ssTbpCount(ss),_tnH,false,true);
     h+=_ssGrp('School days',_ssSec('day',m,_dayT,_dayR,_dayH,false,false,editing)+_ssSec('net',m,'\uD83C\uDFAF NET targets (% correct)','',_netH,false,false,editing));
   }else{
-    h+=_ssSec('sup',m,'\uD83D\uDCA1 From the supervisor',_snR+' \u00b7 read only',_obsH+_recH+_tnH,false);
+    h+=_ssSec('sup',m,'\uD83D\uDCA1 From the supervisor',_snR+' \u00b7 read only',_obsH+_recH,false);
+    h+=_ssSec('tn',m,'\uD83D\uDDD2 Target by period',_ssTbpCount(ss),_tnH,false,true);
     h+=_ssGrp(active?('Today \u00b7 '+_dayR):'School days',_ssSec('day',m,_dayT,active?'':_dayR,_dayH,true,false,editing)+_ssSec('net',m,'\uD83C\uDFAF NET targets (% correct)','',_netH,true,false,editing)+_ssSec('sess',m,'\uD83D\uDCDD Session note (for the team)','',_sessH,true,true));
   }
   h+=_ssGrp('Notes by subject',_subj);

@@ -367,12 +367,12 @@ function _drSsData(ss,D,from,lbl){
   var log=ss.log||{},netLog=ss.netLog||{};
   var slotById={};(ss.slots||[]).forEach(function(x){slotById[x.id]=x;});
   var slotOrder={};_ssSortSlots(ss.slots).forEach(function(x,i){slotOrder[x.id]=i;});
-  var COL={C:['#2f6b2c','#dff0d8'],P:['#8a6410','#fbeecb'],'-':['#a32d2d','#f8dcdc']};
-  var badge=function(v){var c=COL[v]||['#374151','#eef1f4'];return '<span style="display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;color:'+c[0]+';background:'+c[1]+'">'+(v==='-'?'−':esc(v))+'</span>';};
+  var COL={C:['#2f6b2c','#dff0d8'],P:['#8a6410','#fbeecb'],'-':['#a32d2d','#f8dcdc'],NR:['#5b4a9c','#ece8f7']};
+  var badge=function(v,cd){var ok=_ssCodeOk(v,cd);var c=COL[(ok&&cd==='NR')?'NR':v]||['#374151','#eef1f4'];return '<span style="display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;color:'+c[0]+';background:'+c[1]+'">'+esc(ok?cd:(v==='-'?'I':v))+'</span>';}; // v-EO: I / NR / prompt code
   // cells for one target on one day -> [{sid,subj,v}] in timetable order
   var dayCells=function(tid,d){
     var e=log[d];if(!e)return [];var cells=e.cells||{};var _tt=_ssTT(ss,d),grid=(_tt.grid&&_tt.grid[_ssWeekday(d)])||{},_sm=_tt===ss?slotById:_ssSlotMap(_tt);var out=[];
-    Object.keys(cells).forEach(function(k){var v=cells[k];if(v!=='C'&&v!=='P'&&v!=='-')return;var u=k.indexOf('_');if(u<0||k.slice(0,u)!==tid)return;var sid=k.slice(u+1);var sl=_sm[sid];out.push({sid:sid,subj:grid[sid]||(sl&&sl.time)||'',v:v});});
+    Object.keys(cells).forEach(function(k){var v=cells[k];if(v!=='C'&&v!=='P'&&v!=='-')return;var u=k.indexOf('_');if(u<0||k.slice(0,u)!==tid)return;var sid=k.slice(u+1);var sl=_sm[sid];out.push({sid:sid,subj:grid[sid]||(sl&&sl.time)||'',v:v,c:(e.codes||{})[k]||''});});
     out.sort(function(a,b){return (slotOrder[a.sid]==null?999:slotOrder[a.sid])-(slotOrder[b.sid]==null?999:slotOrder[b.sid]);});
     return out;
   };
@@ -392,7 +392,7 @@ function _drSsData(ss,D,from,lbl){
     if(today.length){
       var tc=today.filter(function(x){return x.v==='C';}).length;
       ti+='<p><strong>Today:</strong> '+tc+' of '+today.length+' independent ('+Math.round(tc/today.length*100)+'%)'+(log[D]&&log[D].tx?' · recorded by '+esc(log[D].tx):'')+'</p>'
-        +'<p>'+today.map(function(x){return (x.subj?esc(x.subj)+' ':'')+badge(x.v);}).join(' · ')+'</p>';
+        +'<p>'+today.map(function(x){return (x.subj?esc(x.subj)+' ':'')+badge(x.v,x.c);}).join(' · ')+'</p>';
     }else{
       var prev=Object.keys(log).filter(function(d){return d<D&&dayCells(t.id,d).length;}).sort().pop();
       ti+='<p style="color:#6b7280"><strong>Today:</strong> no data'+(prev?(function(){var pc=dayCells(t.id,prev);var c=pc.filter(function(x){return x.v==='C';}).length;return ' · last recorded '+_drFmtD(prev)+' ('+Math.round(c/pc.length*100)+'%)';})():' · nothing recorded yet')+'</p>';
