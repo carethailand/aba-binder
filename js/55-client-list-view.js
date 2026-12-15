@@ -15,7 +15,15 @@ function renderClientList(){
     var last=lastD?_clRel(lastD):(_clientLastKnown(c.id)?'No sessions':'');
     var q=(c.name+' '+(c.diagnosis||'')).toLowerCase();
     var hide=_clQuery&&q.indexOf(_clQuery.trim().toLowerCase())<0;
-    return '<div class="cl-row" data-q="'+esc(q)+'"'+(hide?' style="display:none"':'')+' onclick="selectClient(\''+c.id+'\')"><span class="cl-nm">'+esc(c.name)+'</span>'+_coverTag(c.id)+(_run[c.id]?'<span class="cl-chip cl-run">● In progress</span>':'')+'<span class="cl-dx">'+esc(c.diagnosis||'')+'</span>'+(flags?'<span class="cl-chip cl-fl" title="'+flags+' flagged target'+(flags>1?'s':'')+'">⛑ '+flags+' flag'+(flags>1?'s':'')+'</span>':'')+'<span class="cl-ls">'+esc(last)+'</span></div>';
+    // B4: look only. Initial badge, name + diagnosis, a dot for "seen in the last 3 days" (green) / older (grey) / no sessions yet (ring)
+    var ini=(c.name||'?').trim().charAt(0).toUpperCase()||'?';
+    var tag=_coverTag(c.id);
+    return '<div class="cl-item" role="button" data-q="'+esc(q)+'"'+(hide?' style="display:none"':'')+' onclick="selectClient(\''+c.id+'\')">'
+      +'<span class="cl-av" aria-hidden="true">'+esc(ini)+'</span>'
+      +'<span class="cl-mid"><span class="cl-nm">'+esc(c.name)+'</span>'+((c.diagnosis||tag)?'<span class="cl-sub">'+(c.diagnosis?'<span class="cl-dx">'+esc(c.diagnosis)+'</span>':'')+tag+'</span>':'')+'</span>'
+      +'<span class="cl-end">'+(_run[c.id]?'<span class="cl-chip cl-run"><i class="cl-pulse"></i>In progress</span>':'')
+      +(flags?'<span class="cl-chip cl-fl" title="'+flags+' flagged target'+(flags>1?'s':'')+'">'+ic('flag',13)+flags+' flag'+(flags>1?'s':'')+'</span>':'')
+      +(last?'<span class="cl-ls">'+_clDot(lastD)+esc(last)+'</span>':'')+'</span></div>';
   }
   function clGroup(label,cs){
     var rows=cs.slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(clRow).join('');
@@ -23,10 +31,10 @@ function renderClientList(){
     return '<div class="cl-group"'+(any?'':' style="display:none"')+'><div class="cl-gh"><span>'+esc(label)+'</span><span>'+cs.length+'</span></div><div class="cl-list">'+rows+'</div></div>';
   }
 
-  const addBtn=['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-primary btn-sm no-print" onclick="showAddClient()">+ Add Client</button>':'';
+  const addBtn=['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-primary btn-sm cl-add no-print" onclick="showAddClient()">+ Add Client</button>':'';
   const header='<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><h2 style="flex:1;font-size:1.3rem">Clients</h2>'+addBtn+'</div>'
     +_clRunBanner(_run,visibleClients)
-    +'<input type="search" id="cl-q" class="cl-search unlock-exempt" placeholder="Search a case" value="'+esc(_clQuery)+'" oninput="_clFilter(this.value)" autocomplete="off">';
+    +'<div class="cl-searchbox">'+ic('search',18)+'<input type="search" id="cl-q" class="cl-search unlock-exempt" placeholder="Search a case" value="'+esc(_clQuery)+'" oninput="_clFilter(this.value)" autocomplete="off"></div>';
 
   // TX roles: one list (only their assigned / covered cases)
   if(currentUser&&['junior','senior'].includes(currentUser.role)){
@@ -72,13 +80,15 @@ function _clRunBanner(run,cs){
   return Object.keys(run).map(function(cid){
     var c=(cs||[]).find(function(x){return x.id===cid;});if(!c)return '';
     var r=run[cid];
-    return '<div class="cl-runbar unlock-exempt" onclick="selectClient(\''+cid+'\')"><span class="cl-rundot">●</span><span><b>'+esc(r.l)+'</b> · '+esc(c.name)+(r.d?' · '+esc(fmtDateShort(r.d)):'')+'</span><span class="cl-rungo">Open ›</span></div>';
+    return '<div class="cl-runbar unlock-exempt" onclick="selectClient(\''+cid+'\')"><span class="cl-rundot"></span><span><b>'+esc(r.l)+'</b> · '+esc(c.name)+(r.d?' · '+esc(fmtDateShort(r.d)):'')+'</span><span class="cl-rungo">Open'+ic('chevron-right',16)+'</span></div>';
   }).join('');
 }
 function _clRel(d){if(!d)return '';var t=_todayLocal();if(d===t)return 'Today';if(d===_cvAdd(t,-1))return 'Yesterday';var n=Math.round((new Date(t+'T00:00')-new Date(d+'T00:00'))/864e5);if(n>=0&&n<=6)return n+' days ago';return fmtDateShort(d);}
+// B4: the little dot beside the last-session words (look only): green = a session in the last 3 days, grey = older, ring = none yet
+function _clDot(d){if(!d)return '<i class="cl-dot cl-d0" aria-hidden="true"></i>';var n=Math.round((new Date(_todayLocal()+'T00:00')-new Date(d+'T00:00'))/864e5);return '<i class="cl-dot '+(n<=3?'cl-d1':'cl-d2')+'" aria-hidden="true"></i>';}
 function _clFilter(v){
   _clQuery=v||'';var q=_clQuery.trim().toLowerCase(),shown=0;
-  document.querySelectorAll('.cl-group').forEach(function(g){var n=0;g.querySelectorAll('.cl-row').forEach(function(r){var ok=!q||(r.getAttribute('data-q')||'').indexOf(q)>=0;r.style.display=ok?'':'none';if(ok)n++;});g.style.display=n?'':'none';shown+=n;});
+  document.querySelectorAll('.cl-group').forEach(function(g){var n=0;g.querySelectorAll('.cl-item').forEach(function(r){var ok=!q||(r.getAttribute('data-q')||'').indexOf(q)>=0;r.style.display=ok?'':'none';if(ok)n++;});g.style.display=n?'':'none';shown+=n;});
   var m=document.getElementById('cl-none');if(m)m.style.display=shown?'none':'block';
 }
 function countFlags(cid){return DB.lessons.filter(l=>l.clientId===cid).reduce((s,l)=>s+l.sds.reduce((s2,sd)=>s2+sd.targets.filter(t=>t.status==='flagged').length,0),0);}
@@ -102,7 +112,7 @@ function _chMenuHtml(c){
   if(['supervisor','director','admin'].includes(r)){items.push('<button type="button" onclick="_chPopClose();showArchiveModal(\'oneone\',\''+c.id+'\')">Archive 1:1 data…</button>');items.push('<button type="button" onclick="_chPopClose();showArchiveModal(\'school\',\''+c.id+'\')">Archive School Shadow…</button>');items.push('<button type="button" onclick="_chPopClose();showCleanUpFile(\''+c.id+'\',\'oneone\')">Clean up 1:1 data from a file…</button>');items.push('<button type="button" onclick="_chPopClose();showCleanUpFile(\''+c.id+'\',\'school\')">Clean up School Shadow from a file…</button>');items.push('<button type="button" onclick="_chPopClose();showLoadArchive(\''+c.id+'\')">Load an archive back…</button>');} // v-DT: two separate archives
   var _nb=_brkList(c.id).length;items.push('<button type="button" onclick="_chPopClose();_brkOpen()">Breaks…'+(_nb?' <span class="ch-n">'+_nb+'</span>':'')+'</button>');
   if(!items.length)return '';
-  return '<div class="ch-menu-wrap no-print unlock-exempt"><button type="button" class="btn btn-outline btn-sm unlock-exempt ch-menu" aria-label="More actions" title="More actions" onclick="_chPopToggle(event)">⋯</button><div id="ch-pop" class="ch-pop" style="display:none">'+items.join('')+'</div></div>';
+  return '<div class="ch-menu-wrap no-print unlock-exempt"><button type="button" class="btn btn-outline btn-sm unlock-exempt ch-menu" aria-label="More actions" title="More actions" onclick="_chPopToggle(event)">'+ic('dots',20)+'</button><div id="ch-pop" class="ch-pop" style="display:none">'+items.join('')+'</div></div>';
 }
 function _chPopToggle(e){e.stopPropagation();var p=document.getElementById('ch-pop');if(p)p.style.display=p.style.display==='none'?'block':'none';}
 function _chPopClose(){var p=document.getElementById('ch-pop');if(p)p.style.display='none';}
@@ -120,41 +130,43 @@ function renderClientView(){
   const c=DB.clients.find(x=>x.id===selectedClientId);if(!c)return'';
   if(!_clientLoaded[selectedClientId]){if(!_clientLoading[selectedClientId]&&!_clientLoadErr[selectedClientId]){var _lc=selectedClientId;setTimeout(function(){_ensureClientLoaded(_lc);},0);}return _clientLoadingHtml();}
   const flags=countFlags(selectedClientId);
-  const flagBanner=flags?'<div class="alert alert-warn no-print">⚑ <strong>'+flags+' target'+(flags>1?'s':'')+' flagged for mastery review</strong> — '+(['supervisor','director'].includes(currentUser.role)?'review '+(flags>1?'them':'it')+' on the Program Edit tab.':'your supervisor will review '+(flags>1?'them':'it')+'.')+'</div>':'';
+  const flagBanner=flags?'<div class="alert alert-warn no-print al-ic">'+ic('flag',16)+'<span><strong>'+flags+' target'+(flags>1?'s':'')+' flagged for mastery review</strong> — '+(['supervisor','director'].includes(currentUser.role)?'review '+(flags>1?'them':'it')+' on the Program Edit tab.':'your supervisor will review '+(flags>1?'them':'it')+'.')+'</span></div>':'';
   const isSup=['supervisor','director'].includes(currentUser.role);
   const _supSessMode=isSup&&getSessState().started&&getSessState().clientId===selectedClientId;
   const isQCD=currentUser.role==='qcd';
+  // B4: same 12 tab ids, same words, same order; the emoji are now Tabler icons (look only). x = a small extra mark after the word.
+  const _flX=flags?'<span class="tab-fl" title="'+flags+' flagged target'+(flags>1?'s':'')+'">'+ic('flag',13)+'</span>':'';
   const txTabs=[
-    {id:'schoolinfo',l:'🗂 Case Info'},
-    {id:'checklist',l:'☑ Checklist'},
-    {id:'notes',l:'💬 Sup Notes'},
-    {id:'commlog',l:'🗨 Team Notes'},
-    {id:'abc',l:'ABC'},
-    {id:'behavior',l:'🔔 Behavior'},
-    {id:'session',l:'📝 Session'},
-    {id:'maintenance',l:'🔁 Maintenance'},
-    {id:'schoolshadow',l:'🏫 School Shadow'}
+    {id:'schoolinfo',i:'info-circle',l:'Case Info'},
+    {id:'checklist',i:'checkbox',l:'Checklist'},
+    {id:'notes',i:'message',l:'Sup Notes'},
+    {id:'commlog',i:'messages',l:'Team Notes'},
+    {id:'abc',i:'bolt',l:'ABC'},
+    {id:'behavior',i:'bell',l:'Behavior'},
+    {id:'session',i:'pencil',l:'Session'},
+    {id:'maintenance',i:'repeat',l:'Maintenance'},
+    {id:'schoolshadow',i:'school',l:'School Shadow'}
   ];
   const supTabs=[
-    {id:'schoolinfo',l:'🗂 Case Info'},
-    {id:'checklist',l:'☑ Checklist'},
-    {id:'notes',l:'💬 Sup Notes'},
-    {id:'commlog',l:'🗨 Team Notes'},
-    {id:'abc',l:'ABC'},
-    {id:'behavior',l:'🔔 Behavior'},
-    {id:'lessons',l:'📋 Program Edit'+(flags?' ⚑':'')},
-    {id:'maintenance',l:'🔁 Maintenance'},
-    {id:'report',l:'📄 Report'},
-    {id:'schoolshadow',l:'🏫 School Shadow'}
+    {id:'schoolinfo',i:'info-circle',l:'Case Info'},
+    {id:'checklist',i:'checkbox',l:'Checklist'},
+    {id:'notes',i:'message',l:'Sup Notes'},
+    {id:'commlog',i:'messages',l:'Team Notes'},
+    {id:'abc',i:'bolt',l:'ABC'},
+    {id:'behavior',i:'bell',l:'Behavior'},
+    {id:'lessons',i:'list-details',l:'Program Edit',x:_flX},
+    {id:'maintenance',i:'repeat',l:'Maintenance'},
+    {id:'report',i:'file-text',l:'Report'},
+    {id:'schoolshadow',i:'school',l:'School Shadow'}
   ];
   let tabs=(isSup&&!_supSessMode)?supTabs:txTabs;
   var _actSess=getSessState();
   if(['junior','senior','qcd'].includes(currentUser.role)&&_actSess.started&&_actSess.clientId===selectedClientId&&_actSess.setting==='shadow'){tabs=tabs.filter(function(t){return t.id!=='session';});if(selectedTab==='session')selectedTab='schoolshadow';}
   if(isSup&&!_supSessMode&&selectedTab==='session')selectedTab='checklist';
   if((!isSup||_supSessMode)&&(selectedTab==='lessons'||selectedTab==='report'))selectedTab='checklist';
-  if(_stimHasAny()){var _stI=tabs.findIndex(function(t){return t.id==='lessons';});if(_stI<0)_stI=tabs.findIndex(function(t){return t.id==='session';});if(_stI<0)_stI=tabs.findIndex(function(t){return t.id==='behavior';});tabs=tabs.slice(0,_stI+1).concat([{id:'stimuli',l:'🏷 Stimuli Checklist'}],tabs.slice(_stI+1));}
+  if(_stimHasAny()){var _stI=tabs.findIndex(function(t){return t.id==='lessons';});if(_stI<0)_stI=tabs.findIndex(function(t){return t.id==='session';});if(_stI<0)_stI=tabs.findIndex(function(t){return t.id==='behavior';});tabs=tabs.slice(0,_stI+1).concat([{id:'stimuli',i:'tag',l:'Stimuli Checklist'}],tabs.slice(_stI+1));}
   else if(selectedTab==='stimuli')selectedTab='checklist';
-  const tabHtml=tabs.map(t=>'<button class="tab unlock-exempt '+(selectedTab===t.id?'active':'')+'" onclick="setTab(\''+t.id+'\')">' +t.l+'</button>').join('');
+  const tabHtml=tabs.map(t=>'<button class="tab unlock-exempt '+(selectedTab===t.id?'active':'')+'" onclick="setTab(\''+t.id+'\')">'+ic(t.i,16)+'<span>'+t.l+'</span>'+(t.x||'')+'</button>').join('');
   // Session sticky bar — TX only, always visible (red=idle, green=active)
   let stickyBar='';
   let _bandShadow=null; // v-DW: null = no band; true = School Shadow; false = 1:1 (look only: read from the same state the strip already shows)
@@ -234,13 +246,23 @@ function renderClientView(){
     stickyBar=supBar;
   }
   // TX notification badge
-  const txNotif=(c.supNotif&&!isSup)?'<div class="alert" style="background:#eef6fb;border:1p'+'x solid #b8dcef;color:#1a6f94;margin-bottom:8px;display:flex;align-items:center;gap:10px">🔔 <strong>Supervisor updated this client on '+esc(fmtDateShort(String(c.supNotif.date||'').slice(0,10)))+'</strong> ('+esc(c.supNotif.supType)+') — '+c.supNotif.count+' change'+(c.supNotif.count!==1?'s':'')+' made. <button class="btn btn-xs btn-outline no-print" style="margin-left:auto" onclick="dismissSupNotif()">Dismiss</button></div>':'';
+  const txNotif=(c.supNotif&&!isSup)?'<div class="alert" style="background:#eef6fb;border:1p'+'x solid #b8dcef;color:#1a6f94;margin-bottom:8px;display:flex;align-items:center;gap:10px">'+ic('bell',16)+'<span><strong>Supervisor updated this client on '+esc(fmtDateShort(String(c.supNotif.date||'').slice(0,10)))+'</strong> ('+esc(c.supNotif.supType)+') — '+c.supNotif.count+' change'+(c.supNotif.count!==1?'s':'')+' made.</span> <button class="btn btn-xs btn-outline no-print" style="margin-left:auto" onclick="dismissSupNotif()">Dismiss</button></div>':'';
   const _lsSess=DB.sessions.filter(function(s){return s.clientId===selectedClientId;}).slice().sort(function(a,b){return (''+(b.createdAt||b.date)).localeCompare(''+(a.createdAt||a.date));})[0];
-  const _lsInfo=_lsSess?'<span style="font-size:.72rem;color:var(--muted);white-space:nowrap" title="Most recent session recorded">🕒 '+_fmtWhen(_lsSess.createdAt||_lsSess.date)+(_lsSess.txName?' · '+esc(_lsSess.txName.split(' ')[0]):'')+'</span>':'';
+  const _lsInfo=_lsSess?'<span style="font-size:.72rem;color:var(--muted);white-space:nowrap" title="Most recent session recorded">'+ic('clock',13)+' '+_fmtWhen(_lsSess.createdAt||_lsSess.date)+(_lsSess.txName?' · '+esc(_lsSess.txName.split(' ')[0]):'')+'</span>':'';
   var _supU=(DB.users||[]).find(function(u){return u.id===c.supervisor;});
   var _chInfo=esc(_supU?_supU.name:'No supervisor')+(_lsSess?' \u00b7 last session '+_fmtWhen(_lsSess.createdAt||_lsSess.date)+(_lsSess.txName?', '+esc(_lsSess.txName.split(' ')[0]):''):' \u00b7 no sessions yet');
   const modeBand=(_bandShadow===null)?'':'<div class="mode-band '+(_bandShadow?'sb-ms':'sb-m1')+'" id="mode-band" role="status">'+_icSetting(_bandShadow,18)+'<span>'+(_bandShadow?'SCHOOL SHADOW':'1:1 THERAPY')+'</span></div>';
-  return modeBand+stickyBar+'<div class="client-head2"><h2>'+esc(c.name)+'</h2><span class="badge badge-gray">'+esc(c.diagnosis)+'</span><span style="flex:1"></span>'+_chMenuHtml(c)+'</div><div class="ch-info">'+_chInfo+'</div>'+(_workDate()!==_todayLocal()?'<div class="alert alert-warn no-print" style="margin-bottom:10px">\uD83D\uDCC5 Recording for <strong>'+_drFmtD(_workDate())+'</strong> (not today) \u2014 everything you save in this visit is dated <strong>'+_drFmtD(_workDate())+'</strong>. Change the date in the bar above if that\u2019s not right.</div>':'')+flagBanner+txNotif+'<div class="tabs">'+tabHtml+'</div>'+(['schoolinfo','schoolshadow'].includes(selectedTab)?'':'<div class="no-print graph-month-row" style="display:flex;align-items:center;gap:6px;padding:0 2px 6px;justify-content:flex-end">'+'<span style="font-size:.72rem;color:var(--muted)">📅 Graphs:</span>'+'<input type="month" class="unlock-exempt" style="padding:3px 7px;border:1px solid var(--border);border-radius:6px;font-size:.8rem;width:auto" value="'+graphMonth+'" onchange="graphMonth=this.value;render()">'+'<button class="btn btn-sm '+(graphMonth===''?'btn-primary':'btn-outline')+' unlock-exempt" onclick="graphMonth=\'\';render()">All</button>'+'</div>')+'<div id="tab-content"'+(isViewOnly()?' class="view-only-mode"':(isSessionActive()?'':' class="session-locked"'))+'>'+(['schoolinfo','schoolshadow'].includes(selectedTab)?'':'<div class="view-only-banner">👁️ View only — '+_viewOnlyWhy()+'</div>')+renderTab()+'</div><div id="modal-area"></div>';
+  // B4: the child's name is shown ONCE. With a session strip the name lives in the strip (the page header only holds the diagnosis, supervisor / last session line and the menu); without a strip (admin, view only) the header shows the name. The name is also kept for printing.
+  var _ini=(c.name||'?').trim().charAt(0).toUpperCase()||'?';
+  var _hasStrip=!!stickyBar;
+  var _dxChip=(c.diagnosis||'').trim()?'<span class="badge badge-gray ch2-dx" title="'+esc(c.diagnosis)+'">'+esc(c.diagnosis)+'</span>':'';
+  var _head='<div class="client-head2 ch2'+(_hasStrip?' ch2-nm0':'')+'"><div class="ch2-l">'
+    +(_hasStrip?'<h2 class="ch-pn">'+esc(c.name)+'</h2>':'<div class="ch2-name"><span class="cl-av ch2-av" aria-hidden="true">'+esc(_ini)+'</span><h2>'+esc(c.name)+'</h2></div>')
+    +'<div class="ch2-sub">'+_dxChip+'<span class="ch-info">'+_chInfo+'</span></div></div>'+_chMenuHtml(c)+'</div>';
+  var _notToday=(_workDate()!==_todayLocal())?'<div class="alert alert-warn no-print al-ic" style="margin-bottom:10px">'+ic('calendar',16)+'<span>Recording for <strong>'+_drFmtD(_workDate())+'</strong> (not today) \u2014 everything you save in this visit is dated <strong>'+_drFmtD(_workDate())+'</strong>. Change the date in the bar above if that\u2019s not right.</span></div>':'';
+  var _noMonth=['schoolinfo','schoolshadow'].includes(selectedTab);
+  var _monthRow=_noMonth?'':'<div class="no-print graph-month-row" style="display:flex;align-items:center;gap:6px;padding:0 2px 6px;justify-content:flex-end"><span class="gm-lab">'+ic('calendar',15)+' Graphs:</span><input type="month" class="unlock-exempt" style="padding:3px 7px;border:1px solid var(--border);border-radius:6px;font-size:.8rem;width:auto" value="'+graphMonth+'" onchange="graphMonth=this.value;render()"><button class="btn btn-sm '+(graphMonth===''?'btn-primary':'btn-outline')+' unlock-exempt" onclick="graphMonth=\'\';render()">All</button></div>';
+  return modeBand+stickyBar+_head+_notToday+flagBanner+txNotif+'<div class="tabs" id="cv-tabs">'+tabHtml+'</div>'+_monthRow+'<div id="tab-content"'+(isViewOnly()?' class="view-only-mode"':(isSessionActive()?'':' class="session-locked"'))+'>'+(_noMonth?'':'<div class="view-only-banner">'+ic('eye',16)+' View only \u2014 '+_viewOnlyWhy()+'</div>')+renderTab()+'</div><div id="modal-area"></div>';
 }
 function _isDemoClient(cid){try{var c=(DB.clients||[]).find(function(x){return x.id===cid;});return !!c&&(c.name||'').trim().toLowerCase()==='demo client';}catch(e){return false;}}
 function isViewOnly(){

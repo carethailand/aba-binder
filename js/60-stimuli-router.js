@@ -240,7 +240,7 @@ function renderTab(){
 }
 function renderSupLocked(tabName){
   return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:320px;gap:16px">'
-    +'<div style="font-size:3rem">🔒</div>'
+    +'<div style="font-size:3rem;color:var(--muted)">'+ic('lock',48)+'</div>'
     +'<h3 style="margin:0;color:var(--muted)">'+tabName+' is locked</h3>'
     +'<p style="color:var(--muted);font-size:.9rem;text-align:center;max-width:320px">Start a supervision session from the Checklist tab to unlock editing.</p>'
     +'<button class="btn btn-primary" onclick="selectedTab=\'checklist\';render()">Go to Checklist</button>'

@@ -1,8 +1,9 @@
 const STORE_KEY='aba_v4';
-const APP_VERSION='v2026-12-14-EM';
+const APP_VERSION='v2026-12-14-EN';
 var _latestVersion=null,_autoUpdating=false;
 const APP_UPDATED='23 Sep 2026';
 const CHANGELOG=[
+  {version:'v2026-12-14-EN',date:'14 Dec 2026',added:'',improved:'New look for the Clients list and the top of a client page. The list shows one tidy line per child with an initial badge, the diagnosis under the name, and a dot beside the last session (green = a session in the last 3 days, grey = older, empty ring = no sessions yet); the rows are bigger to tap, and supervisors still see their cases grouped by supervisor. On a client page the child\u2019s name now shows once (in the session bar; admin and view-only pages show it at the top), so long names are no longer cut off. The tab row keeps the same tabs, words and order but uses small icons instead of emoji, and on phones the open tab is brought back into view. Look only: nothing that is saved changed.',fixed:''},
   {version:'v2026-12-14-EM',date:'14 Dec 2026',added:'',improved:'The "Last time" note on a task-analysis target is now short and per step: it lists each prompted step with its prompt code (or P when no code was saved), for example "step 2 FP · step 5 M". The date and the TX name are gone from this note.',fixed:''},
   {version:'v2026-12-14-EL',date:'14 Dec 2026',added:'',improved:'The Last trial note on a % correct target is now short: "Last trial was C" (or I, NR, P, or P with its code). The date and the TX name are gone from this note.',fixed:''},
   {version:'v2026-12-14-EK',date:'14 Dec 2026',added:'',improved:'A target that records the First trial only no longer shows a Last trial box on the 1:1 Session screen. The Last trial (for fading prompts) stays only on % correct targets, next to the Correct / Total boxes. Results already saved are not touched.',fixed:''},

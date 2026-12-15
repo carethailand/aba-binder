@@ -123,6 +123,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ciMarkDirty` | js/72-school-info.js |
 | `_clearAllNoteDrafts` | js/05-housekeeping.js |
 | `_clearFieldDraft` | js/05-housekeeping.js |
+| `_clDot` | js/55-client-list-view.js |
 | `_clFilter` | js/55-client-list-view.js |
 | `_clientLastDate` | js/10-data-layer.js |
 | `_clientLastKnown` | js/10-data-layer.js |

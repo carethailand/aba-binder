@@ -36,9 +36,9 @@ To find a function: search `FUNCTIONS.md` (function -> file, in the repo), then 
 | `js/30-supervision.js` | Supervision visits, supervisor "as therapist" start; ends with the small date helper `_mmmD` used by reports | Reports & Supervision | |
 | `js/32-breaks.js` | Sick / absent / holiday line (`_brkList`, `_brkAdd`, `_brkDel`, 7-day prompt) | Behaviour & Breaks | |
 | `js/40-reports-print.js` | Day report, Finish & Preview, printing, `_svgChart` (all printed graphs) | Reports & Supervision | |
-| `js/50-login-shell.js` | Login, resume, `enterApp`, `render`, `selectClient`, `doLogout`, top bar | People & Access | HIGH |
+| `js/50-login-shell.js` | Login, resume, `enterApp`, `render` (its last lines also put the open client tab back in view, v-EN), `selectClient`, `doLogout`, top bar | People & Access | HIGH |
 | `js/52-cover-days.js` | Cover days (`_coverMode`, `_cvCanManage`, cover calendar, admin Cover tab helpers) | People & Access | |
-| `js/55-client-list-view.js` | Client list, client page header, `isViewOnly`, `requireActiveSession` | People & Access | |
+| `js/55-client-list-view.js` | Client list (`.cl-item` rows, `_clDot`), client page header (name shown once, the 12 tabs with icons), `isViewOnly`, `requireActiveSession` | People & Access | |
 | `js/60-stimuli-router.js` | Stimuli checklist (local drafts), tab switching | Sessions & Lessons | |
 | `js/70-school-shadow.js` | School Shadow: setup, grid, ratings, NET, notes, **`_mergeSS` / `_ssMergeMap`** (used by the data layer), `_ssCanRecord` | School Shadow | HIGH |
 | `js/72-school-info.js` | School info tab | School Shadow | |
@@ -66,6 +66,7 @@ test kit, and never change these as a side effect of another job.
 - The ONE "Note saved ✓" message for a new note (`_noteSaved`, `_noteSavedLesson`, v-DH) also lives in **85-lessons-view**; new add-note handlers must use it.
 - `_todayLocal` (Thailand date) is in **05-housekeeping**; `_workDate` / `_workKind` are in **20-state-sessions**.
 - `render()` (redraws the screen) is in **50-login-shell**.
+- The child's name on a client page is drawn ONCE (v-EN): in the session strip when there is one, else at the top of the page header (`renderClientView`, js/55). Do not add it a second time. The client list rows are `.cl-item` (the older `.cl-row` is the small check line inside lessons).
 - The setting band ("1:1 THERAPY" / "SCHOOL SHADOW") and the tint of the session strip (`sb-m1` / `sb-ms` classes) are drawn by `renderClientView` in **55-client-list-view** (look only, read from the state the strip already shows); the colours and the band CSS are in css/app.css. Icons come from **97-icons**.
 - The offline archive page and print pages are built from text inside **15** and **40**; the `<style>` and
   `<script>` you see there belong to those generated pages, not to the binder.

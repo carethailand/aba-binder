@@ -254,6 +254,8 @@ function render(){
   }
   try{_restoreFieldDrafts();}catch(e){}
   try{_ssRestoreShadowDraft();}catch(e){}
+  // B4: the tab row slides sideways on phones / tablets and is drawn again on every render, so put the open tab back in view (look only: no data, no saving)
+  try{var _tb=document.getElementById('cv-tabs');if(_tb&&_tb.scrollWidth>_tb.clientWidth+2){var _at=_tb.querySelector('.tab.active');if(_at)_tb.scrollLeft=Math.max(0,_at.getBoundingClientRect().left-_tb.getBoundingClientRect().left+_tb.scrollLeft-(_tb.clientWidth-_at.offsetWidth)/2);}}catch(e){}
 
 }
 
