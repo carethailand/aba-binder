@@ -50,7 +50,7 @@ To find a function: search `FUNCTIONS.md` (function -> file, in the repo), then 
 | `js/87-maint-checklist.js` | Maintenance and program checklist | Sessions & Lessons | |
 | `js/90-behavior.js` | Behaviour plans (BIP): `renderBehaviorTab` (Log | Plan | Graphs cards, v-DY), `logBIP` (ONE count, rate = count / hours), `_bipStep` (the - / + count box, also used by ABC), charts, add / edit / delete BIP | Behaviour & Breaks | |
 | `js/92-abc-notes-report.js` | ABC (coloured A / B / C blocks, log as cards, v-DY), notes tab, report tab | Behaviour & Breaks | |
-| `js/95-admin.js` | Admin page, Staff & Access (`_asPatchUser`, `_acSave`), storage bar | People & Access | HIGH |
+| `js/95-admin.js` | Admin page (`.as-*` look, v-EQ), Staff & Access (`_asPatchUser`, `_acSave`), storage bar | People & Access | HIGH |
 | `js/97-icons.js` | The Portal's Tabler outline icons as inline SVG: `ic(name,size)` (no emoji any more on redesigned screens), `_icSetting(isShadow,size)`, `_icInit` (fills `data-ic="name"` elements such as the top bar buttons). New icon = one line in `_IC`. Look only, no data | Look & Feel | |
 | `js/99-helpers.js` | Small shared helpers: `esc`, `uid`, `modal`, `toast` ... (used by almost every file) | any (ask first) | |
 

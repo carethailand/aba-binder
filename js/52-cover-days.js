@@ -28,10 +28,10 @@ function _cvAdminHtml(){
     return '<div style="margin-bottom:14px"><div style="font-weight:700;font-size:.9rem;margin-bottom:2px">'+(d===t?'Today · ':'')+_cvFmt(d)+' <span style="font-weight:400;color:var(--muted);font-size:.78rem">'+d.slice(0,4)+'</span></div>'+items+'</div>';
   }).join('');
   return '<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Cover</h3>'
-    +'<button class="btn btn-outline btn-sm unlock-exempt" onclick="_cvReload()" title="Fetch the latest cover days">↻ Refresh</button>'
-    +'<button class="btn btn-green btn-sm unlock-exempt" onclick="_cvPickCase()">＋ Add cover</button></div>'
+    +'<button class="btn btn-outline btn-sm unlock-exempt" onclick="_cvReload()" title="Fetch the latest cover days">'+ic('refresh',14)+' Refresh</button>'
+    +'<button class="btn btn-green btn-sm unlock-exempt" onclick="_cvPickCase()">'+ic('plus',14)+' Add cover</button></div>'
     +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Planned cover from today on. A covering person can read the case from the date shown, and record on their cover days.</p>'
-    +(body||'<p style="color:var(--muted);padding:14px 0">No cover planned. Press ＋ Add cover to plan some.</p>')+'</div>';
+    +(body||'<p style="color:var(--muted);padding:14px 0">No cover planned. Press Add cover to plan some.</p>')+'</div>';
 }
 function _cvPickCase(){
   var opts='<option value="">Choose a case…</option>'+(DB.clients||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('');
@@ -68,10 +68,10 @@ function _cvHtml(){
   // already planned
   var planned={};(DB.cover||[]).filter(function(r){return r.clientId===_cv.cid&&r.date>=t;}).forEach(function(r){(planned[r.userId]=planned[r.userId]||[]).push(r);});
   var pl=Object.keys(planned).map(function(uid){var u=(DB.users||[]).find(function(x){return x.id===uid;})||{name:'Unknown'};
-    return '<div style="margin-top:6px;font-size:.82rem"><b>'+esc(u.name)+'</b>: '+planned[uid].sort(function(a,b){return a.date.localeCompare(b.date);}).map(function(r){return '<span style="display:inline-flex;align-items:center;gap:3px;background:#eef2f7;border-radius:6px;padding:2px 4px 2px 8px;margin:2px 3px 2px 0">'+_cvFmt(r.date)+'<button type="button" title="Remove this day" onclick="_cvRemove(\''+r.id+'\')" style="border:none;background:none;cursor:pointer;color:#a3392b;font-size:.9rem;line-height:1;padding:0 3px">×</button></span>';}).join('')+'</div>';}).join('');
+    return '<div style="margin-top:6px;font-size:.82rem"><b>'+esc(u.name)+'</b>: '+planned[uid].sort(function(a,b){return a.date.localeCompare(b.date);}).map(function(r){return '<span style="display:inline-flex;align-items:center;gap:3px;background:#eef2f7;border-radius:6px;padding:2px 4px 2px 8px;margin:2px 3px 2px 0">'+_cvFmt(r.date)+'<button type="button" title="Remove this day" onclick="_cvRemove(\''+r.id+'\')" style="border:none;background:none;cursor:pointer;color:#a3392b;font-size:.9rem;line-height:1;padding:0 3px">'+ic('x',12)+'</button></span>';}).join('')+'</div>';}).join('');
   return '<h3 style="margin-bottom:10px">Cover for '+esc(c.name||'this case')+'</h3>'
    +'<label style="font-size:.82rem;color:var(--muted)">Who is covering</label><select onchange="_cv.uid=this.value" style="display:block;width:100%;box-sizing:border-box;margin:3px 0 12px">'+opts+'</select>'
-   +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><button type="button" class="btn btn-outline btn-sm" onclick="_cvMonth(-1)">‹</button><div style="flex:1;text-align:center;font-weight:600;font-size:.9rem">'+mn+' '+y+'</div><button type="button" class="btn btn-outline btn-sm" onclick="_cvMonth(1)">›</button></div>'
+   +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><button type="button" class="btn btn-outline btn-sm" onclick="_cvMonth(-1)" aria-label="Previous month">'+ic('chevron-left',16)+'</button><div style="flex:1;text-align:center;font-weight:600;font-size:.9rem">'+mn+' '+y+'</div><button type="button" class="btn btn-outline btn-sm" onclick="_cvMonth(1)" aria-label="Next month">'+ic('chevron-right',16)+'</button></div>'
    +'<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">'+cells+'</div>'
    +'<div style="font-size:.82rem;margin-top:10px;color:var(--muted)">'+sum+'</div>'+fromRow
    +(pl?'<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border)"><div style="font-size:.74rem;font-weight:700;letter-spacing:.05em;color:var(--muted);text-transform:uppercase">Already planned</div>'+pl+'</div>':'')

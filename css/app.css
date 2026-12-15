@@ -844,3 +844,59 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 .lc-r.del{color:#a3392b;border-color:#e6b3aa;}
 @media (max-width:600px){.lc-pill,.lc-edit,.lc-more,.lc-star{min-height:44px;}.lc-more,.lc-star{min-width:44px;}}
 @media print{#lc-sheet{display:none!important;}.lc-ctl .btn{display:none!important;}}
+
+/* ══ Admin pages (v-EQ, redesign step B6b) ══ LOOK ONLY: same buttons, boxes and functions; staff rows get an initial badge and a tidy two-line layout */
+.as-wrap{max-width:960px;}
+.as-h{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.as-h3{display:flex;align-items:center;gap:8px;}
+.as-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;}
+.as-tabs::-webkit-scrollbar{display:none;}
+.as-tabs .tab{white-space:nowrap;flex:none;}
+.as-card{border-radius:var(--radius);}
+.as-help{font-size:.8rem;color:var(--muted);margin:0 0 10px;line-height:1.45;}
+.as-gl{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px;}
+.as-btns{display:flex;gap:8px;flex-wrap:wrap;}
+.as-btns .btn,.as-add,.as-view,.as-edit,.as-react,.as-deact{display:inline-flex;align-items:center;gap:6px;}
+.as-gh{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0 0 8px;}
+.as-row{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--border);}
+.as-row.as-former{opacity:.8;}
+.as-av{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:var(--c11-l);color:var(--c11-d);display:flex;align-items:center;justify-content:center;font-family:'Fraunces','Noto Serif Thai',Georgia,serif;font-weight:600;font-size:1.05rem;}
+.as-main{flex:1;min-width:0;}
+.as-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.as-id{flex:1;min-width:170px;}
+.as-nm{font-weight:600;line-height:1.25;overflow-wrap:anywhere;}
+.as-em{font-size:.78rem;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px;overflow-wrap:anywhere;}
+.as-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.as-role{width:150px;flex:none;font-size:.85rem;padding:6px 8px;min-height:38px;border-radius:10px;border:1.5px solid var(--border);}
+.as-deact{color:#a3392b;border-color:#e6b3aa;white-space:nowrap;min-height:38px;}
+.as-react{background:var(--sup);color:#fff;border:none;white-space:nowrap;min-height:38px;}
+.as-chip{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:700;border-radius:99px;padding:2px 9px;}
+.as-chip.ok{background:#e2f2df;color:#2f6b2c;}
+.as-chip.warn{background:#fbeecb;color:#8a6410;}
+.as-chip.old{background:#eef0f3;color:#6b7280;font-weight:600;}
+.as-up{font-size:.72rem;font-weight:700;background:#e6a71f;color:#fff;border:none;padding:3px 10px;border-radius:99px;cursor:pointer;font-family:inherit;}
+.as-cases{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.as-cl{font-size:.78rem;color:var(--muted);}
+.as-tag{font-size:.76rem;padding:3px 10px;border-radius:99px;background:var(--primary-light);color:#234b63;}
+.as-tag.cov{background:#e3f3df;color:#2f6b2c;}
+.as-tag.warn{background:#fbeecb;color:#8a6410;}
+.as-none{font-size:.78rem;color:var(--muted);}
+.as-it{font-style:italic;}
+.as-edit{font-size:.78rem;padding:3px 12px;min-height:32px;}
+.as-crow{padding:10px 0;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.as-cnm{font-weight:600;min-width:110px;}
+.as-ctx{flex:1;display:flex;gap:6px;flex-wrap:wrap;}
+.as-fsum{cursor:pointer;font-size:.9rem;padding:2px 0;}
+.as-fnote{font-size:.76rem;color:var(--muted);}
+@media (max-width:600px){
+  .as-av{width:36px;height:36px;font-size:.95rem;}
+  .as-act{width:100%;}
+  .as-role{flex:1;min-height:44px;}
+  .as-deact,.as-react,.as-add,.as-view,.as-btns .btn{min-height:44px;}
+  .as-edit{min-height:44px;padding:3px 14px;}
+  .as-up{min-height:36px;padding:3px 12px;}
+  .as-btns .btn{flex:1 1 100%;justify-content:flex-start;}
+  .as-tabs .tab{min-height:44px;}
+  #as-q{flex:1 1 100%!important;min-height:44px;}
+  .as-wrap select{min-height:44px;}
+}
