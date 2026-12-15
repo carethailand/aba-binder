@@ -97,11 +97,11 @@ function showReintroduceModal(lId){if(!requireActiveSession())return;
   });
   window._reintroData={lId:lId,pairs:masteredTargets.map(function(x){return{sdId:x.sd.id,tId:x.t.id};})};
   modal('<div style="max-height:80vh;overflow-y:auto">'
-    +'<h3 style="margin-bottom:4px">&#x1F504; Reintroduce: '+esc(lesson.name)+'</h3>'
+    +'<h3 style="margin-bottom:4px">'+ic('refresh',18)+' Reintroduce: '+esc(lesson.name)+'</h3>'
     +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Select targets to reintroduce. Lesson will move back to <strong>Acquisition</strong>. Unchecked targets stay mastered.</p>'
     +'<div style="margin-bottom:14px">'+rowsHtml+'</div>'
     +'<div style="display:flex;gap:8px">'
-    +'<button class="btn btn-primary" onclick="saveReintroduce()">&#x2713; Confirm Reintroduce</button>'
+    +'<button class="btn btn-primary" onclick="saveReintroduce()">'+ic('check',15)+' Confirm Reintroduce</button>'
     +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button>'
     +'</div></div>');
 }
@@ -285,7 +285,7 @@ function saveAddTarget(lId,sId){
 function addSDTarget(lId){
   const l=DB.lessons.find(x=>x.id===lId);
   modal('<h3 style="margin-bottom:12px">Add to: '+esc(l.name)+'</h3>'+
-  '<label>Add to SD<select id="at-sd"><option value="new">➕ New SD</option>'+l.sds.map((s,i)=>'<option value="'+s.id+'">Existing SD'+(i+1)+': '+esc(s.sd.slice(0,40))+'</option>').join('')+'</select></label>'+
+  '<label>Add to SD<select id="at-sd"><option value="new">+ New SD</option>'+l.sds.map((s,i)=>'<option value="'+s.id+'">Existing SD'+(i+1)+': '+esc(s.sd.slice(0,40))+'</option>').join('')+'</select></label>'+
   '<div id="at-new-wrap"><hr style="margin:10px 0"><label>SD text<textarea id="at-sd-t" rows="2"></textarea></label><label style="margin-top:8px">Response<textarea id="at-r-t" rows="2"></textarea></label><label style="margin-top:8px">Teaching Style<select id="at-ts"><option value="DTT">DTT — Discrete Trial Training</option><option value="NET">NET — Natural Environment Teaching</option></select></label></div>'+
   '<hr style="margin:10px 0"><label>Target name<input id="at-n" type="text"></label>'+
   '<div class="form-row" style="margin-top:8px"><div class="fg"><label>Data type<select id="at-dt" onchange="var v=this.value;document.getElementById(&quot;at-ta&quot;).style.display=v===&quot;ta&quot;?&quot;&quot;:&quot;none&quot;;document.getElementById(&quot;at-rt&quot;).style.display=v===&quot;rating&quot;?&quot;&quot;:&quot;none&quot;;var _tw2=document.getElementById(&quot;at-tr-wrap&quot;);if(_tw2)_tw2.style.display=v===&quot;tally&quot;?&quot;none&quot;:&quot;&quot;;var _tlw2=document.getElementById(&quot;at-tally&quot;);if(_tlw2)_tlw2.style.display=v===&quot;tally&quot;?&quot;&quot;:&quot;none&quot;;"><option value=\"percent\">% Correct</option><option value=\"ta\">Task Analysis</option><option value=\"rating\">Rating Scale</option><option value=\"tally\">Tally (raw count)</option><option value=\"checklist\">Program Checklist</option></select></label><div class=\"fg-sm\"><label>Trials<input id=\"at-tr\" type=\"number\" value=\"10\"></label></div></div>'+
@@ -379,8 +379,8 @@ function deleteLesson(lId){if(!requireActiveSession())return;
   if(!['supervisor','director'].includes(currentUser.role)){toast('Only supervisors can delete lessons.');return;}
   const l=DB.lessons.find(function(x){return x.id===lId;});if(!l)return;
   const n=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&(s.lessonData||[]).some(function(ld){return ld.lessonId===lId&&(ld.dtData||(ld.targets||[]).some(function(t){return t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null||t.lastTrial!=null;}));});}).length;
-  const warn=n>0?'<div style="background:#fbe0da;border:1px solid #e6b3aa;border-radius:8px;padding:10px;margin:10px 0;font-size:.82rem;color:#7a2b20"><strong>⚠ This lesson has recorded data in '+n+' session'+(n>1?'s':'')+'.</strong><br>Deleting removes the lesson and all its SDs/targets. Data already recorded stays in the database but will no longer show in graphs or the checklist.<br><br>Consider <strong>⏸ Hold</strong> or <strong>✅ Maintenance</strong> instead — those keep everything visible.</div>':'<p style="font-size:.82rem;color:var(--muted);margin:10px 0">This lesson has no recorded data. It will be permanently removed.</p>';
-  modal('<h3 style="margin-bottom:6px;color:#a3392b">🗑 Delete lesson</h3>'+
+  const warn=n>0?'<div style="background:#fbe0da;border:1px solid #e6b3aa;border-radius:8px;padding:10px;margin:10px 0;font-size:.82rem;color:#7a2b20"><strong>'+ic('alert-triangle',15)+' This lesson has recorded data in '+n+' session'+(n>1?'s':'')+'.</strong><br>Deleting removes the lesson and all its SDs/targets. Data already recorded stays in the database but will no longer show in graphs or the checklist.<br><br>Consider <strong>Hold</strong> or <strong>Maintenance</strong> instead — those keep everything visible.</div>':'<p style="font-size:.82rem;color:var(--muted);margin:10px 0">This lesson has no recorded data. It will be permanently removed.</p>';
+  modal('<h3 style="margin-bottom:6px;color:#a3392b">'+ic('trash',18)+' Delete lesson</h3>'+
     '<p style="font-size:.9rem;margin-bottom:2px"><strong>'+esc(l.name)+'</strong></p>'+warn+
     '<label style="font-weight:600;font-size:.82rem;display:block;margin-bottom:4px">Type <strong>DELETE</strong> to confirm</label>'+
     '<input id="dellsn-confirm" type="text" autocomplete="off" style="width:100%" placeholder="DELETE">'+
@@ -402,8 +402,8 @@ function deleteSD(lId,sId){if(!requireActiveSession())return;
   if((l.sds||[]).length<=1){toast('This is the only SD — delete the whole lesson instead.');return;}
   const tids=(sd.targets||[]).map(function(t){return t.id;});
   const n=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&(s.lessonData||[]).some(function(ld){return ld.lessonId===lId&&(ld.targets||[]).some(function(t){return tids.indexOf(t.targetId)>=0&&(t.pct!=null||t.count!=null||t.rating!=null||t.steps!=null||t.firstTrial!=null||t.lastTrial!=null);});});}).length;
-  const warn=n>0?'<div style="background:#fbe0da;border:1px solid #e6b3aa;border-radius:8px;padding:10px;margin:10px 0;font-size:.82rem;color:#7a2b20"><strong>⚠ This SD has recorded data in '+n+' session'+(n>1?'s':'')+'.</strong><br>Deleting removes the SD and its targets. Recorded data stays in the database but will no longer display. Consider <strong>⏸ Hold SD</strong> instead.</div>':'<p style="font-size:.82rem;color:var(--muted);margin:10px 0">This SD has no recorded data. It will be permanently removed.</p>';
-  modal('<h3 style="margin-bottom:6px;color:#a3392b">🗑 Delete SD</h3>'+
+  const warn=n>0?'<div style="background:#fbe0da;border:1px solid #e6b3aa;border-radius:8px;padding:10px;margin:10px 0;font-size:.82rem;color:#7a2b20"><strong>'+ic('alert-triangle',15)+' This SD has recorded data in '+n+' session'+(n>1?'s':'')+'.</strong><br>Deleting removes the SD and its targets. Recorded data stays in the database but will no longer display. Consider <strong>Hold SD</strong> instead.</div>':'<p style="font-size:.82rem;color:var(--muted);margin:10px 0">This SD has no recorded data. It will be permanently removed.</p>';
+  modal('<h3 style="margin-bottom:6px;color:#a3392b">'+ic('trash',18)+' Delete SD</h3>'+
     '<p style="font-size:.9rem;margin-bottom:2px"><strong>'+esc(sd.sd)+'</strong></p>'+warn+
     '<label style="font-weight:600;font-size:.82rem;display:block;margin-bottom:4px">Type <strong>DELETE</strong> to confirm</label>'+
     '<input id="delsd-confirm" type="text" autocomplete="off" style="width:100%" placeholder="DELETE">'+
@@ -427,7 +427,7 @@ function showMeetCriteria(lId,sId,tId){if(!requireActiveSession())return;
     const isCur=i===cur;
     return '<option value="'+i+'"'+(i===cur+1?' selected':'')+(isCur?' disabled':'')+'>Step '+(i+1)+': '+s+(isCur?' (current)':'')+'</option>';
   }).join('');
-  modal('<h3 style="margin-bottom:4px">🎯 Meet Criteria</h3>'+
+  modal('<h3 style="margin-bottom:4px">'+ic('target',18)+' Meet Criteria</h3>'+
     '<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Target: <strong>'+esc(t.name)+'</strong><br>Current step: <strong>Step '+(cur+1)+': '+(steps[cur]||'—')+'</strong></p>'+
     '<label style="font-weight:600;font-size:.85rem">Move to step:</label>'+
     '<select id="mc-step" style="width:100%;margin-top:6px">'+opts+'</select>'+
@@ -468,7 +468,7 @@ function editTarget(lId,sId,tId){if(!requireActiveSession())return;
     :'')+
   (['supervisor','director'].includes(currentUser.role)?'<label style="margin-top:8px">Target Notes <span style="font-weight:400;color:var(--muted);font-size:.8rem">(visible to TX)</span><textarea id="et-note" rows="3" placeholder="Specific instructions...">'+esc(t.note||'')+'</textarea></label>':'')+
   supSection+_stimEditBlock(t)+
-  '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" onclick="saveEditTarget(\''+lId+'\',\''+sId+'\',\''+tId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button>'+(['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-outline unlock-exempt" style="margin-left:auto;color:#d84a3a;border-color:#d84a3a" onclick="confirmDeleteTarget(\''+lId+'\',\''+sId+'\',\''+tId+'\')">🗑 Delete</button>':'')+'</div>');
+  '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" onclick="saveEditTarget(\''+lId+'\',\''+sId+'\',\''+tId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button>'+(['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-outline unlock-exempt" style="margin-left:auto;color:#d84a3a;border-color:#d84a3a" onclick="confirmDeleteTarget(\''+lId+'\',\''+sId+'\',\''+tId+'\')">'+ic('trash',15)+' Delete</button>':'')+'</div>');
 }
 function saveEditTarget(lId,sId,tId){if(!requireActiveSession())return;
   const l=DB.lessons.find(x=>x.id===lId),sd=l.sds.find(x=>x.id===sId),t=sd.targets.find(x=>x.id===tId);

@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -220,6 +220,9 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_isStarred` | js/85-lessons-view.js |
 | `_isStimT` | js/60-stimuli-router.js |
 | `_keepActiveHold` | js/05-housekeeping.js |
+| `_lcClose` | js/85-lessons-view.js |
+| `_lcRow` | js/85-lessons-view.js |
+| `_lcSheet` | js/85-lessons-view.js |
 | `_lesRowSig` | js/10-data-layer.js |
 | `_lessonCovUpdate` | js/80-session-entry.js |
 | `_lessonDriveHtml` | js/85-lessons-view.js |

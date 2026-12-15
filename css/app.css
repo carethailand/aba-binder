@@ -820,3 +820,27 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 @media (min-width:700px){.pk-pair.big,.pk-mk{max-width:440px;}.pk-same{margin-left:12px;}.pk-lab{justify-content:flex-start;}}
 /* the pick sheet sits in the MIDDLE of the screen on tablets and computers (on phones it stays at the bottom, within thumb reach) */
 @media (min-width:700px){.pk-pan{top:50%;bottom:auto;transform:translate(-50%,-50%);border-radius:22px;padding-bottom:22px;max-height:86vh;}}
+
+/* ══ Program Edit lesson rows (v-EP, redesign step B6a) ══ LOOK ONLY: the status pill, Edit and the "..." menu open the same functions the old buttons called */
+.lc-ctl{display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex:none;flex-wrap:wrap;justify-content:flex-end;}
+.lc-pill{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px 0 12px;border-radius:99px;border:1.5px solid;font-family:inherit;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap;}
+.lc-p-active{background:var(--primary-light);color:#234b63;border-color:var(--primary);}
+.lc-p-maint{background:#e2f2df;color:#2f6b2c;border-color:#4fa14a;}
+.lc-p-hold{background:#fbeecb;color:#8a6410;border-color:#e6a71f;}
+.lc-p-arch{background:#eef0f3;color:#4b5563;border-color:#9aa3af;}
+.lc-edit,.lc-more{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.lc-more{width:36px;padding:0;}
+.lc-star{background:none;border:none;padding:0;cursor:pointer;color:#c8cfd6;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;}
+.lc-star.on{color:#e6a71f;}
+.lc-star.on svg,.lc-starr svg{fill:currentColor;}
+.lc-starr{color:#e6a71f;display:inline-flex;padding:0 4px;}
+#lc-sheet{display:none;}
+#lc-sheet.on{display:block;position:fixed;inset:0;z-index:10000;}
+.lc-r{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;margin-top:8px;border:1.5px solid var(--border);border-radius:14px;background:#fff;font-family:inherit;text-align:left;cursor:pointer;color:var(--text);}
+.lc-rt{flex:1;display:flex;flex-direction:column;min-width:0;}
+.lc-r b{font-size:.95rem;}
+.lc-r small{color:var(--muted);font-size:.78rem;font-weight:400;}
+.lc-r.cur{background:var(--primary-light);border-color:var(--primary);cursor:default;opacity:1;}
+.lc-r.del{color:#a3392b;border-color:#e6b3aa;}
+@media (max-width:600px){.lc-pill,.lc-edit,.lc-more,.lc-star{min-height:44px;}.lc-more,.lc-star{min-width:44px;}}
+@media print{#lc-sheet{display:none!important;}.lc-ctl .btn{display:none!important;}}

@@ -10,10 +10,10 @@ function renderLessonsView(){
   const held=lessons.filter(l=>l.phase==='hold');
   const archived=lessons.filter(l=>l.phase==='archived');
   const section=(title,color,items)=>items.length?'<div style="margin-bottom:6px"><div style="font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:'+color+';margin-bottom:8px;padding:4px 0;border-bottom:2px solid currentColor">'+title+' ('+items.length+')</div>'+items.map(renderLessonCard).join('')+'</div>':'';
-  const cards=(section('📖 Active',  '#1f8ec4',active)
-              +section('✅ Maintenance','#4fa14a',maint)
-              +section('⏸ On Hold','#c98a12',held)
-              +section('🗄 Archived','#6b7280',archived))
+  const cards=(section(ic('book',14)+' Active',  '#1f8ec4',active)
+              +section(ic('circle-check',14)+' Maintenance','#4fa14a',maint)
+              +section(ic('pause',14)+' On Hold','#c98a12',held)
+              +section(ic('archive',14)+' Archived','#6b7280',archived))
               ||'<div class="empty-state">No lessons yet.</div>';
 
   return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><h2 style="flex:1">Lessons</h2>'+addBtn+'</div>'+cards+'<div id="modal-area"></div>';
@@ -26,20 +26,20 @@ function renderMasteredSection(lesson,sd,si,supView){
     const rows=mastered.map(t=>{
       const steps=t.teachingSteps||[];
       const curStep=steps.length?'Step '+((t.dtStepIndex||0)+1)+': '+(steps[t.dtStepIndex||0]||'—'):'—';
-      const editBtn='<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">✏</button>'
-        +' <button class="btn btn-xs btn-outline no-print" style="font-size:.72rem" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'in_progress\')" title="Reopen">↩</button>';
+      const editBtn='<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')" title="Edit target">'+ic('pencil',14)+'</button>'
+        +' <button class="btn btn-xs btn-outline no-print" style="font-size:.72rem" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'in_progress\')" title="Reopen">'+ic('undo',14)+'</button>';
       const chartId='lch_'+lesson.id+'_'+sd.id+'_'+t.id;
       return '<details class="mastered-target-detail" data-mdet="'+lesson.id+'|'+sd.id+'|'+t.id+'">'
         +'<summary>'
-        +'<span style="font-weight:600">✅ '+esc(t.name)+'</span>'
-        +'<span style="color:var(--muted);font-size:.74rem;margin-left:6px">'+(t.introducedDate||'—')+' → '+(t.masteredDate||'—')+'</span>'
+        +'<span style="font-weight:600">'+ic('circle-check',15)+' '+esc(t.name)+'</span>'
+        +'<span style="color:var(--muted);font-size:.74rem;margin-left:6px">'+(t.introducedDate||'—')+' '+ic('arrow-right',12)+' '+(t.masteredDate||'—')+'</span>'
         +'<span style="font-size:.74rem;background:#e2f0f7;color:#1a6f94;border-radius:4px;padding:1px 6px;margin-left:auto">'+esc(curStep)+'</span>'
         +' '+editBtn
         +'</summary>'
         +(t.dataType!=='checklist'?'<div class="chart-wrap" id="wrap_'+chartId+'" style="height:140px"><canvas id="'+chartId+'" style="height:140px"></canvas></div>':'')
         +'</details>';
     }).join('');
-    return '<div class="mastered-section"><div class="mastered-section-header">✅ Mastered ('+mastered.length+')</div>'+rows+'</div>';
+    return '<div class="mastered-section"><div class="mastered-section-header">'+ic('circle-check',15)+' Mastered ('+mastered.length+')</div>'+rows+'</div>';
   } else {
     const _lastMc={};
     DB.sessions.filter(function(s){return s.clientId===selectedClientId;}).sort(function(a,b){return b.date.localeCompare(a.date);}).forEach(function(s){
@@ -55,7 +55,7 @@ function renderMasteredSection(lesson,sd,si,supView){
       const lastBadge=last?'<span class="badge badge-'+(last.result==='+'?'green':last.result==='P'?'yellow':'red')+'" style="font-size:.7rem">'+last.result+' \u00b7 '+fmtDateShort(last.date)+'</span>':'<span class="badge badge-gray" style="font-size:.7rem">no probe yet</span>';
       return '<div class="cl-row" style="align-items:center;gap:8px"><span style="flex:1;font-weight:500">'+esc(t.name)+'</span>'+lastBadge+'<div class="cpi-group"><button class="cpi-btn plus" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">+</button><button class="cpi-btn P" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">P</button><button class="cpi-btn minus" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">\u2212</button></div></div>';
     }).join('');
-    return '<details class="mastered-drop" style="border:1px solid #cfe6c9;border-radius:8px;overflow:hidden;margin-top:8px;background:#fff"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;background:#eaf7e8;color:#2f6b2c;font-weight:600;font-size:.82rem;padding:8px 12px"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.8rem">▶</span>✅ Mastered ('+mastered.length+') <span style="font-weight:400;color:#3f8f3b;font-size:.72rem">— maintenance probe</span></summary><div style="padding:4px 4px 6px">'+rows+'</div></details>';
+    return '<details class="mastered-drop" style="border:1px solid #cfe6c9;border-radius:8px;overflow:hidden;margin-top:8px;background:#fff"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;background:#eaf7e8;color:#2f6b2c;font-weight:600;font-size:.82rem;padding:8px 12px"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.8rem">▶</span>'+ic('circle-check',15)+' Mastered ('+mastered.length+') <span style="font-weight:400;color:#3f8f3b;font-size:.72rem">— maintenance probe</span></summary><div style="padding:4px 4px 6px">'+rows+'</div></details>';
   }
 }
 
@@ -64,22 +64,22 @@ function renderHoldSection(lesson,sd,supView){
   if(!held.length)return '';
   if(supView){
     const rows=held.map(t=>{
-      const eb='<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">✏</button>'
-        +' <button class="btn btn-xs btn-outline no-print" style="font-size:.72rem" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'in_progress\')" title="Resume">▶ Resume</button>';
+      const eb='<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')" title="Edit target">'+ic('pencil',14)+'</button>'
+        +' <button class="btn btn-xs btn-outline no-print" style="font-size:.72rem" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'in_progress\')" title="Resume">'+ic('player-play',14)+' Resume</button>';
       return '<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #e6e9ee;font-size:.8rem">'
-        +'<span style="flex:1;font-weight:600">⏸ '+esc(t.name)+'</span>'
+        +'<span style="flex:1;font-weight:600">'+ic('pause',15)+' '+esc(t.name)+'</span>'
         +'<span style="color:var(--muted);font-size:.74rem">'+(t.introducedDate||'—')+'</span>'
         +' '+eb+'</div>';
     }).join('');
     return '<div class="mastered-section" style="border-color:#f0d98f;margin-top:8px">'
-      +'<div class="mastered-section-header" style="background:#fdf6e3;color:#8a6410">⏸ On Hold ('+held.length+')</div>'
+      +'<div class="mastered-section-header" style="background:#fdf6e3;color:#8a6410">'+ic('pause',15)+' On Hold ('+held.length+')</div>'
       +rows+'</div>';
   } else {
     const rows=held.map(t=>{
       return '<tr><td><strong>'+esc(t.name)+'</strong></td><td style="color:var(--muted)">'+(t.introducedDate||'—')+'</td></tr>';
     }).join('');
     return '<div class="mastered-section" style="border-color:#f0d98f;margin-top:8px">'
-      +'<div class="mastered-section-header" style="background:#fdf6e3;color:#8a6410">⏸ On Hold ('+held.length+')</div>'
+      +'<div class="mastered-section-header" style="background:#fdf6e3;color:#8a6410">'+ic('pause',15)+' On Hold ('+held.length+')</div>'
       +'<table class="mastered-table"><thead><tr><th>Target</th><th>Introduced</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   }
 }
@@ -88,8 +88,8 @@ function renderLessonCard(lesson){
   const phase=lesson.phase;
   const _lflag=lesson.sds.some(function(sd){return sd.targets.some(function(t){return t.status==='flagged';});});
   const _lstar=_isStarred(lesson.id);const _canStar=['supervisor','director'].includes(currentUser.role);
-  const _starBtn=_canStar?('<button class="btn btn-xs no-print unlock-exempt" title="'+(_lstar?'Remove priority':'Mark as priority for TX')+'" style="background:none;border:none;font-size:1.15rem;line-height:1;cursor:pointer;padding:0 2px;color:'+(_lstar?'#e6a71f':'#c8cfd6')+'" onclick="event.stopPropagation();toggleStarLesson(\''+lesson.id+'\')">'+(_lstar?'★':'☆')+'</button>'):(_lstar?'<span style="font-size:1.1rem;color:#e6a71f;padding:0 2px">★</span>':'');
-  const phaseBannerHtml='<div class="phase-banner phase-'+phase+'">'+(phase==='acquisition'?'📖 ACQUISITION':phase==='dt'?'🔀 DT — '+(lesson.dtType||'').toUpperCase()+(lesson.dtStepIndex!=null?' | Step '+((lesson.dtStepIndex||0)+1)+': '+((lesson.dtType==='successive'?DT_SUCCESSIVE:DT_SIMULTANEOUS)[lesson.dtStepIndex||0]||''):''):phase==='archived'?'🗄 ARCHIVED':'✅ MAINTENANCE — '+esc(lesson.maintenanceSchedule||''))+'</div>';
+  const _starBtn=_canStar?('<button type="button" class="lc-star no-print unlock-exempt'+(_lstar?' on':'')+'" title="'+(_lstar?'Remove priority':'Mark as priority for TX')+'" aria-label="Priority" onclick="event.stopPropagation();toggleStarLesson(\''+lesson.id+'\')">'+ic('star',20)+'</button>'):(_lstar?'<span class="lc-starr">'+ic('star',18)+'</span>':'');
+  const phaseBannerHtml='<div class="phase-banner phase-'+phase+'">'+(phase==='acquisition'?ic('book',16)+' ACQUISITION':phase==='dt'?ic('repeat',16)+' DT — '+(lesson.dtType||'').toUpperCase()+(lesson.dtStepIndex!=null?' | Step '+((lesson.dtStepIndex||0)+1)+': '+((lesson.dtType==='successive'?DT_SUCCESSIVE:DT_SIMULTANEOUS)[lesson.dtStepIndex||0]||''):''):phase==='archived'?ic('archive',16)+' ARCHIVED':ic('circle-check',16)+' MAINTENANCE — '+esc(lesson.maintenanceSchedule||''))+'</div>';
   const supNotesHtml=_noteFeed((lesson.supNotes||[]).map(function(n,ni){return {n:n,i:ni,btns:_noteBtns('lsn',n,{lid:lesson.id,idx:ni})};}));
 
 
@@ -97,29 +97,29 @@ function renderLessonCard(lesson){
     const tHtml=sd.targets.filter(t=>t.status!=='mastered'&&t.status!=='on_hold').map(t=>{
       const isFlagged=t.status==='flagged';
       const chartId='lch_'+lesson.id+'_'+sd.id+'_'+t.id;
-      const confirmBtns=isFlagged?(['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-green btn-xs no-print unlock-exempt" onclick="confirmMastery(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">✓ Mastered</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="rejectMastery(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">Keep active</button>':'<span style=\"font-size:.8rem;color:#c98a12\">⚑ Awaiting supervisor review</span>'):'';
+      const confirmBtns=isFlagged?(['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-green btn-xs no-print unlock-exempt" onclick="confirmMastery(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">'+ic('check',14)+' Mastered</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="rejectMastery(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">Keep active</button>':'<span style=\"font-size:.8rem;color:#c98a12\">'+ic('flag',14)+' Awaiting supervisor review</span>'):'';
       const isTHold=t.status==='on_hold';
       const isTMast=t.status==='mastered';
       const editBtn=!['supervisor','director'].includes(currentUser.role)?''
-        :'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">✏</button>'
-        +(!isTMast&&!isTHold&&(t.teachingSteps&&t.teachingSteps.length)?'<button class="btn btn-xs no-print unlock-exempt" style="padding:2px 7px;background:#e2f0f7;color:#234b63;border:1px solid #93c5fd" onclick="showMeetCriteria(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">🎯 Meet Criteria</button>':'')
+        :'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="editTarget(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')" title="Edit target">'+ic('pencil',14)+'</button>'
+        +(!isTMast&&!isTHold&&(t.teachingSteps&&t.teachingSteps.length)?'<button class="btn btn-xs no-print unlock-exempt" style="padding:2px 7px;background:#e2f0f7;color:#234b63;border:1px solid #93c5fd" onclick="showMeetCriteria(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')">'+ic('target',14)+' Meet Criteria</button>':'')
         +(['supervisor','director'].includes(currentUser.role)&&!isTMast&&!isTHold
-          ?'<button class="btn btn-xs btn-green no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'mastered\')" title="Mark mastered">✓ Mastered</button>'
-          :(['supervisor','director'].includes(currentUser.role)&&isTMast?'<button class="btn btn-xs btn-outline no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'in_progress\')" title="Un-master">↩ Reopen</button>':'')
+          ?'<button class="btn btn-xs btn-green no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',\'mastered\')" title="Mark mastered">'+ic('check',14)+' Mastered</button>'
+          :(['supervisor','director'].includes(currentUser.role)&&isTMast?'<button class="btn btn-xs btn-outline no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'in_progress\')" title="Un-master">'+ic('undo',14)+' Reopen</button>':'')
         )
         +(isTHold
-          ?'<button class="btn btn-xs btn-outline no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'in_progress\')" title="Resume">▶ Resume</button>'
-          :(!isTMast?'<button class="btn btn-xs no-print" style="padding:2px 7px;background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'on_hold\')" title="Put on hold">⏸ Hold</button>':'')
+          ?'<button class="btn btn-xs btn-outline no-print" style="padding:2px 7px" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'in_progress\')" title="Resume">'+ic('player-play',14)+' Resume</button>'
+          :(!isTMast?'<button class="btn btn-xs no-print" style="padding:2px 7px;background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="setTargetStatus(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\',' + '\'on_hold\')" title="Put on hold">'+ic('pause',14)+' Hold</button>':'')
         );
       let chainInfo='';
       if(t.dataType==='ta'){
         const _cm=t.chainingMode||'total';
-        const _cmLabel=_cm==='forward'?'⬇ Forward':_cm==='backward'?'⬆ Backward':'↔ Total Task';
+        const _cmLabel=_cm==='forward'?ic('arrow-down',14)+' Forward':_cm==='backward'?ic('arrow-up',14)+' Backward':ic('arrows-horizontal',14)+' Total Task';
         let _chainHeader='<span style="font-size:.77rem;background:#fbeecb;color:#8a6410;padding:2px 8px;border-radius:4px;font-weight:600">'+_cmLabel+'</span>';
         if(_cm!=='total'){
           const ci=getCurrentStepIndex(t);
           const mCount=t.taSteps.filter((_,i)=>isStepMastered(t,i)).length;
-          _chainHeader+=' <span style="font-size:.77rem;color:var(--muted)">📍 Step '+(ci+1)+'/'+t.taSteps.length+' &nbsp;|&nbsp; ✓ '+mCount+' mastered</span>';
+          _chainHeader+=' <span style="font-size:.77rem;color:var(--muted)">'+ic('pin',14)+' Step '+(ci+1)+'/'+t.taSteps.length+' &nbsp;|&nbsp; '+ic('check',13)+' '+mCount+' mastered</span>';
         }
         // Per-step history table — last 3 sessions oldest→newest
         const _taSess=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>a.date.localeCompare(b.date));
@@ -150,7 +150,7 @@ function renderLessonCard(lesson){
             }).join('');
             const stepBg=isMast?'#f0faed':'';
             const stepCol=isMast?'#4fa14a':'inherit';
-            return'<tr style="background:'+stepBg+'"><td style="font-size:.75rem;padding:2px 8px;color:'+stepCol+'">'+(isMast?'✓ ':''+(si+1)+'. ')+esc(step)+'</td>'+_cols+'</tr>';
+            return'<tr style="background:'+stepBg+'"><td style="font-size:.75rem;padding:2px 8px;color:'+stepCol+'">'+(isMast?ic('check',12)+' ':''+(si+1)+'. ')+esc(step)+'</td>'+_cols+'</tr>';
           }).join('');
           _stepTable='<div style="margin-top:6px;margin-bottom:8px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:6px;overflow:hidden"><thead><tr style="background:#f5f6f8"><th style="text-align:left;font-size:.72rem;padding:3px 8px;color:var(--muted)">Step</th>'+_hdrCols+'</tr></thead><tbody>'+_rows+'</tbody></table></div>';
         }
@@ -159,7 +159,7 @@ function renderLessonCard(lesson){
       let ratingInfo='';
       if(t.dataType==='tally'&&t.tallyGoal){ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Goal: '+t.tallyGoal+(t.tallyPeriod?' per '+t.tallyPeriod+' min':'')+'</p>';}
       if(t.dataType==='rating'&&t.ratingScale){ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Scale: '+Object.entries(t.ratingScale.labels).map(([k,v])=>k+'='+v).join(' · ')+'</p>';}
-      return '<div class="target-block" style="margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><span style="flex:1;min-width:170px;font-weight:600;font-size:.87rem">'+esc(t.name)+'</span><span class="badge badge-'+(t.dataType==='ta'?'green':t.dataType==='rating'?'purple':t.dataType==='tally'?'orange':'blue')+'">'+dtLabel(t.dataType)+'</span>'+(t.teachingSteps&&t.teachingSteps.length?'<span class="badge" style="background:#e2f0f7;color:#1a6f94;font-size:.72rem" title="Current teaching step">📍 Step '+((t.dtStepIndex||0)+1)+': '+(t.teachingSteps[t.dtStepIndex||0]||'')+'</span>':'')+'<span class="target-status status-'+t.status+'">'+t.status.replace(/_/g,' ')+'</span>'+editBtn+'</div>'+chainInfo+ratingInfo+(t.note?'<div style="background:#fdf6e3;border-left:3px solid #e6a71f;padding:5px 10px;font-size:.8rem;color:#8a6410;border-radius:0 4px 4px 0;margin-bottom:6px">📌 '+esc(t.note)+'</div>':'')+(isFlagged?'<div class="mastery-flag">⚑ <strong>Criteria met!</strong> '+confirmBtns+'</div>':'')+(t.introducedDate?'<p style="font-size:.75rem;color:var(--muted)">Introduced: '+fmtDateShort(t.introducedDate)+(t.masteredDate?' | Mastered: '+fmtDateShort(t.masteredDate):'')+'</p>':'')+_ftStrip(lesson,t,t.firstTrialData||[],'Data recorded',sd)
+      return '<div class="target-block" style="margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><span style="flex:1;min-width:170px;font-weight:600;font-size:.87rem">'+esc(t.name)+'</span><span class="badge badge-'+(t.dataType==='ta'?'green':t.dataType==='rating'?'purple':t.dataType==='tally'?'orange':'blue')+'">'+dtLabel(t.dataType)+'</span>'+(t.teachingSteps&&t.teachingSteps.length?'<span class="badge" style="background:#e2f0f7;color:#1a6f94;font-size:.72rem" title="Current teaching step">'+ic('pin',13)+' Step '+((t.dtStepIndex||0)+1)+': '+(t.teachingSteps[t.dtStepIndex||0]||'')+'</span>':'')+'<span class="target-status status-'+t.status+'">'+t.status.replace(/_/g,' ')+'</span>'+editBtn+'</div>'+chainInfo+ratingInfo+(t.note?'<div style="background:#fdf6e3;border-left:3px solid #e6a71f;padding:5px 10px;font-size:.8rem;color:#8a6410;border-radius:0 4px 4px 0;margin-bottom:6px">'+ic('pin',14)+' '+esc(t.note)+'</div>':'')+(isFlagged?'<div class="mastery-flag">'+ic('flag',14)+' <strong>Criteria met!</strong> '+confirmBtns+'</div>':'')+(t.introducedDate?'<p style="font-size:.75rem;color:var(--muted)">Introduced: '+fmtDateShort(t.introducedDate)+(t.masteredDate?' | Mastered: '+fmtDateShort(t.masteredDate):'')+'</p>':'')+_ftStrip(lesson,t,t.firstTrialData||[],'Data recorded',sd)
       +(t.dataType!=='checklist'?'<div class="chart-wrap" id="wrap_lch_'+lesson.id+'_'+sd.id+'_'+t.id+'" style="height:140px"><canvas id="'+chartId+'" style="height:140px"></canvas></div>':'')+'</div>';
     }).join('');
     const mastHtml=renderMasteredSection(lesson,sd,si,true);
@@ -173,7 +173,7 @@ function renderLessonCard(lesson){
     if(_isSup)sdNotesHtml+=_noteAddBox('sdnadd_'+sd.id,'Add SD note for TX…','onclick="addSDNote(\''+lesson.id+'\',\''+sd.id+'\')"');
     if(_sdNotes.length)sdNotesHtml+=_noteFeed(_sdNotes.map(function(n,ni){return {n:n,i:ni,btns:_noteBtns('sd',n,{lid:lesson.id,sid:sd.id,idx:ni})};}),{tone:'sd'});
     if(sdNotesHtml)sdNotesHtml='<div style="margin-bottom:10px">'+sdNotesHtml+'</div>';
-    return '<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdStyleBadge+(_sdFlag?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'')+(_isSup?'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();editSD(\''+lesson.id+'\',\''+sd.id+'\')">✏ SD</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();markSDChange(\''+lesson.id+'\',\''+sd.id+'\')" title="Mark a plan change on the graph">✎ Change</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();addTarget(\''+lesson.id+'\',\''+sd.id+'\')">+ Target</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'on_hold\')" title="Put all targets on hold">\u23F8 Hold SD</button> <button class="btn btn-xs btn-green no-print unlock-exempt" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'mastered\')" title="Mark all targets mastered">\u2713 Master SD</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbe0da;color:#a3392b;border:1px solid #e6b3aa" onclick="event.stopPropagation();deleteSD(\''+lesson.id+'\',\''+sd.id+'\')" title="Delete this SD">🗑</button>':'')+' </summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+sdNotesHtml+tHtml+holdHtml+mastHtml+'</div></details>';
+    return '<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdStyleBadge+(_sdFlag?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'')+(_isSup?'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();editSD(\''+lesson.id+'\',\''+sd.id+'\')">'+ic('pencil',13)+' SD</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();markSDChange(\''+lesson.id+'\',\''+sd.id+'\')" title="Mark a plan change on the graph">'+ic('chart-line',13)+' Change</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();addTarget(\''+lesson.id+'\',\''+sd.id+'\')">+ Target</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'on_hold\')" title="Put all targets on hold">'+ic('pause',13)+' Hold SD</button> <button class="btn btn-xs btn-green no-print unlock-exempt" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'mastered\')" title="Mark all targets mastered">'+ic('check',13)+' Master SD</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbe0da;color:#a3392b;border:1px solid #e6b3aa" onclick="event.stopPropagation();deleteSD(\''+lesson.id+'\',\''+sd.id+'\')" title="Delete this SD">'+ic('trash',14)+'</button>':'')+' </summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+sdNotesHtml+tHtml+holdHtml+mastHtml+'</div></details>';
   }).join('');
 
   // Status buttons (supervisor only)
@@ -181,18 +181,42 @@ function renderLessonCard(lesson){
   const isMaint=phase==='maintenance';
   const isHold=phase==='hold';
   const isArchived=phase==='archived';
-  const statusBtns=['supervisor','director'].includes(currentUser.role)
-    ?'<button class="status-btn '+(isActive?'active-btn':'inactive')+'" onclick="event.stopPropagation();setLessonStatus(\''+lesson.id+'\',\'active\')" title="Show in Session tab">📖 Introduced</button>'
-     +'<button class="status-btn '+(isMaint?'maint-btn':'inactive')+'" onclick="event.stopPropagation();setLessonStatus(\''+lesson.id+'\',\'maintenance\')" title="Move to Maintenance">✅ Maintenance</button>'
-     +'<button class="status-btn '+(isHold?'hold-btn':'inactive')+'" onclick="event.stopPropagation();setLessonStatus(\''+lesson.id+'\',\'hold\')" title="Pause this lesson">⏸ Hold</button>'
-     +'<button class="status-btn '+(isArchived?'arch-btn':'inactive')+'" onclick="event.stopPropagation();setLessonStatus(\''+lesson.id+'\',\'archived\')" title="Retire — mastered, no more data">🗄 Archived</button>'
-     :'<span class="badge badge-'+(isActive?'blue':isMaint?'green':isArchived?'gray':'yellow')+'">'+(isActive?'Active':isMaint?'Maintenance':isArchived?'Archived':'On Hold')+'</span>';
+  const _isSupR=['supervisor','director'].includes(currentUser.role);
+  const _phKey=isMaint?'maint':isHold?'hold':isArchived?'arch':'active';
+  const _phLab={active:'Introduced',maint:'Maintenance',hold:'Hold',arch:'Archived'}[_phKey];
+  const _phIc={active:'book',maint:'circle-check',hold:'pause',arch:'archive'}[_phKey];
+  const statusBtns=_isSupR
+    ?'<button type="button" class="lc-pill lc-p-'+_phKey+' no-print" onclick="event.stopPropagation();_lcSheet(\''+lesson.id+'\',\'status\')" title="Change status" aria-label="Status: '+_phLab+'. Tap to change">'+ic(_phIc,15)+'<span>'+_phLab+'</span>'+ic('chevron-down',14)+'</button>'
+     +'<span class="print-only badge badge-gray">'+_phLab+'</span>'
+    :'<span class="badge badge-'+(isActive?'blue':isMaint?'green':isArchived?'gray':'yellow')+'">'+(isActive?'Active':isMaint?'Maintenance':isArchived?'Archived':'On Hold')+'</span>';
+  const supBtns=_isSupR?'<button type="button" class="btn btn-outline btn-sm lc-edit no-print" onclick="event.stopPropagation();editLesson(\''+lesson.id+'\')">'+ic('pencil',15)+' Edit</button><button type="button" class="btn btn-outline btn-sm lc-more no-print" onclick="event.stopPropagation();_lcSheet(\''+lesson.id+'\',\'more\')" title="More" aria-label="More">'+ic('dots',18)+'</button>':'';
+  return '<details class="lesson-card" data-lid="'+lesson.id+'" style="margin-bottom:12px'+(isHold?';opacity:.6':'')+'"><summary style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;list-style:none;user-select:none"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.85rem">▶</span>'+_starBtn+'<h3 style="flex:1;min-width:140px">'+esc(lesson.name)+'</h3>'+(_lflag?'<span class="badge badge-yellow" title="A target here met criteria — awaiting review">M</span>':'')+(['supervisor','director'].includes(currentUser.role)?'':('<span class="badge badge-gray">'+lesson.teachingStyle+'</span>'))+'<span class="lc-ctl">'+statusBtns+supBtns+'</span>'+'</summary><div class="lesson-body" style="padding:12px 14px">'+phaseBannerHtml+(lesson.purpose?'<p style="font-size:.82rem;color:var(--muted);font-style:italic;margin-bottom:8px">'+esc(lesson.purpose)+'</p>':'')+_lessonDriveHtml(lesson)+'<div class="section-title">General Notes</div>'+(['supervisor','director'].includes(currentUser.role)?_noteAddBox('lnadd_'+lesson.id,'Update, change in procedure…','onclick="addLessonNoteBox(\''+lesson.id+'\')"'):'')+supNotesHtml+'<hr>'+sdsHtml+'</div></details>';
+}
 
-  const _reintroBtn=isMaint&&['supervisor','director'].includes(currentUser.role)
-    ?'<button class="btn btn-sm no-print" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e;font-weight:600" onclick="event.stopPropagation();showReintroduceModal(\''+lesson.id+'\')">&#x1F504; Reintroduce</button> '
-    :'';
-  const supBtns=['supervisor','director'].includes(currentUser.role)?_reintroBtn+'<button class="btn btn-outline btn-sm no-print" onclick="editLesson(\''+lesson.id+'\')">&#x270F; Edit</button> <button class="btn btn-outline btn-sm no-print" onclick="addNewSD(\''+lesson.id+'\')">'+'+ SD</button> <button class="btn btn-sm no-print" style="color:#a3392b;border:1px solid #e6b3aa;background:#fff" onclick="deleteLesson(\''+lesson.id+'\')" title="Delete lesson">🗑 Delete</button>':'';
-  return '<details class="lesson-card" data-lid="'+lesson.id+'" style="margin-bottom:12px'+(isHold?';opacity:.6':'')+'"><summary style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;list-style:none;user-select:none"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:.85rem">▶</span>'+_starBtn+'<h3 style="flex:1;min-width:140px">'+esc(lesson.name)+'</h3>'+(_lflag?'<span class="badge badge-yellow" title="A target here met criteria — awaiting review">M</span>':'')+(['supervisor','director'].includes(currentUser.role)?'':('<span class="badge badge-gray">'+lesson.teachingStyle+'</span>'))+statusBtns+supBtns+'</summary><div class="lesson-body" style="padding:12px 14px">'+phaseBannerHtml+(lesson.purpose?'<p style="font-size:.82rem;color:var(--muted);font-style:italic;margin-bottom:8px">'+esc(lesson.purpose)+'</p>':'')+_lessonDriveHtml(lesson)+'<div class="section-title">General Notes</div>'+(['supervisor','director'].includes(currentUser.role)?_noteAddBox('lnadd_'+lesson.id,'Update, change in procedure…','onclick="addLessonNoteBox(\''+lesson.id+'\')"'):'')+supNotesHtml+'<hr>'+sdsHtml+'</div></details>';
+/* ══ Program Edit lesson row: status pill + "..." menu (v-EP, redesign step B6a) ══
+   LOOK ONLY. The pill and the menu only OPEN a list; each row calls the same function the old button called
+   (setLessonStatus, showReintroduceModal, addNewSD, deleteLesson), which still check requireActiveSession and ask before deleting.
+   The sheet lives outside the page (#lc-sheet, like #pk-sheet) and is closed BEFORE the function runs. Nothing here saves. */
+function _lcClose(){var h=document.getElementById('lc-sheet');if(h){h.className='unlock-exempt';h.innerHTML='';}}
+function _lcRow(icn,lab,sub,js,cls){return '<button type="button" class="lc-r'+(cls?' '+cls:'')+'"'+(js?' onclick="'+js+'"':' disabled')+'>'+ic(icn,20)+'<span class="lc-rt"><b>'+lab+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span>'+(cls==='cur'?ic('check',18):'')+'</button>';}
+function _lcSheet(lid,kind){
+  if(!['supervisor','director'].includes(currentUser.role))return;
+  var l=DB.lessons.find(function(x){return x.id===lid;});if(!l)return;
+  var host=document.getElementById('lc-sheet');
+  if(!host){host=document.createElement('div');host.id='lc-sheet';document.body.appendChild(host);}
+  var cur=l.phase==='maintenance'?'maintenance':l.phase==='hold'?'hold':l.phase==='archived'?'archived':'active';
+  var go=function(fn){return "_lcClose();"+fn+"('"+lid+"'";};
+  var st=function(key,icn,lab,sub){var on=cur===key;return _lcRow(icn,lab,sub,on?'':go('setLessonStatus')+",'"+key+"')",on?'cur':'');};
+  var body,sl;
+  if(kind==='status'){
+    sl='Change status';
+    body=st('active','book','Introduced','Shows in the Session tab')+st('maintenance','circle-check','Maintenance','Moves to Maintenance')+st('hold','pause','Hold','Pause this lesson')+st('archived','archive','Archived','Retire: mastered, no more data');
+  }else{
+    sl='More';
+    body=(cur==='maintenance'?_lcRow('refresh','Reintroduce','Back to teaching',go('showReintroduceModal')+')'):'')+_lcRow('plus','+ SD','Add a new SD to this lesson',go('addNewSD')+')')+_lcRow('trash','Delete lesson','Asks you to confirm first',go('deleteLesson')+')','del');
+  }
+  host.className='unlock-exempt on';
+  host.innerHTML='<div class="pk-bk" onclick="_lcClose()"></div><div class="pk-pan" role="dialog" aria-label="'+esc(l.name)+'"><div class="pk-pt"><span>'+esc(l.name)+'</span><button type="button" class="pk-x" onclick="_lcClose()" aria-label="Close">'+ic('x',18)+'</button></div><div class="pk-sl">'+sl+'</div>'+body+'</div>';
 }
 
 function _lessonDriveHtml(lesson){
@@ -200,8 +224,8 @@ function _lessonDriveHtml(lesson){
   var url=(c.driveLinks||{})[lesson.id]||'';
   var isSup=['supervisor','director'].includes(currentUser.role);
   if(!url&&!isSup)return '';
-  var link=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:#1f8ec4;text-decoration:none;font-size:.8rem;white-space:nowrap">📎 Stimuli folder ↗</a>':'<span style="font-size:.78rem;color:var(--muted)">No stimuli link</span>';
-  var edit=isSup?' <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="setLessonDrive(\''+lesson.id+'\')">'+(url?'✏':'+ Link')+'</button>':'';
+  var link=url?'<a href="'+esc(url)+'" target="_blank" rel="noopener" style="color:#1f8ec4;text-decoration:none;font-size:.8rem;white-space:nowrap">'+ic('paperclip',14)+' Stimuli folder</a>':'<span style="font-size:.78rem;color:var(--muted)">No stimuli link</span>';
+  var edit=isSup?' <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="setLessonDrive(\''+lesson.id+'\')">'+(url?ic('pencil',14):'+ Link')+'</button>':'';
   return '<div style="margin:0 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+link+edit+'</div>';
 }
 function setLessonDrive(lid){
@@ -395,10 +419,10 @@ function _behaviorNotesCard(){
 function renderHeldLessonReadOnly(lesson){
   var body='';
   _orderedSDs(lesson.sds).forEach(function(_p){var sd=_p[0],si=_p[1];
-    var tg=sd.targets.map(function(t){return '<div style="font-size:.8rem;margin:2px 0"><span class="target-status status-'+t.status+'" style="font-size:.7rem">'+t.status.replace(/_/g,' ')+'</span> '+esc(t.name)+(t.note?' <span style="color:#8a6410">— 📌 '+esc(t.note)+'</span>':'')+'</div>';}).join('');
+    var tg=sd.targets.map(function(t){return '<div style="font-size:.8rem;margin:2px 0"><span class="target-status status-'+t.status+'" style="font-size:.7rem">'+t.status.replace(/_/g,' ')+'</span> '+esc(t.name)+(t.note?' <span style="color:#8a6410">— '+ic('pin',13)+' '+esc(t.note)+'</span>':'')+'</div>';}).join('');
     body+='<div style="margin-bottom:8px"><div style="font-weight:600;font-size:.83rem;color:#234b63">SD'+(si+1)+': '+esc(sd.sd)+'</div><div style="font-size:.8rem;color:#374151;margin:2px 0"><strong>R:</strong> '+esc(sd.response)+'</div>'+tg+'</div>';
   });
-  return '<details class="lesson-card" style="margin-bottom:8px;opacity:.9"><summary style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 13px;list-style:none"><span style="font-size:1rem">▶</span><h3 style="flex:1;margin:0;font-size:1rem">'+esc(lesson.name)+'</h3><span class="badge" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e">⏸ ON HOLD</span></summary><div style="padding:10px 14px"><p style="font-size:.78rem;color:var(--muted);margin-bottom:8px">Paused — review only, no data recorded.</p>'+_lessonDriveHtml(lesson)+body+'</div></details>';
+  return '<details class="lesson-card" style="margin-bottom:8px;opacity:.9"><summary style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 13px;list-style:none"><span style="font-size:1rem">▶</span><h3 style="flex:1;margin:0;font-size:1rem">'+esc(lesson.name)+'</h3><span class="badge" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e">'+ic('pause',14)+' ON HOLD</span></summary><div style="padding:10px 14px"><p style="font-size:.78rem;color:var(--muted);margin-bottom:8px">Paused — review only, no data recorded.</p>'+_lessonDriveHtml(lesson)+body+'</div></details>';
 }
 function fmtDateShort(d){
   // d = 'YYYY-MM-DD' → '06.06.26'
@@ -442,7 +466,7 @@ function drawLessonChart(lesson,sd,target){
   const labels=[],vals=[],sessionDates=[];
   sessions.forEach(s=>{s.lessonData&&s.lessonData.forEach(ld=>{if(ld.lessonId!==lesson.id)return;ld.targets&&ld.targets.forEach(t=>{if(t.targetId!==target.id)return;if(t.na)return;
 const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(target.dataType==='tally'?t.count/(s.sessTime||4):t.count):null));if(v!=null){labels.push(fmtDateShort(s.date)+'\n'+(s.txName||'').split(' ')[0]);sessionDates.push(s.date);vals.push(target.dataType==='rating'?t.rating:v);}});});});
-  if(!labels.length){if(wrapEl)wrapEl.innerHTML='<p style="font-size:.78rem;color:var(--muted);padding:8px 0">📊 No session data yet for this target.</p>';return;}
+  if(!labels.length){if(wrapEl)wrapEl.innerHTML='<p style="font-size:.78rem;color:var(--muted);padding:8px 0">'+ic('chart-line',14)+' No session data yet for this target.</p>';return;}
   if(wrapEl)wrapEl.style.border='1px solid #1f8ec4';
   const isRating=target.dataType==='rating';
   const isTally=target.dataType==='tally';
