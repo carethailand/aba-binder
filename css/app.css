@@ -23,7 +23,7 @@ h1,h2,h3{font-family:'Fraunces','Noto Serif Thai',Georgia,serif;font-weight:500;
 .tab{padding:8px 18px;border:none;background:none;cursor:pointer;font-size:.9rem;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;}
 .tab.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;}
 /* Computer: all tabs on one line (narrow laptops get a more compact size; scrolls only as a last resort) */
-@media (min-width:1025px){.tabs{flex-wrap:nowrap;overflow-x:auto;gap:0;}.tab{flex:0 0 auto;white-space:nowrap;padding:8px 6px;font-size:.76rem;gap:4px;}.tab .ico{width:15px;height:15px;}}
+@media (min-width:1025px){.tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-bottom:2px;gap:0;}.tab{flex:0 0 auto;white-space:nowrap;padding:8px 6px;font-size:.76rem;gap:4px;}.tab .ico{width:15px;height:15px;}}
 @media (min-width:1200px){.tab{padding:8px 7px;font-size:.82rem;}}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px;}
 .card h2{font-size:1.05rem;font-weight:500;margin-bottom:14px;}
@@ -121,6 +121,19 @@ details.sd-block[open]>summary .det-arrow{transform:rotate(90deg);}
 .chw-in{position:relative;height:100%;max-width:8000px}
 .rf-scroll{max-height:190px;overflow-y:auto;overscroll-behavior:contain} /* v-ES reinforcer list: shorter box, scroll for the rest */
 @media print{.rf-scroll{max-height:none;overflow:visible}}
+/* v-ET Case Info medicine rows: name, dose, time, started, remove. Phone: name on its own line, "Started" label shown */
+.med-row{display:grid;grid-template-columns:1.4fr .8fr .9fr 1fr auto;gap:6px;margin-bottom:6px;align-items:center}
+.med-row.med-head{font-size:.7rem;color:var(--muted);margin:6px 0}
+.med-sw{display:block;margin:0}.med-sw .med-sl{display:none}.med-sw input{width:100%}
+@media (max-width:640px){
+  .med-row{grid-template-columns:1fr 1fr auto;padding-bottom:6px;border-bottom:1px solid #eef1f4}
+  .med-row .med-name{grid-column:1/3}
+  .med-row>button{grid-column:3;grid-row:1}
+  .med-row .med-sw{grid-column:1/3;display:flex;align-items:center;gap:6px}
+  .med-sw .med-sl{display:inline;font-size:.75rem;color:var(--muted);white-space:nowrap}
+  .med-row.med-head{display:none}
+}
+.rf-edit{display:flex;gap:4px;flex-shrink:0}
 .abc-mo{border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:#fff;overflow:hidden} /* v-ES ABC month cards */
 .abc-mo>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:.92rem}
 .abc-mo>summary::-webkit-details-marker{display:none}

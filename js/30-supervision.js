@@ -157,11 +157,16 @@ async function finishSupervision(){
   if(newNotes.length)changes.push({section:'Client Notes',items:newNotes.map(n=>({label:n.date+' ('+n.authorName+')',value:n.text}))});
 
   // ── Reinforcers ──
-  const newR=(c.reinforcers||[]).filter(r=>!snap.reinforcers.find(o=>o.name===r.name));
-  const delR=snap.reinforcers.filter(r=>!(c.reinforcers||[]).find(o=>o.name===r.name));
+  // v-ET: old reinforcers may be plain text; compare by name either way (_rfO). Edited during the visit (same name, new type or notes) = Changed; renamed = Added + Removed
+  const _rfO=r=>typeof r==='string'?{name:r}:(r||{});
+  const _sR=snap.reinforcers.map(_rfO),_cR=(c.reinforcers||[]).map(_rfO);
+  const newR=_cR.filter(r=>!_sR.find(o=>o.name===r.name));
+  const delR=_sR.filter(r=>!_cR.find(o=>o.name===r.name));
   const rItems=[];
   newR.forEach(r=>rItems.push({label:'Added: '+r.name+(r.type?' ('+r.type+')':''),value:r.note||''}));
   delR.forEach(r=>rItems.push({label:'Removed: '+r.name,value:''}));
+  const _rfEq=(a,b)=>a.name===b.name&&(a.type||'')===(b.type||'')&&(a.note||'')===(b.note||'');
+  _cR.forEach(r=>{if(r.name&&_sR.some(x=>x.name===r.name)&&!_sR.some(x=>_rfEq(x,r)))rItems.push({label:'Changed: '+r.name+(r.type?' ('+r.type+')':''),value:r.note||''});});
   if(rItems.length)changes.push({section:'Reinforcer List',items:rItems});
 
   // ── School Shadow (v-CD): notes, subject notes, recommendations, target notes, target changes ──

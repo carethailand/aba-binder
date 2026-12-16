@@ -363,6 +363,8 @@ async function _noteApply(r,mode,newText){
 async function _clientListEdit(cid,key,fn){
   var c=DB.clients.find(function(x){return x.id===cid;});if(!c)return 'gone';
   try{
+    // v-ET: save any unsaved local change of this client first (like _lessonNoteEdit), so continuing from the saved copy loses nothing
+    if(_recBaseline['clients:'+cid]!==JSON.stringify(clientToRow(c))){if((await sbSaveClient(c))!==true)return 'fail';}
     var rows=await sbFetch('clients','GET',null,'select=*&id=eq.'+encodeURIComponent(cid));
     if(!Array.isArray(rows)||rows.length!==1)return 'fail';
     var srv=rowToClient(rows[0]);
@@ -370,7 +372,7 @@ async function _clientListEdit(cid,key,fn){
     if(fn(list)===false){c[key]=list;return 'gone';}
     var old=c[key];c[key]=list;
     var res=await sbSaveClient(c);
-    if(res===null){c[key]=old;return 'fail';}
+    if(res!==true){c[key]=old;return 'fail';} // v-ET: sbSaveClient returns false (never null) on a failed save
     return 'ok';
   }catch(e){return 'fail';}
 }

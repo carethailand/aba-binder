@@ -140,10 +140,10 @@ function renderNotesTab(){
   // ── Reinforcer list ──
   const reinforcers=c.reinforcers||[];
   const rItems=reinforcers.map((r,i)=>'<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #eef1f4">'
-    +'<span style="font-size:.9rem;flex:1">'+esc(r.name)+'</span>'
+    +'<span style="font-size:.9rem;flex:1">'+esc(_rfName(r))+'</span>'
     +(r.type?'<span class="badge badge-gray" style="font-size:.72rem">'+esc(r.type)+'</span>':'')
     +(r.note?'<span style="font-size:.78rem;color:var(--muted);flex:2">'+esc(r.note)+'</span>':'')
-    +(isSup?'<button class="btn btn-xs btn-danger no-print" onclick="deleteReinforcer('+i+')">✕</button>':'')
+    +(isSup?'<span class="rf-edit no-print"><button class="btn btn-xs btn-outline" title="Edit reinforcer" aria-label="Edit reinforcer" onclick="editReinforcer('+i+')">'+ic('pencil',14)+'</button><button class="btn btn-xs btn-danger" title="Delete reinforcer" aria-label="Delete reinforcer" onclick="deleteReinforcer('+i+')">✕</button></span>':'')
     +'</div>').join('') || '<p style="color:var(--muted);font-size:.84rem;padding:8px 10px">No reinforcers added yet.</p>';
 
   const rAddForm=isSup
@@ -183,6 +183,47 @@ function saveReinforcer(){
   saveData();toast('Reinforcer added ✓');render();
 }
 
+// ── v-ET: edit a reinforcer (same people and same rule as Add: supervisor / director with a visit or session on this case) ──
+// Saved on a FRESH copy of the list read from the database (_clientListEdit), so a reinforcer someone else added meanwhile is kept.
+// The screen changes only after the database confirms.
+var _rfEd=null;
+function _rfName(r){return typeof r==='string'?r:((r&&r.name)||'');}
+function _rfSame(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+function editReinforcer(idx){
+  if(!['supervisor','director'].includes(currentUser&&currentUser.role))return;
+  if(!requireActiveSession())return;
+  const c=DB.clients.find(x=>x.id===selectedClientId);const r=c&&(c.reinforcers||[])[idx];if(r==null)return;
+  const o=typeof r==='string'?{name:r}:r;
+  _rfEd={cid:c.id,idx:idx,orig:JSON.parse(JSON.stringify(r))};
+  const types=['Tangible','Social','Activity','Edible','Sensory'];
+  modal('<div style="width:100%;max-width:440px"><h3 style="margin-bottom:12px">Edit reinforcer</h3>'
+    +'<label style="font-size:.82rem">Reinforcer name<input id="rfe-name" type="text" value="'+esc(o.name||'')+'"></label>'
+    +'<label style="font-size:.82rem;margin-top:8px">Type<select id="rfe-type"><option value="">—</option>'+types.map(function(t){return '<option'+(o.type===t?' selected':'')+'>'+t+'</option>';}).join('')+(o.type&&types.indexOf(o.type)<0?'<option selected>'+esc(o.type)+'</option>':'')+'</select></label>'
+    +'<label style="font-size:.82rem;margin-top:8px">Notes (optional)<input id="rfe-note" type="text" value="'+esc(o.note||'')+'"></label>'
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button id="rfe-save" class="btn btn-primary" onclick="saveEditReinforcer()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+}
+async function saveEditReinforcer(){
+  if(!_rfEd||!['supervisor','director'].includes(currentUser&&currentUser.role))return;
+  if(!requireActiveSession())return;
+  const name=(document.getElementById('rfe-name').value||'').trim();
+  if(!name){toast('Enter a reinforcer name','error');return;}
+  const nv={name:name,type:document.getElementById('rfe-type').value,note:(document.getElementById('rfe-note').value||'').trim()};
+  const ed=_rfEd,orig=ed.orig;
+  const _o=typeof orig==='string'?{name:orig}:orig;
+  if(_o.name===nv.name&&(_o.type||'')===nv.type&&(_o.note||'')===nv.note){closeModal();return;} // nothing changed
+  const b=document.getElementById('rfe-save');if(b)b.disabled=true;
+  // find the same reinforcer in the fresh list: same place first, else the first exact match; gone if someone changed or removed it
+  const res=await _clientListEdit(ed.cid,'reinforcers',function(list){
+    var i=(ed.idx<list.length&&_rfSame(list[ed.idx],orig))?ed.idx:list.findIndex(function(x){return _rfSame(x,orig);});
+    if(i<0)return false;
+    var keep=typeof list[i]==='object'&&list[i]?list[i]:{};
+    list[i]=Object.assign({},keep,nv,{editedBy:currentUser.name,editedDate:_workDate(),editedKind:_workKind()});
+    return true;});
+  if(res==='ok'){_rfEd=null;closeModal();toast('Reinforcer saved ✓');render();return;}
+  if(res==='gone'){_rfEd=null;closeModal();toast('That reinforcer was already changed or removed. The list has been refreshed.','error',6000);render();return;}
+  if(b)b.disabled=false;
+  toast('\u26A0 Could not save the reinforcer. Nothing was changed. Please check your connection and try again.','error',6000);
+}
 function deleteReinforcer(idx){if(!requireActiveSession())return;
   const c=DB.clients.find(x=>x.id===selectedClientId);
   if(!c.reinforcers)return;
