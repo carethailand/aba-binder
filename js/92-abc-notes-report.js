@@ -39,10 +39,12 @@ async function _abcSaveEdit(id){
   Object.keys(a).forEach(function(k){delete a[k];});Object.assign(a,copy);
   closeModal();toast('ABC entry updated \u2713','success');render();
 }
+var _abcMoOpen={};
+function _abcMoName(k){var m=String(k).match(/^(\d{4})-(\d{2})$/);if(!m)return k;return ['January','February','March','April','May','June','July','August','September','October','November','December'][+m[2]-1]+' '+m[1];}
 function renderABCTab(){
   const isSup=['supervisor','director'].includes(currentUser.role);
   const abcs=DB.abcData.filter(x=>x.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date));
-  const cards=abcs.slice(0,50).map(a=>{
+  const cardOf=a=>{
     const sh=(a.setting==='shadow'||a.setting==='school');
     const btns=((_abcCanEdit(a)?'<button class="btn btn-xs btn-outline no-print unlock-exempt" title="Edit this ABC entry" aria-label="Edit this ABC entry" onclick="_abcEdit(\''+a.id+'\')">'+ic('pencil',15)+'</button> ':'')+(isSup?'<button class="btn btn-xs btn-danger no-print" title="Delete this ABC entry" aria-label="Delete this ABC entry" onclick="deleteABCEntry(\''+a.id+'\')">'+ic('x',15)+'</button>':''));
     const nums=(a.frequency!=null?'<span class="bip-chip">'+a.frequency+' count</span>':'')+(a.duration!=null?'<span class="bip-chip">'+a.duration+' min</span>':'');
@@ -53,6 +55,15 @@ function renderABCTab(){
       +(nums?'<div class="bip-chips" style="margin:6px 0 0">'+nums+'</div>':'')
       +(a.narrative?'<div class="abc-narr">'+esc(a.narrative)+'</div>':'')
       +'</div>';
+  };
+  // v-ES (supervisor feedback 16 Dec 2026): the log is grouped into month cards, newest month first. This month is open, older months
+  // closed (tap to open; the choice is kept in memory only while the app is open). Look only: same entries, same buttons.
+  const _moNow=_todayLocal().slice(0,7),_moOrder=[],_moBy={};
+  abcs.forEach(a=>{const k=String(a.date||'').slice(0,7)||'—';if(!_moBy[k]){_moBy[k]=[];_moOrder.push(k);}_moBy[k].push(a);});
+  const cards=_moOrder.map(k=>{
+    const op=(k in _abcMoOpen)?_abcMoOpen[k]:(k===_moNow);
+    const n=_moBy[k].length;
+    return '<details class="abc-mo" data-mo="'+esc(k)+'"'+(op?' open':'')+' ontoggle="_abcMoOpen[this.dataset.mo]=this.open"><summary><span class="det-arrow">'+ic('chevron-right',14)+'</span><b>'+esc(_abcMoName(k))+'</b><span class="abc-mo-n">'+n+' entr'+(n===1?'y':'ies')+'</span></summary><div class="abc-list">'+_moBy[k].map(cardOf).join('')+'</div></details>';
   }).join('')||'<p class="bip-hint">No data yet.</p>';
   const _abcSS=getSessState();
   const defaultDate=_abcSS.date||_todayLocal();
@@ -67,7 +78,7 @@ function renderABCTab(){
     +'<div class="abc-more-b"><div class="bip-fields"><div class="bip-fld"><label>Frequency (count)</label>'+_bipStep('abc-freq','')+'</div><div class="bip-fld"><label>Duration (min)</label>'+_bipStep('abc-dur','')+'</div></div>'
     +'<div class="bip-fld" style="margin-top:10px"><label>Narrative</label><textarea id="abc-narrative" rows="3" placeholder="Free-form description of the episode..."></textarea></div></div></details>'
     +'<button class="btn btn-primary abc-save" onclick="logABC()">Save ABC Entry</button></div>'
-    +'<div class="card"><h2>ABC Log</h2><div class="abc-list">'+cards+'</div></div>';
+    +'<div class="card"><h2>ABC Log</h2>'+cards+'</div>';
 }
 
 function logABC(){
@@ -106,9 +117,9 @@ function addCommNote(){
 function renderCommLog(){
   const c=DB.clients.find(function(x){return x.id===selectedClientId;});
   const ss=c.schoolShadow||{};
-  let h='<div class="ss-tab"><h3 style="margin-bottom:4px">🗨 Team Notes — '+esc(c.name)+'</h3><p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Notes from therapists to the team; session and school-shadow notes gather here automatically.</p>';
+  let h='<div class="ss-tab"><h3 style="margin-bottom:4px">🗨 Team Notes — '+esc(c.name)+'</h3><p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Notes from therapists to the team; 1:1 session notes gather here automatically. School Shadow session notes are on the School Shadow tab.</p>';
   // v-DG: the three lists below use the shared notes look (_noteFeed); posting a team note is unchanged (addCommNote)
-  h+='<div class="card"><div class="section-title">🗨 Notes to the team</div>';
+  h+='<div class="card"><div class="section-title" style="display:flex;align-items:center;gap:6px">'+ic('messages',16)+' Communication board</div>';
   if(["junior","senior"].includes(currentUser.role))h+=_noteAddBox('comm-note-in','A heads-up, question, or concern for the team / supervisor...','onclick="addCommNote()"');
   h+=_noteFeed((c.commNotes||[]).map(function(n,k){return {n:n,i:k,tag:n.role?'<span>('+esc(n.role)+')</span>':'',btns:_noteBtns('comm',n,{cid:c.id})};}),{tone:'team'});
   h+='</div>';
@@ -117,10 +128,8 @@ function renderCommLog(){
   h+='<div class="card"><div class="section-title">📝 1:1 session notes ('+sess.length+')</div>';
   h+=_noteFeed(sess.map(function(s){var _ln=(s.lessonData||[]).filter(function(ld){return ld.note&&(''+ld.note).trim();}).map(function(ld){return '<p style="margin:0 0 6px 0;line-height:1.55"><strong>'+esc(ld.lessonName||'Lesson')+':</strong> '+esc(ld.note)+'</p>';}).join('');var _sn=(s.notes&&(''+s.notes).trim())?formatNoteText(s.notes):'';return _sessRow(s,_sn+_ln);}),{tone:'team'});
   h+='</div>';
-  var _shadowSess=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&s.notes&&(''+s.notes).trim()&&(s.setting||'therapy')==='shadow';});
-  h+='<div class="card"><div class="section-title">🏫 School Shadow notes ('+_shadowSess.length+')</div>';
-  h+=_noteFeed(_shadowSess.map(function(s){return _sessRow(s,formatNoteText(s.notes));}),{tone:'team'});
-  h+='</div></div>';
+  // v-ES (supervisor feedback 16 Dec 2026): School Shadow session notes moved to the School Shadow tab (_ssSessNotesFeed, js/70); look only
+  h+='</div>';
   return h;
 }
 function renderNotesTab(){
@@ -153,7 +162,7 @@ function renderNotesTab(){
     +'<h2 style="flex:1;margin:0">⭐ Reinforcer List</h2>'
     +(isSup?'<span style="font-size:.76rem;color:var(--muted)">Supervisor managed</span>':'')
     +'</div>'
-    +'<div style="border:1px solid #e6e9ee;border-radius:8px;overflow:hidden">'+rItems+'</div>'
+    +'<div class="rf-scroll" style="border:1px solid #e6e9ee;border-radius:8px">'+rItems+'</div>'
     +rAddForm
     +'</div>';
 

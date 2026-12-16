@@ -42,7 +42,7 @@ function renderLessonSessionBlock(lesson){
       const sessHasMastered=sd.targets.some(t=>t.status==='mastered');
       const sessHasHeld=sd.targets.some(t=>t.status==='on_hold');
       if(!activeTargets.length&&!sessHasMastered&&!sessHasHeld)return;
-      const sdTsBadge=sd.teachingStyle?'<span class="badge badge-gray" style="font-size:.7rem">'+esc(sd.teachingStyle)+'</span>':'';
+      const sdTsBadge=_tsTag(sd.teachingStyle); // v-ES bigger coloured DTT / NET tag
       const sdMMark=sd.targets.some(function(t){return t.status==='flagged';})?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'';
       // v-EF: an SD is open when its lesson is opened (the SD and R lines are what the therapist needs on screen); it can still be folded
       body+='<details class="sd-block" data-sdid="'+sd.id+'" open><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63">'+ic('chevron-right',16)+'</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdTsBadge+sdMMark+'</summary><div class="sd-body"><div class="pk-sdr"><b>R</b> '+esc(sd.response)+'</div>'+(sd.notes&&sd.notes.length?_noteFeed(sd.notes.map(function(n,k){return {n:n,i:k};}),{tone:'sd'}):'');
@@ -325,6 +325,7 @@ function drawSessionGraph(lesson,sd,target,canvasId){
       ctx2.restore();
     });
   }};
+  _chWin(canvas,labels.length);
   new Chart(canvas,{type:'line',data:{labels,datasets:[
     {label:'Score',data:vals,borderColor:'#1f8ec4',backgroundColor:'rgba(41,171,226,.1)',tension:0,fill:true,pointRadius:5,pointHoverRadius:7,segment:_brkSegment(_brkChartLines(rawDates))},
     {label:'Mastery',data:labels.map(()=>masteryLine),borderColor:'#4fa14a',borderDash:[4,4],pointRadius:0,fill:false}

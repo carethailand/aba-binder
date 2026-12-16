@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -9,6 +9,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_abcCanEdit` | js/92-abc-notes-report.js |
 | `_abcCtxNow` | js/92-abc-notes-report.js |
 | `_abcEdit` | js/92-abc-notes-report.js |
+| `_abcMoName` | js/92-abc-notes-report.js |
 | `_abcMoreTog` | js/92-abc-notes-report.js |
 | `_abcSaveEdit` | js/92-abc-notes-report.js |
 | `_acDraw` | js/95-admin.js |
@@ -18,6 +19,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_acTog` | js/95-admin.js |
 | `_addMedRow` | js/72-school-info.js |
 | `_addSvcRow` | js/72-school-info.js |
+| `_ageTxt` | js/55-client-list-view.js |
 | `_arcAfter` | js/15-archive-export.js |
 | `_arcChgDetail` | js/15-archive-export.js |
 | `_arcChgInfo` | js/15-archive-export.js |
@@ -78,6 +80,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_bipCtxWarn` | js/90-behavior.js |
 | `_bipCtxWarnTxt` | js/90-behavior.js |
 | `_bipDraftDrop` | js/82-save-mastery.js |
+| `_bipEdTog` | js/90-behavior.js |
 | `_bipPendingCount` | js/82-save-mastery.js |
 | `_bipPendingNote` | js/82-save-mastery.js |
 | `_bipRatePrev` | js/90-behavior.js |
@@ -114,6 +117,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_brkSegment` | js/32-breaks.js |
 | `_brkTxt` | js/32-breaks.js |
 | `_captureBaselines` | js/10-data-layer.js |
+| `_chWin` | js/85-lessons-view.js |
 | `_checkDailyLogout` | js/05-housekeeping.js |
 | `_checkFreshness` | js/10-data-layer.js |
 | `_chMenuHtml` | js/55-client-list-view.js |
@@ -176,7 +180,9 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_drFmtD` | js/40-reports-print.js |
 | `_drLastObs` | js/40-reports-print.js |
 | `_drLastSchoolObs` | js/40-reports-print.js |
+| `_drLessonUpd` | js/40-reports-print.js |
 | `_drMaint` | js/40-reports-print.js |
+| `_drOptTxt` | js/40-reports-print.js |
 | `_drParas` | js/40-reports-print.js |
 | `_drPhaseLabel` | js/40-reports-print.js |
 | `_drRtData` | js/40-reports-print.js |
@@ -234,6 +240,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_makeClientBreakPlugin` | js/32-breaks.js |
 | `_makeModPlugin` | js/85-lessons-view.js |
 | `_maybeAutoUpdate` | js/05-housekeeping.js |
+| `_medDatalist` | js/72-school-info.js |
 | `_medRowHtml` | js/72-school-info.js |
 | `_mergeClientRow` | js/10-data-layer.js |
 | `_mergeField` | js/10-data-layer.js |
@@ -292,6 +299,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_pkVal` | js/81-pick-sheet.js |
 | `_printHtml` | js/40-reports-print.js |
 | `_rbDateChanged` | js/40-reports-print.js |
+| `_rbOneOf` | js/40-reports-print.js |
+| `_rbTypeChanged` | js/40-reports-print.js |
 | `_reallyDeleteSession` | js/20-state-sessions.js |
 | `_reassignSup` | js/55-client-list-view.js |
 | `_reportShell` | js/40-reports-print.js |
@@ -455,6 +464,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ssSchoolNotesCard` | js/70-school-shadow.js |
 | `_ssSec` | js/70-school-shadow.js |
 | `_ssSessId` | js/70-school-shadow.js |
+| `_ssSessNotesFeed` | js/70-school-shadow.js |
 | `_ssSetDate` | js/70-school-shadow.js |
 | `_ssSetMonth` | js/70-school-shadow.js |
 | `_ssSetNetStatus` | js/70-school-shadow.js |
@@ -539,6 +549,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_todayLocal` | js/05-housekeeping.js |
 | `_trCol` | js/81-pick-sheet.js |
 | `_trLab` | js/81-pick-sheet.js |
+| `_tsTag` | js/85-lessons-view.js |
 | `_undoSessionFirstTrials` | js/20-state-sessions.js |
 | `_updateBanner` | js/05-housekeeping.js |
 | `_updateCoverageBar` | js/50-login-shell.js |

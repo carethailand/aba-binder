@@ -164,7 +164,7 @@ function renderLessonCard(lesson){
     }).join('');
     const mastHtml=renderMasteredSection(lesson,sd,si,true);
     const holdHtml=renderHoldSection(lesson,sd,true);
-    const sdStyleBadge=sd.teachingStyle?'<span class="badge badge-gray" style="font-size:.7rem">'+esc(sd.teachingStyle)+'</span>':'';
+    const sdStyleBadge=_tsTag(sd.teachingStyle); // v-ES bigger coloured DTT / NET tag
     const _sdFlag=sd.targets.some(function(t){return t.status==='flagged';});
     const _isSup=['supervisor','director'].includes(currentUser.role);
     const _sdNotes=sd.notes||[];
@@ -451,6 +451,42 @@ function _makeModPlugin(pid,lines){
     });
   }};
 }
+// v-ES (supervisor feedback 16 Dec 2026): a screen graph shows the newest 15 points; older points sit to the left and the box scrolls back.
+// Look only: the chart still gets ALL points (phase, change and break lines keep their places), it is only drawn wider than its box.
+// The box opens at the newest end (direction:rtl on .chw-scroll). Used by the lesson, session and BIP graphs (js/80, js/90).
+// v-ES (supervisor feedback 16 Dec 2026): the teaching style tag (DTT / NET) on a lesson part, bigger and coloured so it is easy to see. Look only.
+function _tsTag(st){st=String(st||'').trim();if(!st)return '';var u=st.toUpperCase();return '<span class="ts-tag'+(u==='DTT'?' ts-dtt':u==='NET'?' ts-net':'')+'">'+esc(st)+'</span>';}
+var _CH_WIN=15,_chAxReg=false;
+function _chWin(canvas,n){
+  if(!canvas||!canvas.parentElement)return;
+  var inner=canvas.parentElement.classList.contains('chw-in')?canvas.parentElement:null;
+  var p=inner?inner.parentElement.parentElement:canvas.parentElement;
+  var wide=n>_CH_WIN;
+  if(!wide&&!inner)return;
+  if(!inner){
+    var sc=document.createElement('div');sc.className='chw-sc';
+    inner=document.createElement('div');inner.className='chw-in';
+    p.insertBefore(sc,canvas);sc.appendChild(inner);inner.appendChild(canvas);
+    if(getComputedStyle(p).position==='static')p.style.position='relative';
+  }
+  inner.style.width=wide?(Math.round(n/_CH_WIN*1000)/10)+'%':'100%';
+  // a still copy of the left axis (numbers) stays in view while the graph scrolls (painted by the chwAxis plugin after each draw)
+  var ax=p.querySelector(':scope>canvas.chw-ax');
+  if(wide&&!ax){ax=document.createElement('canvas');ax.className='chw-ax';ax.setAttribute('aria-hidden','true');p.appendChild(ax);}
+  if(!wide&&ax)ax.remove();
+  if(!_chAxReg&&window.Chart){_chAxReg=true;Chart.register({id:'chwAxis',afterDraw:function(chart){
+    try{var inn=chart.canvas.parentElement;if(!inn||!inn.classList.contains('chw-in'))return;
+      var box=inn.parentElement&&inn.parentElement.parentElement;var a=box&&box.querySelector(':scope>canvas.chw-ax');var ya=chart.scales&&chart.scales.y;if(!a||!ya)return;
+      var dpr=chart.currentDevicePixelRatio||1,w=Math.max(10,Math.floor(ya.right)-6),h=Math.min(chart.height,Math.ceil(ya.bottom)+6); // numbers only: stop before the dots and the date row
+      a.width=Math.round(w*dpr);a.height=Math.round(h*dpr);a.style.width=w+'px';a.style.height=h+'px';
+      var g=a.getContext('2d');g.fillStyle=(getComputedStyle(document.documentElement).getPropertyValue('--card')||'').trim()||'#fff';g.fillRect(0,0,a.width,a.height);
+      g.drawImage(chart.canvas,0,0,a.width,a.height,0,0,a.width,a.height);
+    }catch(e){}
+  }});}
+  var hint=p.nextElementSibling,has=!!(hint&&hint.classList.contains('chw-hint'));
+  if(wide){var txt=ic('chevron-left',12)+' Newest '+_CH_WIN+' of '+n+' shown, scroll back for older';if(has)hint.innerHTML=txt;else p.insertAdjacentHTML('afterend','<div class="chw-hint no-print">'+txt+'</div>');}
+  else if(has)hint.remove();
+}
 function drawLessonChart(lesson,sd,target){
   if(target.dataType==='checklist')return; // no graph for First Trial targets
   const chartId='lch_'+lesson.id+'_'+sd.id+'_'+target.id;
@@ -515,6 +551,7 @@ const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(target.dataTy
       ctx2.restore();
     });
   }};
+  _chWin(canvas,labels.length);
   new Chart(canvas,{type:'line',data:{labels,datasets:[
     {label:'Score',data:vals,borderColor:'#1f8ec4',backgroundColor:'rgba(41,171,226,.1)',tension:0,fill:true,pointRadius:5,pointHoverRadius:7,segment:_brkSegment(_brkChartLines(sessionDates))},
     {label:'Mastery '+masteryLine+(isRating?'':isTally?'/hr':'%'),data:labels.map(()=>masteryLine),borderColor:'#4fa14a',borderDash:[4,4],pointRadius:0,borderWidth:1.5,fill:false}

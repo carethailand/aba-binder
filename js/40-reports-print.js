@@ -2,7 +2,12 @@ function _svgChart(points,opts){
   if(!points||!points.length)return'';
   points=_brkApply(points);
   opts=opts||{};
-  const W=680,H=130,pad=36;
+  // v-ES (supervisor feedback 16 Dec 2026): a printed graph keeps the newest 15 data points (paper cannot scroll); older points and the
+  // break lines among them drop off with them. opts.scroll (screen): every point, drawn wider in a box that opens at the newest end.
+  var _dN=points.filter(function(p){return !p.brk;}).length;
+  if(!opts.scroll&&_dN>15){var _c=0,_cut=0;for(var _k=points.length-1;_k>=0;_k--){if(!points[_k].brk&&++_c===15){_cut=_k;break;}}points=points.slice(_cut);}
+  const _f=(opts.scroll&&_dN>15)?_dN/15:1;
+  const W=Math.round(680*_f),H=130,pad=36;
   const min=opts.min!=null?opts.min:0,max=(opts.max!=null?opts.max:100);
   const color=opts.color||'#1f8ec4',suffix=opts.suffix||'';
   const n=points.length,xStep=(W-pad*2)/Math.max(n-1,1);
@@ -15,9 +20,13 @@ function _svgChart(points,opts){
   const poly=segs.filter(function(sg){return sg.length>1;}).map(function(sg){return '<polyline points="'+sg.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/>';}).join('');
   const brks=points.map(function(p,i){if(!p.brk)return '';var x=(pad+i*xStep).toFixed(1);return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#9aa3ad" stroke-width="1.5" stroke-dasharray="2,3"/><text x="'+x+'" y="'+(pad-12)+'" text-anchor="middle" font-size="9" fill="#6b7280">\u27CB '+esc(p.label||'break')+'</text>';}).join('');
   const dots=points.map(function(p,i){if(p.brk)return '';return '<circle cx="'+(pad+i*xStep).toFixed(1)+'" cy="'+yS(p.y).toFixed(1)+'" r="3" fill="'+(p.color||color)+'" stroke="white" stroke-width="1.5"/>';}).join('');
-  const stp=Math.max(1,Math.ceil(n/9));
+  const stp=Math.max(1,Math.ceil(n/(9*_f)));
   const labels=points.map(function(p,i){if(p.brk)return '';if(n<=6||i===0||i===n-1||i%stp===0){return '<text x="'+(pad+i*xStep).toFixed(1)+'" y="'+(H-9)+'" text-anchor="middle" font-size="9" fill="#6b7280">'+esc(_mmmD(p.date))+'</text>';}return'';}).join('');
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:auto;display:block;margin:6px 0"><rect width="'+W+'" height="'+H+'" fill="#f9fafb" rx="4"/>'+grid+mastery+brks+poly+dots+labels+'</svg>';
+  const _svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:auto;display:block;margin:6px 0"><rect width="'+W+'" height="'+H+'" fill="#f9fafb" rx="4"/>'+grid+mastery+brks+poly+dots+labels+'</svg>';
+  if(_f===1)return _svg;
+  // the left axis numbers stay in view while the graph scrolls (same scale: viewBox width pad = pad/680 of the box)
+  const _yax='<svg class="chw-yax" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+pad+' '+H+'" preserveAspectRatio="none" style="width:'+(Math.round(pad/680*10000)/100)+'%;height:auto;display:block;margin:6px 0" aria-hidden="true"><rect width="'+pad+'" height="'+H+'" fill="#f9fafb"/>'+ticks.map(function(v){var y=yS(v).toFixed(1);var lab=opts.tickLabel?opts.tickLabel(v):(v+suffix);return '<text x="'+(pad-4)+'" y="'+y+'" text-anchor="end" dominant-baseline="middle" font-size="9" fill="#94a0ae">'+lab+'</text>';}).join('')+'</svg>';
+  return '<div class="chw-box"><div class="chw-scroll"><div class="chw-in" style="width:'+(Math.round(_f*1000)/10)+'%">'+_svg+'</div></div>'+_yax+'</div><div class="chw-hint no-print">'+ic('chevron-left',12)+' Newest 15 of '+_dN+' shown, scroll back for older</div>';
 }
 function _printHtml(html,pdfName){
   let _pf=document.getElementById('_print_frame');if(_pf)_pf.remove();
@@ -119,6 +128,35 @@ function _drPhaseLabel(e){var nm={acquisition:'Acquisition',dt:'DT',maintenance:
   if(e.to==='hold')return 'Lesson put on hold';if(e.from==='hold')return 'Lesson resumed \u2192 '+(nm[e.to]||e.to);if(e.to==='archived')return 'Lesson archived';
   if(e.to==='acquisition'&&(e.from==='maintenance'||e.from==='archived'))return 'Lesson reintroduced \u2192 Acquisition';return 'Phase: '+(nm[e.from]||e.from)+' \u2192 '+(nm[e.to]||e.to);}
 function _drTxNames(date){return [...new Set((DB.sessions||[]).filter(function(s){return s.clientId===selectedClientId&&s.date===date;}).sort(_sessCmp).map(function(s){return s.txName;}).filter(Boolean))].join(', ');}
+// v-ES (supervisor feedback 16 Dec 2026): Day report options. By default (any type) only the lessons the supervisor changed that day print,
+// without data or graphs. Tick UPDATED = add data + graphs for those lessons only; tick ALL = data + graphs for every lesson (the old box).
+// School observation prints only the School part (no 1:1 lessons or 1:1 behaviour) and the same two ticks mean School targets.
+function _drOptTxt(type,which){
+  var sch=type==='school';
+  if(which==='upd')return 'Include UPDATED '+(sch?'School targets':'lessons')+' data &amp; graphs <span style="font-size:.72rem;color:#94a0ae">(only '+(sch?'targets':'lessons')+' you changed that day)</span>';
+  return 'Include ALL '+(sch?'School Shadow':'lessons')+' data &amp; graphs <span style="font-size:.72rem;color:#94a0ae">('+(sch?'that day + since the last observation, with dashboard':'that day\u2019s scores + graphs: 4 weeks, or since the last clinic visit')+')</span>';
+}
+function _rbOneOf(el,otherId){if(el.checked){var o=document.getElementById(otherId);if(o)o.checked=false;}}
+function _rbTypeChanged(type){
+  var u=document.getElementById('rb-lupd-t'),a=document.getElementById('rb-lgraph-t'),r=document.getElementById('rb-ss-row');
+  if(u)u.innerHTML=_drOptTxt(type,'upd');if(a)a.innerHTML=_drOptTxt(type,'all');
+  if(r)r.style.display=type==='school'?'none':'flex';
+}
+// true when the supervisor changed this lesson on day D in a visit the report shows (KOs = kind filter). Therapist-session items do not count. Read-only.
+function _drLessonUpd(l,D,KOs){
+  var ok=function(d,k){return d===D&&k!=='session'&&KOs(k);};
+  if(ok(l.addedDate,l.addedKind))return true;
+  if((l.phaseLog||[]).some(function(e){return ok(e.date,e.kind);}))return true;
+  if((l.supNotes||[]).some(function(n){return ok(n.date,n.kind);}))return true;
+  return (l.sds||[]).some(function(sd){
+    if(ok(sd.addedDate,sd.addedKind))return true;
+    if((sd.notes||[]).some(function(n){return ok(n.date,n.kind);}))return true;
+    if((sd.modHistory||[]).some(function(m){return ok(m.date,m.kind);}))return true;
+    return (sd.targets||[]).some(function(t){
+      return (t.note&&ok(t.noteDate,t.noteKind))||ok(t.addedDate,t.addedKind)||(!t.addedDate&&ok(t.introducedDate,t.introducedKind))||ok(t.masteredDate,t.masteredKind)||ok(t.heldDate,t.heldKind)||ok(t.resumedDate,t.resumedKind)||(t.dtStepChanges||[]).some(function(ch){return ok(ch.date,ch.kind);});
+    });
+  });
+}
 function _rbDateChanged(inp){var t=document.getElementById('rb-tx');if(t&&t.dataset.auto==='1')t.value=_drTxNames(inp.value);}
 // "Step 2: Random Rotation" — uses the target's own teaching steps, else the SD's (same as Edit Target)
 function _drStepLbl(t,sd,i){var st=(t.teachingSteps&&t.teachingSteps.length)?t.teachingSteps:((sd&&sd.teachingSteps)||[]);var n=st[i];return 'Step '+(i+1)+(n?': '+esc(n):'');}
@@ -158,15 +196,16 @@ function openReportBuilder(){
   const today=_workDate(); // a visit for an earlier day opens that day's report
   modal('<div style="max-width:480px">'
    +'<h3 style="margin-bottom:6px">🖨 Day report — '+esc(c.name)+'</h3>'
-   +'<p style="font-size:.8rem;color:#6b7280;margin-bottom:14px;line-height:1.5">Prints what was updated for this client on the chosen date. Supervisor updates are filtered by Type (e.g. Clinic only); session data and behavior show for the whole day.</p>'
+   +'<p style="font-size:.8rem;color:#6b7280;margin-bottom:14px;line-height:1.5">Prints the notes, behavior and the lessons the supervisor changed on the chosen date (no lesson graphs unless ticked below). Supervisor updates are filtered by Type (e.g. Clinic only); School observation prints the School part only.</p>'
    +'<div style="display:grid;grid-template-columns:88px 1fr;gap:9px 10px;align-items:center;font-size:.85rem;margin-bottom:14px">'
      +'<label style="color:#6b7280">Date</label><input id="rb-date" type="date" value="'+today+'" onchange="_rbDateChanged(this)">'
      +'<label style="color:#6b7280">Time</label><input id="rb-time" type="text" placeholder="e.g. 13:30-15:30">'
      +'<label style="color:#6b7280">Therapist</label><input id="rb-tx" type="text" placeholder="(optional)" data-auto="1" oninput="this.dataset.auto=0" value="'+esc(_drTxNames(today))+'">'
-     +'<label style="color:#6b7280">Type</label><select id="rb-type" onchange="var g=document.getElementById(\'rb-lgraph\');if(g)g.checked=this.value===\'clinic\';var q=document.getElementById(\'rb-ss\');if(q)q.checked=this.value===\'school\';"><option value="overlap">Overlap</option><option value="clinic">Clinic</option><option value="school">School observation</option><option value="all">All visits (whole day)</option></select>'
+     +'<label style="color:#6b7280">Type</label><select id="rb-type" onchange="_rbTypeChanged(this.value)"><option value="overlap">Overlap</option><option value="clinic">Clinic</option><option value="school">School observation</option><option value="all">All visits (whole day)</option></select>'
    +'</div>'
-   +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-lgraph"> Include lesson data &amp; graphs <span style="font-size:.72rem;color:#94a0ae">(that day\u2019s scores + graphs: 4 weeks, or since the last clinic visit)</span></label></div>'
-   +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-ss"> Include School Shadow data &amp; graphs <span style="font-size:.72rem;color:#94a0ae">(that day + 4 weeks, with dashboard)</span></label></div>'
+   +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-lupd" onchange="_rbOneOf(this,\'rb-lgraph\')"> <span id="rb-lupd-t">'+_drOptTxt('overlap','upd')+'</span></label></div>'
+   +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-lgraph" onchange="_rbOneOf(this,\'rb-lupd\')"> <span id="rb-lgraph-t">'+_drOptTxt('overlap','all')+'</span></label></div>'
+   +'<div id="rb-ss-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-ss"> Include School Shadow data &amp; graphs <span style="font-size:.72rem;color:#94a0ae">(that day + 4 weeks, with dashboard)</span></label></div>'
    +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-maint"> Include maintenance probes &amp; stimuli checklist <span style="font-size:.72rem;color:#94a0ae">(last 3 probes; stimuli that day)</span></label></div>'
    +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-reinf"> Add reinforcer list <span style="font-size:.72rem;color:#94a0ae">(whole list)</span></label></div>'
    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="buildAndPrintReport()">Preview / Print</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>'
@@ -174,7 +213,7 @@ function openReportBuilder(){
   // In a visit: preselect its type (Clinic / Overlap / School) so the report shows that visit's updates
   try{var _sv=getSupState();if(_sv&&_sv.started&&_sv.clientId===selectedClientId){var _rt=document.getElementById('rb-type');if(_rt){_rt.value=(_sv.setting==='school')?'school':(_sv.supType||'overlap');_rt.dispatchEvent(new Event('change'));}}}catch(e){}
 }
-// Builds the Day report for o={date,time,tx,type,withData,reinf}. Used by Report \u2192 Day report AND by Finish & Preview (same format everywhere). Read-only.
+// Builds the Day report for o={date,time,tx,type,withData (ALL),updData (UPDATED, v-ES),ssData,maint,reinf}. Used by Report \u2192 Day report AND by Finish & Preview (same format everywhere). Read-only.
 function _dayReportHtml(o){
   const c=DB.clients.find(function(x){return x.id===selectedClientId;});if(!c)return null;
   const D=o.date||_todayLocal();
@@ -226,17 +265,19 @@ function _dayReportHtml(o){
   const sessD=cs.filter(function(s){return s.date===D;});
   // v-CG: lesson graphs cover the last 4 weeks, or back to the last clinic visit if that is earlier (Clinic / All reports, max 3 months)
   let lfrom=from,_lastClinic='';
-  if(o.withData&&(_type==='clinic'||_type==='all')){_lastClinic=_drLastObs(c,D,'clinic');if(_lastClinic){const _cap=_drDaysBefore(D,92);const _f=_lastClinic<_cap?_cap:_lastClinic;if(_f<lfrom)lfrom=_f;}}
+  if((o.withData||o.updData)&&(_type==='clinic'||_type==='all')){_lastClinic=_drLastObs(c,D,'clinic');if(_lastClinic){const _cap=_drDaysBefore(D,92);const _f=_lastClinic<_cap?_cap:_lastClinic;if(_f<lfrom)lfrom=_f;}}
   const sessWin=cs.filter(function(s){return s.date>=lfrom&&s.date<=D;});
-  const withData=!!o.withData,maintOn=!!o.maint;
+  const _isSch=_type==='school';
+  const withData=!!o.withData&&!_isSch,updOn=!!o.updData&&!_isSch,maintOn=!!o.maint;
   let lh='';
   DB.lessons.filter(function(l){return l.clientId===selectedClientId;}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).forEach(function(l){
-    let inner='';
+    let inner='',stimOnly='';
+    const _upd=_drLessonUpd(l,D,KO),showData=withData||(updOn&&_upd); // v-ES
     if(l.addedDate===D&&KO(l.addedKind))inner+='<p style="color:#1a6f94"><strong>New lesson</strong></p>';
     (l.phaseLog||[]).filter(function(e){return e.date===D&&KO(e.kind);}).forEach(function(e){inner+='<p style="color:'+(e.to==='hold'?'#8a6410':'#1a6f94')+'"><strong>'+_drPhaseLabel(e)+'</strong></p>';});
     (l.supNotes||[]).filter(function(n){return n.date===D&&KO(n.kind);}).forEach(function(n){inner+='<div style="margin:4px 0"><strong>Program note:</strong>'+_drParas(n.text)+'</div>';});
     sessD.forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(ld&&ld.note&&String(ld.note).trim())inner+='<div style="margin:4px 0"><strong>Session note'+(s.txName?' ('+esc(s.txName)+')':'')+':</strong>'+_drParas(ld.note)+'</div>';});
-    if(withData){try{inner+=_drDtLesson(l,cs,sessD,lfrom,D);}catch(e){console.warn('DT data skipped',e);}}
+    if(showData){try{inner+=_drDtLesson(l,cs,sessD,lfrom,D);}catch(e){console.warn('DT data skipped',e);}}
     const multiSD=(l.sds||[]).length>1;
     (l.sds||[]).forEach(function(sd,si){
       let sdi='';
@@ -251,8 +292,8 @@ function _dayReportHtml(o){
         if(t.resumedDate===D&&KO(t.resumedKind))sdi+='<p><strong>Resumed:</strong> '+esc(t.name)+'</p>';
         (t.dtStepChanges||[]).filter(function(ch){return ch.date===D&&KO(ch.kind);}).forEach(function(ch){sdi+='<p><strong>Teaching step:</strong> '+esc(t.name)+' — '+_drStepLbl(t,sd,ch.from||0)+' → '+_drStepLbl(t,sd,ch.to||0)+'</p>';});
         const stimDay=[];sessD.forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});const m=ld&&ld.stim&&ld.stim[t.id];if(m)Object.keys(m).forEach(function(k){if(m[k])stimDay.push(esc(_stimResolve(t,k))+' '+esc(m[k]));});});
-        if(maintOn&&stimDay.length)sdi+='<p style="margin:6px 0 2px"><strong>'+esc(t.name)+' \u2014 stimuli checklist:</strong> '+stimDay.join(', ')+'</p>';
-        if(!withData)return;
+        if(maintOn&&stimDay.length){var _sl='<p style="margin:6px 0 2px"><strong>'+esc(t.name)+' \u2014 stimuli checklist:</strong> '+stimDay.join(', ')+'</p>';sdi+=_sl;stimOnly+=_sl;}
+        if(!showData)return;
         const dayVals=[];
         sessD.forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&!td.na){const v=_drTdVal(t,td);if(v)dayVals.push(esc(v)+(s.txName?' — '+esc(s.txName):''));}});});
         const entries=[];
@@ -268,16 +309,17 @@ function _dayReportHtml(o){
       // 2+ SDs: group this SD's updates under an 'SD#:' heading so notes are not mixed up between SDs
       if(sdi)inner+=multiSD?'<div style="margin:8px 0 2px"><strong>SD'+(si+1)+':</strong> '+esc(sd.sd||'')+'</div><div class="ldet">'+sdi+'</div>':sdi;
     });
+    if(!withData&&!_upd)inner=stimOnly; // v-ES: a lesson the supervisor did not change that day only keeps its (ticked) stimuli / maintenance lines
     if(maintOn){try{inner+=_drMaint(l,cs,D);}catch(e){console.warn('maintenance skipped',e);}}
     if(inner)lh+='<div class="lesson-title">'+esc(l.name)+'</div><div class="ldet">'+inner+'</div>';
   });
-  if(lh&&withData)lh='<p style="color:#6b7280;margin:0 0 6px">Graphs: '+(lfrom<from&&_lastClinic?'since the last clinic visit ('+_drFmtD(_lastClinic)+')':'last 4 weeks')+'</p>'+lh;
-  if(lh||_type!=='school')body+='<div class="sec-title">Lessons</div>'+(lh||none('No lesson updates or session data on this day.'));
+  if(lh&&(withData||updOn))lh='<p style="color:#6b7280;margin:0 0 6px">Graphs: '+(lfrom<from&&_lastClinic?'since the last clinic visit ('+_drFmtD(_lastClinic)+')':'last 4 weeks')+'</p>'+lh;
+  if(!_isSch)body+='<div class="sec-title">Lessons</div>'+(lh||none(withData?'No lesson updates or session data on this day.':'No lesson changes by the supervisor on this day.')); // v-ES: School observation = School part only
   // School Shadow observation notes for this day (section only appears when there are some)
   const _ssc=c.schoolShadow||{};
   const ssNotes=(_ssc.notes||[]).filter(function(n){return n.date===D&&KOs(n.kind);});
   const _ssNotesH=ssNotes.length?'<div class="lesson-title">School notes</div><div class="ldet">'+ssNotes.map(function(n){return '<div style="margin-bottom:8px">'+_drParas(n.text)+'</div>';}).join('')+'</div>':'';
-  let ssh='';
+  let ssh='';const _ssUpdIds={};
   [['school',_ssc.targets||[],'School target'],['net',_ssc.net||[],'NET']].forEach(function(g){
     g[1].forEach(function(t){
       let ti='';
@@ -285,14 +327,19 @@ function _dayReportHtml(o){
       if(t.heldDate===D&&KOs(t.heldKind))ti+='<p style="color:#8a6410"><strong>On hold</strong></p>';
       if(t.resumedDate===D&&KOs(t.resumedKind))ti+='<p><strong>Resumed</strong></p>';
       _ssTNotes(_ssc,t.id,g[0]).filter(function(n){return n.date===D&&KOs(n.kind);}).reverse().forEach(function(n){ti+='<div style="margin:4px 0"><strong>Note:</strong>'+_drParas(n.text)+'</div>';});
+      if(ti)_ssUpdIds[t.id]=1;
       if(ti)ssh+='<div class="lesson-title">'+g[2]+': '+esc(t.name)+'</div><div class="ldet">'+(g[0]==='net'&&t.sd?'<p style="color:#6b7280">SD: '+esc(t.sd)+'</p>':'')+ti+'</div>';
     });
   });
-  if(o.ssData){try{
+  // v-ES: on a School observation report the two lesson ticks mean School: ALL = the whole School Shadow data (as the School box), UPDATED = data + graphs
+  // only for the School / NET targets the supervisor changed that day (a read-only copy of the setup with just those targets)
+  const _ssAll=!!o.ssData||(_isSch&&!!o.withData),_ssUpd=_isSch&&!!o.updData&&!_ssAll;
+  if(_ssAll||_ssUpd){try{
     const _lo=_drLastSchoolObs(c,D);
     const ssFrom=_lo?(function(){var f=_drDaysBefore(_lo,-1),cap=_drDaysBefore(D,92);return f<cap?cap:f;})():from;
     const ssLbl=_lo?'Since last observation ('+_drFmtD(_lo)+')':'Last 4 weeks';
-    ssh=_drSsSummary(_ssc,D,ssFrom,ssLbl)+ssh+_drSsData(_ssc,D,ssFrom,ssLbl);
+    if(_ssAll)ssh=_drSsSummary(_ssc,D,ssFrom,ssLbl)+ssh+_drSsData(_ssc,D,ssFrom,ssLbl);
+    else if(Object.keys(_ssUpdIds).length){var _f=Object.assign({},_ssc,{targets:(_ssc.targets||[]).filter(function(t){return _ssUpdIds[t.id];}),net:(_ssc.net||[]).filter(function(t){return _ssUpdIds[t.id];})});ssh+=_drSsData(_f,D,ssFrom,ssLbl);}
   }catch(e){console.warn('school data skipped',e);}}
   // v-CD: recommendations + observation notes by subject (that day) on School observation / All reports, or with the School Shadow box ticked
   let _ssTop=_ssNotesH,_ssEnd='';
@@ -486,8 +533,8 @@ async function _drFetchNewSessions(cid){
 async function buildAndPrintReport(){
   const gv=function(id){const e=document.getElementById(id);return e?e.value:'';};
   const gc=function(id){const e=document.getElementById(id);return e?e.checked:false;};
-  const opts={date:gv('rb-date')||_todayLocal(),time:gv('rb-time'),tx:gv('rb-tx'),type:gv('rb-type')||'overlap',withData:gc('rb-lgraph'),ssData:gc('rb-ss'),maint:gc('rb-maint'),reinf:gc('rb-reinf')};
-  if(opts.withData){toast('Getting the latest sessions…');await _drFetchNewSessions(selectedClientId);}
+  const opts={date:gv('rb-date')||_todayLocal(),time:gv('rb-time'),tx:gv('rb-tx'),type:gv('rb-type')||'overlap',withData:gc('rb-lgraph'),updData:gc('rb-lupd'),ssData:gv('rb-type')!=='school'&&gc('rb-ss'),maint:gc('rb-maint'),reinf:gc('rb-reinf')};
+  if(opts.withData||opts.updData){toast('Getting the latest sessions…');await _drFetchNewSessions(selectedClientId);}
   const r=_dayReportHtml(opts);
   if(!r)return;
   closeModal();

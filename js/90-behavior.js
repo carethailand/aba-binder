@@ -114,7 +114,7 @@ function renderBehaviorTab(){
       ?'<div class="bip-fld"><label>Function</label><select id="bxfn_'+bip.id+'">'+allFns.map(f=>'<option value="'+f+'">'+bipFnLabel(f)+'</option>').join('')+'</select></div>'
       :'';
     const cntField=hasCnt?'<div class="bip-fld"><label>Count</label>'+_bipStep('bxcnt_'+bip.id,hasRate?'_bipRatePrev(\''+bip.id+'\')':'')+'</div>':'';
-    const durField=hasDur?'<div class="bip-fld"><label>Duration (minutes)</label><input type="text" id="bxdur_'+bip.id+'" inputmode="decimal" placeholder="0"><div class="bip-hint">1:15 = 1 min 15 sec also works</div></div>':'';
+    const durField=hasDur?'<div class="bip-fld"><label>Duration (minutes)</label><input type="text" id="bxdur_'+bip.id+'" inputmode="decimal" placeholder="0"></div>':'';
     // No therapist session = a supervision visit: its hours aren't in the top bar, so ask here (v-BS); only a rate needs hours
     const hrsField=(hasRate&&!_sessStarted)?'<div class="bip-fld"><label>Hours watched</label><input type="number" id="bxhrs_'+bip.id+'" step=".25" min=".25" max="12" placeholder="hrs" oninput="_bipRatePrev(\''+bip.id+'\')" value="'+esc(String((getSupState().clientId===selectedClientId&&getSupState().bipHrs)||''))+'"></div>':'';
     const ents=todayLogs.map(b=>{
@@ -123,7 +123,7 @@ function renderBehaviorTab(){
     }).join('');
     const logForm='<div class="bip-log '+_cxCls(behCtx)+'">'
       +'<div class="bip-logto">'+_icSetting(behCtx==='shadow',16)+' Logging to: '+(behCtx==='shadow'?'SCHOOL SHADOW':'1:1 THERAPY')+' data</div>'
-      +'<div class="bip-meas">This plan measures: '+allMeas.map(m=>'<b>'+measShort[m]+'</b>').join(' · ')+'</div>'
+      +'<div class="bip-meas">This plan measures: '+allMeas.map(m=>'<b>'+measShort[m]+'</b>').join(' · ')+(hasDur?' <span class="bip-mu">(duration: 1:15 = 1 min 15 sec also works)</span>':'')+'</div>'
       +'<div class="bip-fields">'+fnSelector+cntField+durField+hrsField+'</div>'
       +(hasRate?'<div class="bip-rate" id="bxrate_'+bip.id+'">Rate = count ÷ hours.</div>':'')
       +'<input type="text" class="bip-note-in" id="bxn_'+bip.id+'" placeholder="Brief note (optional)">'
@@ -145,8 +145,15 @@ function renderBehaviorTab(){
     const mkSection=(label,key,placeholder)=>{
       const val=bip[key]||'';
       if(isSup){
-        return '<div class="bip-edbox"><div class="bip-edhd">'+label+'</div>'
-          +'<textarea id="bip_'+key+'_'+bip.id+'" rows="'+_taRows(val,5)+'" oninput="_autoGrow(this)" onfocus="_autoGrow(this)" placeholder="'+placeholder+'" onchange="saveBIPField(\''+bip.id+'\',\''+key+'\',this.value)">'+esc(val)+'</textarea></div>';
+        // v-ES (supervisor feedback 16 Dec 2026): supervisors read the same look as therapists (_bipBlock). The pencil (or + Add when empty)
+        // opens the edit box, sized to the text; it still saves with saveBIPField when the box is left (unchanged), Done closes it.
+        if(!_bipEdOpen[bip.id+':'+key]){
+          return val.trim()
+            ?'<div class="bip-vw">'+_bipBlock(label,val)+'<button type="button" class="btn btn-xs btn-outline no-print bip-vw-ed" title="Edit '+label+'" aria-label="Edit '+label+'" onclick="_bipEdTog(\''+bip.id+'\',\''+key+'\',true)">'+ic('pencil',14)+'</button></div>'
+            :'<div class="bip-vw bip-vw0"><div class="bip-vw0-l">'+label+'</div><button type="button" class="btn btn-xs btn-outline no-print" onclick="_bipEdTog(\''+bip.id+'\',\''+key+'\',true)">'+ic('plus',14)+' Add</button></div>';
+        }
+        return '<div class="bip-edbox"><div class="bip-edhd" style="display:flex;align-items:center;gap:8px"><span style="flex:1">'+label+'</span><button type="button" class="btn btn-xs btn-primary no-print" onclick="_bipEdTog(\''+bip.id+'\',\''+key+'\',false)">Done</button></div>'
+          +'<textarea id="bip_'+key+'_'+bip.id+'" rows="'+_taRows(val,2)+'" oninput="_autoGrow(this)" onfocus="_autoGrow(this)" placeholder="'+placeholder+'" onchange="saveBIPField(\''+bip.id+'\',\''+key+'\',this.value)">'+esc(val)+'</textarea></div>';
       }
       return _bipBlock(label,val);
     };
@@ -300,6 +307,15 @@ function _bipRerateSession(h){
 // ═══════════════════════════════════════════════════════
 // BIP — save field on-the-fly (sup)
 // ═══════════════════════════════════════════════════════
+// v-ES: which plan text boxes a supervisor has open for editing (memory only, never saved). Closing saves first if the text changed
+// and the box's own change event has not done it yet (same saveBIPField as before).
+var _bipEdOpen={};
+function _bipEdTog(bipId,key,open){
+  var k=bipId+':'+key;
+  if(!open){var el=document.getElementById('bip_'+key+'_'+bipId);var bip=DB.bips.find(function(b){return b.id===bipId;});if(el&&bip&&(bip[key]||'')!==el.value)saveBIPField(bipId,key,el.value);}
+  _bipEdOpen[k]=!!open;render();
+  if(open)setTimeout(function(){var el=document.getElementById('bip_'+key+'_'+bipId);if(el){el.focus();_autoGrow(el);}},60);
+}
 function saveBIPField(bipId,field,value){if(!requireActiveSession())return;
   const bip=DB.bips.find(b=>b.id===bipId);if(!bip)return;
   bip[field]=value;saveData();
@@ -445,8 +461,9 @@ function drawBIPChart(bip,_cxOv,_idSfx){
     }
 
     const yLabel=measYLabels[meas]||meas;
+    _chWin(canvas,labels.length); // v-ES: newest 15 in view, scroll back for older
     new Chart(canvas,{type:'line',data:{labels,datasets},plugins:[bipModPlugin,bipBreakPlugin],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},
-      plugins:{legend:{display:allFns.length>1||bip.goalValue!=null,labels:{boxWidth:12,font:{size:10}}},
+      plugins:{legend:{display:allFns.length>1||bip.goalValue!=null,align:labels.length>_CH_WIN?'end':'center',labels:{boxWidth:12,font:{size:10}}},
         tooltip:{callbacks:{title:ctx=>ctx[0].label}}},
       scales:{y:{beginAtZero:true,grace:'8%',title:{display:true,text:yLabel,font:{size:10}}},
         x:{ticks:{font:{size:9},maxRotation:45,minRotation:30}}}}});

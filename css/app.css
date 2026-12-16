@@ -111,6 +111,32 @@ details.sd-block[open]>summary .det-arrow{transform:rotate(90deg);}
 .session-graph-wrap.hidden{display:none;}
 .session-graph-wrap.visible{display:block;}
 .chart-wrap{position:relative;height:200px;margin-top:8px;}
+/* v-ES: graph shows the newest 15 points, scroll back for older (_chWin js/85, _svgChart scroll js/40). Opens at the newest (right) end. */
+.chw-scroll,.chw-sc{overflow-x:auto;overflow-y:hidden;direction:rtl;-webkit-overflow-scrolling:touch}
+.chw-sc{height:100%}
+.chw-scroll>.chw-in,.chw-sc>.chw-in{direction:ltr}
+.chw-ax{position:absolute;left:0;top:0;pointer-events:none;z-index:1}
+.chw-box{position:relative}
+.chw-yax{position:absolute;left:0;top:0;pointer-events:none}
+.chw-in{position:relative;height:100%;max-width:8000px}
+.rf-scroll{max-height:190px;overflow-y:auto;overscroll-behavior:contain} /* v-ES reinforcer list: shorter box, scroll for the rest */
+@media print{.rf-scroll{max-height:none;overflow:visible}}
+.abc-mo{border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:#fff;overflow:hidden} /* v-ES ABC month cards */
+.abc-mo>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:.92rem}
+.abc-mo>summary::-webkit-details-marker{display:none}
+.abc-mo>summary .det-arrow{display:inline-flex;transition:transform .15s}
+.abc-mo[open]>summary .det-arrow{transform:rotate(90deg)}
+.abc-mo-n{margin-left:auto;font-size:.76rem;color:var(--muted)}
+.abc-mo>.abc-list{padding:0 10px 10px}
+@media print{.abc-mo>summary .det-arrow{display:none}}
+.ts-tag{display:inline-block;font-size:.78rem;font-weight:800;letter-spacing:.04em;padding:3px 11px;border-radius:999px;background:#eef1f4;color:#374151;line-height:1.3} /* v-ES DTT / NET tag */
+.ts-dtt{background:#1f8ec4;color:#fff}
+.ts-net{background:#7a56c8;color:#fff}
+.bip-vw{position:relative;padding-right:40px} /* v-ES supervisor read view of a BIP plan box + pencil */
+.bip-vw-ed{position:absolute;top:2px;right:0}
+.bip-vw0{display:flex;align-items:center;gap:8px;margin-bottom:12px;border-left:3px solid #cdd3db;padding:6px 0 6px 12px}
+.bip-vw0-l{flex:1;font-size:.72rem;font-weight:800;color:#94a0ae;text-transform:uppercase;letter-spacing:.06em}
+.chw-hint{display:flex;align-items:center;justify-content:flex-end;gap:3px;font-size:.68rem;color:var(--muted);margin:2px 2px 0}
 .mastered-table{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:2px;}
 .mastered-table th{background:#f0faed;color:#2f6b2c;font-weight:700;padding:5px 8px;text-align:left;border-bottom:2px solid #bfe6b8;}
 .mastered-table td{padding:5px 8px;border-bottom:1px solid #e6e9ee;vertical-align:top;}
@@ -674,7 +700,7 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 .bip-sec>summary{min-height:48px;}
 .bip-sub2{font-weight:600;font-size:.76rem;color:var(--muted);text-transform:none;letter-spacing:0;}
 .bip-ov{display:flex;flex-wrap:wrap;gap:16px;}
-.bip-ovc{flex:1 1 220px;min-width:0;}
+.bip-ovc{flex:1 1 100%;min-width:0;} /* v-ES: definition first, then functions, stacked on every screen size */
 .bip-ovc p{font-size:.86rem;line-height:1.55;margin:0 0 6px;overflow-wrap:anywhere;}
 .bip-cap{font-size:.72rem;font-weight:800;letter-spacing:.05em;color:var(--muted);margin:0 0 4px;}
 .bip-ovc .bip-fns{margin-bottom:10px;}

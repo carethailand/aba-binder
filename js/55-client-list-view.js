@@ -92,6 +92,16 @@ function _clFilter(v){
   var m=document.getElementById('cl-none');if(m)m.style.display=shown?'none':'block';
 }
 function countFlags(cid){return DB.lessons.filter(l=>l.clientId===cid).reduce((s,l)=>s+l.sds.reduce((s2,sd)=>s2+sd.targets.filter(t=>t.status==='flagged').length,0),0);}
+// v-ES (supervisor feedback 16 Dec 2026): age worked out from the saved date of birth each time it is shown (Thailand date), so it goes up by itself.
+// Nothing new is saved. '2019-07-22' -> '7 y 4 m'; empty or not a date -> ''.
+function _ageTxt(dob){
+  var m=String(dob||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return '';
+  var t=_todayLocal().split('-').map(Number),y=t[0]-(+m[1]),mo=t[1]-(+m[2]);
+  if(t[2]<(+m[3]))mo--;
+  if(mo<0){y--;mo+=12;}
+  if(y<0)return '';
+  return y+' y '+mo+' m';
+}
 function showAddClient(){modal('<h3 style="margin-bottom:14px">Add Client</h3><label>Name<input id="nc-n" type="text"></label><label style="margin-top:10px">DOB<input id="nc-d" type="date"></label><label style="margin-top:10px">Diagnosis<input id="nc-dx" type="text" value="ASD"></label><div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-primary" onclick="addNewClient()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>');}
 function addNewClient(){const name=document.getElementById('nc-n').value.trim();if(!name)return;const nc={id:uid(),name,dob:document.getElementById('nc-d').value,diagnosis:document.getElementById('nc-dx').value,supervisor:currentUser.id,notes:[],reinforcers:[]};DB.clients.push(nc);sbSaveClient(nc);render();}
 
@@ -256,6 +266,7 @@ function renderClientView(){
   var _ini=(c.name||'?').trim().charAt(0).toUpperCase()||'?';
   var _hasStrip=!!stickyBar;
   var _dxChip=(c.diagnosis||'').trim()?'<span class="badge badge-gray ch2-dx" title="'+esc(c.diagnosis)+'">'+esc(c.diagnosis)+'</span>':'';
+  var _ageT=_ageTxt(c.dob);if(_ageT)_dxChip+='<span class="badge badge-gray ch2-age" title="Age today">'+esc(_ageT)+'</span>'; // v-ES age from date of birth
   var _head='<div class="client-head2 ch2'+(_hasStrip?' ch2-nm0':'')+'"><div class="ch2-l">'
     +(_hasStrip?'<h2 class="ch-pn">'+esc(c.name)+'</h2>':'<div class="ch2-name"><span class="cl-av ch2-av" aria-hidden="true">'+esc(_ini)+'</span><h2>'+esc(c.name)+'</h2></div>')
     +'<div class="ch2-sub">'+_dxChip+'<span class="ch-info">'+_chInfo+'</span></div></div>'+_chMenuHtml(c)+'</div>';

@@ -1030,13 +1030,13 @@ function renderSchoolShadowTab(){
         ea=(_earlier.length?'<div style="font-size:.68rem;color:#94a0ae;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin:0 0 2px">Earlier today</div>'+_earlier.map(_ssNetPill).join('')+'<div style="font-size:.68rem;color:#94a0ae;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin:8px 0 2px">This session</div>':'')+_ssNetBox(nn.id,'',_mine,'');}
       else if(editing){ea=_pts.map(function(p,i){return _ssNetBox(nn.id,p.sid||'',p,p.tx?(''+p.tx).split(' ')[0]:('#'+(i+1)));}).join('')+_ssNetBox(nn.id,'new',null,'Add a point');} // one row per saved point + one blank row
       else{ea=_pts.length?_pts.map(_ssNetPill).join(''):'<div style="font-size:.82rem;color:var(--muted)">no entry yet</div>';}
-      var _graph=(function(){var pts=_ssNetGraph(ss.netLog,nn.id,'','');return pts.length?('<div style="margin-top:10px;border-top:1px solid #f2f4f6;padding-top:8px"><div style="font-size:.68rem;color:#94a0ae;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px">Trend · % correct over time</div>'+_svgChart(pts,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:80,color:'#1f8ec4'})+'<div style="font-size:.68rem;color:#6b7280;margin-top:2px"><span style="color:#22c55e;font-weight:700">– –</span> 80% mastery</div></div>'):'';})();return '<div style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:10px;overflow:hidden"><div class="ss-sdh"><div style="font-weight:700;font-size:.9rem;color:#234b63">'+esc(nn.name)+'</div>'+(nn.sd?'<div style="font-size:.74rem;color:#6b7280;margin-top:2px">SD: '+esc(nn.sd)+(nn.r?' · R: '+esc(nn.r):'')+'</div>':'')+'</div><div style="padding:10px 12px">'+_ssNotesBlock(ss,nn,'net')+ea+_graph+'</div></div>';}).join('');
+      var _graph=(function(){var pts=_ssNetGraph(ss.netLog,nn.id,'','');return pts.length?('<div style="margin-top:10px;border-top:1px solid #f2f4f6;padding-top:8px"><div style="font-size:.68rem;color:#94a0ae;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px">Trend · % correct over time</div>'+_svgChart(pts,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:80,color:'#1f8ec4',scroll:true})+'<div style="font-size:.68rem;color:#6b7280;margin-top:2px"><span style="color:#22c55e;font-weight:700">– –</span> 80% mastery</div></div>'):'';})();return '<div style="border:1px solid #e6e9ee;border-radius:8px;margin-bottom:10px;overflow:hidden"><div class="ss-sdh"><div style="font-weight:700;font-size:.9rem;color:#234b63">'+esc(nn.name)+'</div>'+(nn.sd?'<div style="font-size:.74rem;color:#6b7280;margin-top:2px">SD: '+esc(nn.sd)+(nn.r?' · R: '+esc(nn.r):'')+'</div>':'')+'</div><div style="padding:10px 12px">'+_ssNotesBlock(ss,nn,'net')+ea+_graph+'</div></div>';}).join('');
     h+=_netCards;if(active)h+='<button type="button" class="btn btn-primary" style="margin-top:6px" onclick="_ssSaveAll()">Save NET</button>';else if(editing)h+=_ssEditBtns();
   }
   h+=_ssStatusLists(ss.net,'net');
   h+='</div>';
   var _netH=h;h='';
-  if(active)h+='<div class="card"><p style="font-size:.76rem;color:var(--muted);margin:0 0 6px">A note about today’s shadow — saved to Team Notes when you End &amp; Save.</p><textarea id="ss-sess-notes" rows="3" placeholder="How today went, anything the team should know..." style="font-size:.84rem" oninput="var _st=getSessState();_st._ssNote=this.value;setSessState(_st);">'+esc((getSessState()._ssNote)||'')+'</textarea></div>';
+  if(active)h+='<div class="card"><p style="font-size:.76rem;color:var(--muted);margin:0 0 6px">A note about today’s shadow — saved when you End &amp; Save; the team reads it under School Shadow session notes below.</p><textarea id="ss-sess-notes" rows="3" placeholder="How today went, anything the team should know..." style="font-size:.84rem" oninput="var _st=getSessState();_st._ssNote=this.value;setSessState(_st);">'+esc((getSessState()._ssNote)||'')+'</textarea></div>';
   var _sessH=h;h=_head;
   // v-DR: one screen per role (look and order only; who may write what is unchanged)
   var _sup=['admin','supervisor','director'].includes(currentUser.role)&&!_ssTxMode();
@@ -1058,10 +1058,18 @@ function renderSchoolShadowTab(){
     h+=_ssSec('tn',m,ic('list-details',16)+' Target by period',_ssTbpCount(ss),_tnH,false,true);
     h+=_ssGrp(active?('Today \u00b7 '+_dayR):'School days',_ssSec('day',m,_dayT,active?'':_dayR,_dayH,true,false,editing)+_ssSec('net',m,ic('target',16)+' NET targets (% correct)','',_netH,true,false,editing)+_ssSec('sess',m,ic('message',16)+' Session note (for the team)','',_sessH,true,true));
   }
-  h+=_ssGrp('Notes by subject',_subj);
+  var _txn=_ssSessNotesFeed();
+  h+=_ssGrp('Notes by subject',_subj+(_txn?_ssSec('txn',m,ic('messages',16)+' School Shadow session notes',_txn.n+' note'+(_txn.n!==1?'s':''),_txn.h,false,true):''));
   h+=_ssGrp('Progress',_prog);
   h+='</div>';
   return h;
+}
+// v-ES (supervisor feedback 16 Dec 2026): the therapists' School Shadow "Session note (for the team)" list, moved here from the Team Notes tab.
+// Look only: same notes (sessions with setting 'shadow' and a note), same shared notes look, newest on top. Returns null when there are none.
+function _ssSessNotesFeed(){
+  var list=DB.sessions.filter(function(s){return s.clientId===selectedClientId&&s.notes&&(''+s.notes).trim()&&(s.setting||'therapy')==='shadow';});
+  if(!list.length)return null;
+  return {n:list.length,h:_noteFeed(list.map(function(s){return {n:{id:s.id,date:String(s.date||s.createdAt||'').slice(0,10),createdAt:s.createdAt},who:_nfWho({txName:s.txName}),body:formatNoteText(s.notes)};}),{tone:'team'})};
 }
 // v-DR: School Shadow sections look like the 1:1 lesson cards (blue bar, open / close). Open state is kept per screen (m) while the app is open.
 var _ssSecOpen={};
