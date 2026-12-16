@@ -65,6 +65,7 @@ test kit, and never change these as a side effect of another job.
 - Notes edit/delete for ALL note types lives in **85-lessons-view**.
 - The ONE notes look for every notes list and add-note box (`_noteFeed`, `_noteAddBox`, `_nfBtns`, v-DG) also lives in **85-lessons-view**; its CSS is the `.nf-*` block in css/app.css. Every notes list calls it (js/70, 80, 85, 92). New notes lists must use it too.
 - The ONE "Note saved ✓" message for a new note (`_noteSaved`, `_noteSavedLesson`, v-DH) also lives in **85-lessons-view**; new add-note handlers must use it.
+- The criteria banner (`_critBanner`) and who may press Meet criteria (`_mcCan`, `_mcStepReady`) live in **82-save-mastery** (v-EU), but the Meet criteria pop-up and save (`showMeetCriteria`, `applyMeetCriteria`) are in **86-lesson-actions** and save through `_arcLessonEdit` from **15-archive-export** (fresh copy of the lesson).
 - `_todayLocal` (Thailand date) is in **05-housekeeping**; `_workDate` / `_workKind` are in **20-state-sessions**.
 - `render()` (redraws the screen) is in **50-login-shell**.
 - The child's name on a client page is drawn ONCE (v-EN): in the session strip when there is one, else at the top of the page header (`renderClientView`, js/55). Do not add it a second time. The client list rows are `.cl-item` (the older `.cl-row` is the small check line inside lessons).

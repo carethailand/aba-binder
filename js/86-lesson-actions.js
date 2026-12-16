@@ -419,34 +419,63 @@ function confirmDeleteSD(lId,sId){
   sbSaveLesson(l);closeModal();render();toast('SD deleted.');
 }
 function showMeetCriteria(lId,sId,tId){if(!requireActiveSession())return;
-  const l=DB.lessons.find(x=>x.id===lId),sd=l.sds.find(x=>x.id===sId),t=sd.targets.find(x=>x.id===tId);
+  // v-EU: seniors, supervisors and directors (_mcCan). A senior moves ONLY to the next step and only when the current
+  // step met criteria; supervisors / directors may still pick any step. The last step never moves here: it becomes Ready to master.
+  if(!_mcCan()){toast('Only a senior therapist or a supervisor can move a target to the next step.','error',4000);return;}
+  const l=DB.lessons.find(x=>x.id===lId),sd=l&&l.sds.find(x=>x.id===sId),t=sd&&sd.targets.find(x=>x.id===tId);if(!t)return;
   const steps=t.teachingSteps||[];
   if(!steps.length){toast('No teaching steps defined for this target. Supervisor can add them in Edit Target.');return;}
   const cur=t.dtStepIndex!=null?t.dtStepIndex:0;
-  const opts=steps.map(function(s,i){
-    const isCur=i===cur;
-    return '<option value="'+i+'"'+(i===cur+1?' selected':'')+(isCur?' disabled':'')+'>Step '+(i+1)+': '+s+(isCur?' (current)':'')+'</option>';
-  }).join('');
-  modal('<h3 style="margin-bottom:4px">'+ic('target',18)+' Meet Criteria</h3>'+
-    '<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Target: <strong>'+esc(t.name)+'</strong><br>Current step: <strong>Step '+(cur+1)+': '+(steps[cur]||'—')+'</strong></p>'+
-    '<label style="font-weight:600;font-size:.85rem">Move to step:</label>'+
-    '<select id="mc-step" style="width:100%;margin-top:6px">'+opts+'</select>'+
+  const isSup=['supervisor','director'].includes(currentUser.role);
+  let pick;
+  if(isSup){
+    const opts=steps.map(function(s,i){
+      const isCur=i===cur;
+      return '<option value="'+i+'"'+(i===cur+1?' selected':'')+(isCur?' disabled':'')+'>Step '+(i+1)+': '+esc(s)+(isCur?' (current)':'')+'</option>';
+    }).join('');
+    pick='<label style="font-weight:600;font-size:.85rem">Move to step:</label><select id="mc-step" style="width:100%;margin-top:6px">'+opts+'</select>';
+  } else {
+    if(!_mcStepReady(l,t)){toast((t.status==='flagged'||cur>=steps.length-1)?'This is the last step: when it meets criteria it shows Ready to master and waits for a supervisor.':'This step has not met criteria yet.','error',5000);return;}
+    pick='<input type="hidden" id="mc-step" value="'+(cur+1)+'"><div style="background:#e2f0f7;color:#234b63;border-radius:10px;padding:10px 12px;font-size:.88rem">Move to <strong>Step '+(cur+2)+': '+esc(steps[cur+1]||'')+'</strong></div>';
+  }
+  modal('<h3 style="margin-bottom:4px">'+ic('target',18)+' Meet criteria</h3>'+
+    '<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Target: <strong>'+esc(t.name)+'</strong><br>Current step: <strong>Step '+(cur+1)+': '+esc(steps[cur]||'—')+'</strong></p>'+
+    pick+
     '<div style="display:flex;gap:8px;margin-top:14px">'+
-    '<button class="btn btn-primary" onclick="applyMeetCriteria(\''+lId+'\',\''+sId+'\',\''+tId+'\')">Confirm</button>'+
+    '<button class="btn btn-primary" id="mc-go" onclick="applyMeetCriteria(\''+lId+'\',\''+sId+'\',\''+tId+'\','+cur+')">Confirm</button>'+
     '<button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>');
 }
-function applyMeetCriteria(lId,sId,tId){if(!requireActiveSession())return;
-  const l=DB.lessons.find(x=>x.id===lId),sd=l.sds.find(x=>x.id===sId),t=sd.targets.find(x=>x.id===tId);
+// v-EU: saved on a FRESH copy of the lesson (_arcLessonEdit: re-read, change, sbSaveLesson), so a stale screen copy never
+// overwrites someone else's lesson change. The screen changes only after the database confirmed. Refused if the target
+// moved since the pop-up opened (from), or (senior) the step no longer meets criteria on the saved copy.
+async function applyMeetCriteria(lId,sId,tId,from){if(!requireActiveSession())return;
+  if(!_mcCan())return;
   const el=document.getElementById('mc-step');if(!el)return;
-  const newIdx=parseInt(el.value);
-  const steps=t.teachingSteps||[];
-  const today=_workDate();
-  if(!t.dtStepChanges)t.dtStepChanges=[];
+  const newIdx=parseInt(el.value,10);if(isNaN(newIdx))return;
+  const go=document.getElementById('mc-go');if(go){if(go.disabled)return;go.disabled=true;go.textContent='Saving…';}
+  // keep this session's taps over the redraw: save the draft now (the page is settled), and cancel a draft write still
+  // waiting from a tap, which could otherwise run between the redraw and the taps being put back and save a blank screen
+  if(selectedTab==='session'&&typeof saveSessionDraft==='function'){saveSessionDraft();try{if(typeof _draftInputTimer!=='undefined'&&_draftInputTimer){clearTimeout(_draftInputTimer);_draftInputTimer=null;}}catch(e){}}
+  const isSup=['supervisor','director'].includes(currentUser.role);
+  const today=_workDate(),kind=_workKind();
   const sessCountNow=DB.sessions.filter(s=>s.clientId===selectedClientId&&s.lessonData&&s.lessonData.some(ld=>ld.lessonId===lId&&ld.targets&&ld.targets.some(tt=>tt.targetId===tId&&(tt.pct!=null||tt.rating!=null)&&!tt.na))).length;
-  t.dtStepChanges.push({kind:_workKind(),from:t.dtStepIndex||0,to:newIdx,date:today,sessionCount:sessCountNow,by:currentUser.id,byName:currentUser.name,reason:'meet_criteria'});
-  t.dtStepIndex=newIdx;
-  saveData();closeModal();render();
-  toast('✅ '+t.name+' → Step '+(newIdx+1)+': '+(steps[newIdx]||''),4000);
+  let why='',name='',stepTxt='';
+  const res=await _arcLessonEdit(lId,function(srv){
+    const sd2=(srv.sds||[]).find(x=>x.id===sId);const t2=sd2&&(sd2.targets||[]).find(x=>x.id===tId);
+    if(!t2){why='gone';return false;}
+    const cur2=t2.dtStepIndex||0,steps2=t2.teachingSteps||[];
+    if(from!=null&&cur2!==from){why='moved';return false;}
+    if(newIdx<0||newIdx>=steps2.length||newIdx===cur2){why='bad';return false;}
+    if(!isSup&&(newIdx!==cur2+1||!_mcStepReady(srv,t2))){why='notmet';return false;}
+    if(!t2.dtStepChanges)t2.dtStepChanges=[];
+    t2.dtStepChanges.push({kind:kind,from:cur2,to:newIdx,date:today,sessionCount:sessCountNow,by:currentUser.id,byName:currentUser.name,reason:'meet_criteria'});
+    t2.dtStepIndex=newIdx;name=t2.name;stepTxt=steps2[newIdx]||'';
+  });
+  if(res==='ok'){closeModal();render();toast('✅ '+name+' → Step '+(newIdx+1)+': '+stepTxt,4000);return;}
+  if(res==='gone'){closeModal();render();
+    toast(why==='moved'?'This target was already moved to another step by someone else. The screen now shows the saved step.':why==='notmet'?'This step does not meet criteria on the saved record. Nothing was changed.':'This target changed on another device. Nothing was changed — please look again.','error',6000);return;}
+  if(go){go.disabled=false;go.textContent='Confirm';}
+  toast('⚠ Could not save the step change. Nothing was changed — please check your connection and try again.','error',6000);
 }
 function editTarget(lId,sId,tId){if(!requireActiveSession())return;
   const l=DB.lessons.find(x=>x.id===lId),sd=l.sds.find(x=>x.id===sId),t=sd.targets.find(x=>x.id===tId);

@@ -246,6 +246,16 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
 .alert-info{background:#e2f0f7;color:#234b63;}
 .alert-warn{background:var(--warn-light);color:#8a6410;border:1px solid #e8c14e;}
 .mastery-flag{background:var(--warn-light);border:1.5px solid var(--warn);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:.87rem;}
+/* v-EU criteria banner (_critBanner, js/82): Session screen + Program Edit */
+.crit-b{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;border-radius:12px;padding:9px 12px;margin:6px 0 8px;font-size:.86rem;line-height:1.35;}
+.crit-b>svg{flex:none;}
+.crit-t{flex:1;min-width:180px;display:flex;flex-direction:column;gap:1px;}
+.crit-t span{font-size:.8rem;opacity:.9;}
+.crit-s{background:#e2f0f7;color:#234b63;border:1.5px solid #93c5fd;}
+.crit-m{background:#fbeecb;color:#8a6410;border:1.5px solid #e8c14e;}
+.crit-b .crit-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 12px;font-size:.82rem;}
+.crit-b .crit-go{background:var(--primary);color:#fff;border:none;}
+@media (max-width:640px){.crit-b .crit-btn{min-height:44px;width:100%;justify-content:center;}}
 .checklist-wrap{background:#f5f6f8;border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-top:10px;}
 .checklist-wrap h4{font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
 .cl-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:.85rem;}

@@ -130,6 +130,7 @@ function renderTargetSessionEntry(lesson,sd,target){
   if(target.dataType!=='checklist'){html+='<button type="button" class="btn btn-xs btn-outline no-print tg-gb" onclick="toggleSessionGraph(\''+graphId+'\',\''+lesson.id+'\',\''+sd.id+'\',\''+target.id+'\')">'+ic('chart-line',16)+' Graph</button>';}
   html+='</div>';
   if(target.note)html+='<div class="tg-note">'+ic('pin',16)+' <span>'+esc(target.note)+'</span></div>';
+  html+=_critBanner(lesson,sd,target,'sess'); // v-EU: criteria banner for everyone (Meet criteria inside for seniors / supervisors)
   if(target.dataType==='percent')html+=_pkLastNote(target.id,false); // v-EK: last trial notes only for % correct
   else if(target.dataType==='ta')html+=_pkLastNote(target.id,true);
 

@@ -517,15 +517,46 @@ function checkFirstTrialCriteria(lesson,target){
   saveData();
 }
 
+// v-EU: who may press Meet criteria (move a target to its next teaching step): seniors, supervisors, directors.
+// Never on a view-only case or a limited cover day. Juniors / QCD see the banner but no button.
+function _mcCan(){
+  var r=currentUser&&currentUser.role;
+  if(!['senior','supervisor','director'].includes(r))return false;
+  if(typeof isViewOnly==='function'&&isViewOnly())return false;
+  if(typeof _coverSupLimited==='function'&&_coverSupLimited())return false;
+  return true;
+}
+// v-EU: a first-trial target whose CURRENT teaching step met criteria and is not the last step (else null)
+function _mcStepReady(lesson,t){
+  if(!lesson||!t||t.dataType!=='checklist')return null;
+  if(t.status==='mastered'||t.status==='flagged'||t.status==='on_hold')return null;
+  if(!(t.teachingSteps&&t.teachingSteps.length>1))return null;
+  var e=_ftStepEval(lesson,t);
+  return (e.met&&!e.isLast)?e:null;
+}
+// v-EU: the ONE criteria banner, on the Session screen (where='sess', everyone) and in Program Edit (where='edit').
+// Step met -> Meet criteria button inside the banner (_mcCan). Ready to master -> waits for a supervisor;
+// no Mastered button here (supervisors use Mastered beside Edit). Only reads; the buttons call the usual functions.
+function _critBanner(lesson,sd,t,where){
+  if(!lesson||!sd||!t||t.status==='mastered'||t.status==='on_hold')return '';
+  var isSup=['supervisor','director'].includes(currentUser&&currentUser.role);
+  var a='\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\'';
+  if(t.status==='flagged'){
+    var sub=(where==='edit'&&isSup)?'Press Mastered beside Edit when you agree, or Keep active.':'Waiting for a supervisor to check and master it.';
+    var keep=(where==='edit'&&isSup)?'<button class="btn btn-xs btn-outline no-print unlock-exempt crit-btn" onclick="rejectMastery('+a+')">Keep active</button>':'';
+    return '<div class="crit-b crit-m">'+ic('flag',16)+'<div class="crit-t"><strong>Ready to master</strong><span>'+sub+'</span></div>'+keep+'</div>';
+  }
+  var e=_mcStepReady(lesson,t);if(!e)return '';
+  var btn=_mcCan()?'<button class="btn btn-xs no-print unlock-exempt crit-btn crit-go" onclick="showMeetCriteria('+a+')">'+ic('target',15)+' Meet criteria</button>':'';
+  var sub2='Ready for Step '+(e.cur+2)+': '+esc(e.steps[e.cur+1]||'')+(btn?'':' — a senior therapist or supervisor moves it on.');
+  return '<div class="crit-b crit-s">'+ic('flag',16)+'<div class="crit-t"><strong>Step '+(e.cur+1)+' criteria met</strong><span>'+sub2+'</span></div>'+btn+'</div>';
+}
 function _ftCriteriaProgress(lesson,target){
   if(!target||target.dataType!=='checklist'||target.status==='mastered')return '';
   const e=_ftStepEval(lesson,target);
-  if(target.status==='flagged'){
-    return '<div style="margin-top:8px;font-size:.75rem;color:#8a6410;background:#fbeecb;border-radius:6px;padding:5px 9px">'+ic('flag',14)+' Criteria met (all steps) — ready to master</div>';
-  }
-  if(e.met&&!e.isLast){
-    return '<div style="margin-top:8px;font-size:.75rem;color:#234b63;background:#e2f0f7;border-radius:6px;padding:5px 9px">'+ic('flag',14)+' Step '+(e.cur+1)+' criteria met — ready to advance to Step '+(e.cur+2)+' (tap 🎯 Meet Criteria)</div>';
-  }
+  // v-EU: ready to master / step met are shown by the criteria banner (_critBanner) at the top of the target
+  if(target.status==='flagged')return '';
+  if(e.met&&!e.isLast)return '';
   const remain=Math.max(e.rule.sessions-e.streak,0);
   const stepLbl=(e.steps.length>1)?(' · Step '+(e.cur+1)):'';
   return '<div style="margin-top:8px;font-size:.75rem;color:var(--muted)">Toward criteria: <strong style="color:#3a5a2c">'+e.streak+'</strong> / '+e.rule.sessions+' independent in a row'+(remain>0?' — '+remain+' more':'')+' · needs '+e.rule.therapists+' therapist'+(e.rule.therapists>1?'s':'')+stepLbl+'</div>';
