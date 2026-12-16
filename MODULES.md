@@ -65,6 +65,7 @@ test kit, and never change these as a side effect of another job.
 - Notes edit/delete for ALL note types lives in **85-lessons-view**.
 - The ONE notes look for every notes list and add-note box (`_noteFeed`, `_noteAddBox`, `_nfBtns`, v-DG) also lives in **85-lessons-view**; its CSS is the `.nf-*` block in css/app.css. Every notes list calls it (js/70, 80, 85, 92). New notes lists must use it too.
 - The ONE "Note saved ✓" message for a new note (`_noteSaved`, `_noteSavedLesson`, v-DH) also lives in **85-lessons-view**; new add-note handlers must use it.
+- Text styling for Sup Notes and BIP (v-EV: `_rtFmt`, `_rtNote`, `_rtInl`, style buttons `_rtBar` / `_rtWrap`, preview `_rtPrev`) lives in **85-lessons-view** next to the shared notes look; js/40 (`_bipBlock`, `_drParas(txt,1)`), js/90 (BIP boxes) and js/92 (Sup Notes, Report tab) call it, and the archive viewer in **15** has its own copy (`RTF`).
 - The criteria banner (`_critBanner`) and who may press Meet criteria (`_mcCan`, `_mcStepReady`) live in **82-save-mastery** (v-EU), but the Meet criteria pop-up and save (`showMeetCriteria`, `applyMeetCriteria`) are in **86-lesson-actions** and save through `_arcLessonEdit` from **15-archive-export** (fresh copy of the lesson).
 - `_todayLocal` (Thailand date) is in **05-housekeeping**; `_workDate` / `_workKind` are in **20-state-sessions**.
 - `render()` (redraws the screen) is in **50-login-shell**.

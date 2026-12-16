@@ -138,7 +138,7 @@ function renderBehaviorTab(){
     const goalLine=(bip.goal?'<div class="bip-line"><strong>Goal:</strong> '+esc(bip.goal)+(bip.goalDeadline?' <span class="bip-mu">by '+bip.goalDeadline+'</span>':'')+'</div>':'')
       +(bip.baseline?'<div class="bip-line"><strong>Baseline:</strong> '+esc(bip.baseline)+'</div>':'')
       +(bip.currentProgress?'<div class="bip-line"><strong>Current:</strong> '+esc(bip.currentProgress)+'</div>':'');
-    const ovHtml='<div class="bip-ov"><div class="bip-ovc">'+(bip.description?'<div class="bip-cap">DEFINITION</div><p>'+esc(bip.description)+'</p>':'')+'</div>'
+    const ovHtml='<div class="bip-ov"><div class="bip-ovc">'+(bip.description?'<div class="bip-cap">DEFINITION</div><p>'+_rtInl(bip.description)+'</p>':'')+'</div>'
       +'<div class="bip-ovc"><div class="bip-cap">FUNCTIONS</div><div class="bip-fns">'+fnBadges+'</div>'
       +'<div class="bip-cap">MEASUREMENT</div><div class="bip-fns">'+allMeas.map(m=>'<span class="badge" style="background:'+measColors[m]+'22;color:'+measColors[m]+';border:1px solid '+measColors[m]+'44">'+measLabels[m]+'</span>').join('')+'</div>'+goalLine+'</div></div>';
     // supervisors edit the text in place (saved by saveBIPField, unchanged); everyone else reads it
@@ -153,7 +153,8 @@ function renderBehaviorTab(){
             :'<div class="bip-vw bip-vw0"><div class="bip-vw0-l">'+label+'</div><button type="button" class="btn btn-xs btn-outline no-print" onclick="_bipEdTog(\''+bip.id+'\',\''+key+'\',true)">'+ic('plus',14)+' Add</button></div>';
         }
         return '<div class="bip-edbox"><div class="bip-edhd" style="display:flex;align-items:center;gap:8px"><span style="flex:1">'+label+'</span><button type="button" class="btn btn-xs btn-primary no-print" onclick="_bipEdTog(\''+bip.id+'\',\''+key+'\',false)">Done</button></div>'
-          +'<textarea id="bip_'+key+'_'+bip.id+'" rows="'+_taRows(val,2)+'" oninput="_autoGrow(this)" onfocus="_autoGrow(this)" placeholder="'+placeholder+'" onchange="saveBIPField(\''+bip.id+'\',\''+key+'\',this.value)">'+esc(val)+'</textarea></div>';
+          +_rtBar('bip_'+key+'_'+bip.id) // v-EV: style buttons + preview; the box still saves with saveBIPField on change (unchanged)
+          +'<textarea id="bip_'+key+'_'+bip.id+'" data-rt="bip" rows="'+_taRows(val,2)+'" oninput="_autoGrow(this);_rtPrev(this)" onfocus="_autoGrow(this)" placeholder="'+placeholder+'" onchange="saveBIPField(\''+bip.id+'\',\''+key+'\',this.value)">'+esc(val)+'</textarea>'+_rtPrevBox('bip_'+key+'_'+bip.id,'bip',val)+'</div>';
       }
       return _bipBlock(label,val);
     };
@@ -489,7 +490,7 @@ function showAddBIP(){if(!requireActiveSession())return;
   const fnChecks=BIP_FUNCTIONS.map(f=>'<label style="font-weight:400;display:flex;align-items:center;gap:4px"><input type="checkbox" id="nb-fn-'+f.id+'" value="'+f.id+'"> '+f.label+'</label>').join('');
   modal('<h3 style="margin-bottom:14px">Add Behavior (BIP)</h3>'
     +'<label>Behavior name<input id="nb-n" type="text" placeholder="e.g. Tantrum"></label>'
-    +'<label style="margin-top:10px">Operational Definition<textarea id="nb-d" rows="4" oninput="_autoGrow(this)" placeholder="Define topography, onset/offset, separation rule..."></textarea></label>'
+    +'<label style="margin-top:10px">Operational Definition'+_rtBar('nb-d')+'<textarea id="nb-d" data-rt="bip" rows="4" oninput="_autoGrow(this);_rtPrev(this)" placeholder="Define topography, onset/offset, separation rule..."></textarea></label>'+_rtPrevBox('nb-d','bip','')
     +'<div style="margin-top:10px"><label style="font-weight:600;font-size:.85rem">Functions (select all that apply)</label>'
     +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">'+fnChecks+'</div></div>'
     +'<div style="margin-top:10px"><label style="font-weight:600;font-size:.85rem">Measurement (select all that apply)</label>'
@@ -541,7 +542,7 @@ function editBIP(bipId){if(!requireActiveSession())return;
   const fnChecks=BIP_FUNCTIONS.map(f=>'<label style="font-weight:400;display:flex;align-items:center;gap:4px"><input type="checkbox" id="eb-fn-'+f.id+'" value="'+f.id+'"'+(fns.includes(f.id)?' checked':'')+'>'+f.label+'</label>').join('');
   modal('<h3 style="margin-bottom:14px">Edit BIP — '+esc(bip.name)+'</h3>'
     +'<label>Behavior name<input id="eb-n" type="text" value="'+esc(bip.name)+'"></label>'
-    +'<label style="margin-top:10px">Operational Definition<textarea id="eb-d" rows="'+_taRows(bip.description,4)+'" oninput="_autoGrow(this)" onfocus="_autoGrow(this)">'+esc(bip.description||'')+'</textarea></label>'
+    +'<label style="margin-top:10px">Operational Definition'+_rtBar('eb-d')+'<textarea id="eb-d" data-rt="bip" rows="'+_taRows(bip.description,4)+'" oninput="_autoGrow(this);_rtPrev(this)" onfocus="_autoGrow(this)">'+esc(bip.description||'')+'</textarea></label>'+_rtPrevBox('eb-d','bip',bip.description||'')
     +'<div style="margin-top:10px"><label style="font-weight:600;font-size:.85rem">Functions</label>'
     +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">'+fnChecks+'</div></div>'
     +'<div style="margin-top:10px"><label style="font-weight:600;font-size:.85rem">Measurement</label>'

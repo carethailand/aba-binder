@@ -168,8 +168,10 @@ function renderNotesTab(){
 
   // ── Notes feed — supervisor notes only (therapist session notes live with their sessions / Team Notes) ──
   // v-DG: shared notes look (_noteFeed): supervisor notes only, add box on top, newest on top, scroll box; saveNote is unchanged
-  const rows=(c.notes||[]).map(function(n,i){return {n:n,i:i,tag:'<span class="sup-badge">SUP</span>',btns:_noteBtns('gen',n,{cid:c.id,idx:i})};}).filter(function(r){return r.n.type!=='therapist';});
-  const addForm=isSup?_noteAddBox('note-t','Write note...','onclick="saveNote()"',{rows:3}):'';
+  // v-EV: text styling (bold / underline / highlights) drawn by _rtNote; style buttons + preview on the add box (rich); saveNote unchanged
+  const rows=(c.notes||[]).map(function(n,i){return {n:n,i:i,tag:'<span class="sup-badge">SUP</span>',btns:_noteBtns('gen',n,{cid:c.id,idx:i}),body:_rtNote(n.text||'')};}).filter(function(r){return r.n.type!=='therapist';});
+  const addForm=isSup?_noteAddBox('note-t','Write note...','onclick="saveNote()"',{rows:3,rich:true}):'';
+  if(isSup)setTimeout(_rtPrevAll,0); // a typed-text copy put back by render() shows its preview too (look only)
   return rCard+'<div class="card"><h2>Notes Feed</h2>'+addForm+_noteFeed(rows)+'</div>';
 }
 
@@ -264,7 +266,7 @@ function renderReport(){
       return '<div style="margin-bottom:18px"><h4 style="font-size:.9rem;margin-bottom:8px">'+esc(bip.name)+' <span style="font-weight:600;font-size:.78rem;color:'+(cx==='shadow'?'#8a6410':'#1a6f94')+'">\u00b7 '+(cx==='shadow'?'🏫 School Shadow':'🧩 1:1')+'</span></h4>'+graphs+'</div>';
     }).join('');
   }).join('')||'<p style="color:var(--muted);font-size:.85rem">No BIPs defined.</p>';
-  const sNotes=(c.notes||[]).filter(n=>n.type==='supervisor').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(n=>'<div class="note-entry sup-note"><div class="note-meta">'+fmtDateShort(String(n.date||'').slice(0,10))+'</div><div class="note-text" style="white-space:normal">'+formatNoteText(n.text)+'</div></div>').join('');
+  const sNotes=(c.notes||[]).filter(n=>n.type==='supervisor').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(n=>'<div class="note-entry sup-note"><div class="note-meta">'+fmtDateShort(String(n.date||'').slice(0,10))+'</div><div class="note-text" style="white-space:normal">'+_rtNote(n.text)+'</div></div>').join('');
   return '<div class="flex-end no-print" style="margin-bottom:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-primary btn-sm" onclick="openReportBuilder()">📄 Day report</button><button class="btn btn-outline btn-sm" onclick="window.print()">🖨 Quick print</button></div><div style="max-width:780px;margin:0 auto"><div class="card" style="border:2px solid var(--primary)"><div style="text-align:center;margin-bottom:18px"><h1 style="font-size:1.4rem;color:var(--primary)">Progress Report</h1><p style="color:var(--muted)">Client: <strong>'+esc(c.name)+'</strong> &nbsp;|&nbsp; '+today+'</p><p style="font-size:.85rem;color:var(--muted)">By: '+esc(currentUser.name)+'</p></div><h3 style="margin-bottom:10px">Lessons</h3><div style="overflow-x:auto"><table><thead><tr><th>Lesson</th><th>Phase</th><th>Mastered Targets</th><th>Active</th><th>Latest</th><th>Sup Note</th></tr></thead><tbody>'+lRows+'</tbody></table></div><hr><h3 style="margin:14px 0 10px">Behavior (BIP Graphs)</h3>'+bipGraphHtml+(sNotes?'<hr><h3 style="margin:14px 0 10px">General Notes</h3>'+sNotes:'')+'<hr><p style="font-size:.76rem;color:var(--muted);text-align:center">For questions contact your therapy team.</p></div></div>';
 }
 

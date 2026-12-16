@@ -309,13 +309,121 @@ function _noteFeed(rows,o){
 // add-note box: same look and the same button word everywhere; the box id and the handler stay what each list had (typed-text drafts use the id)
 function _noteAddBox(id,ph,btnAttrs,o){
   o=o||{};
-  return '<div class="nf-add no-print"><textarea id="'+id+'" rows="'+(o.rows||2)+'" placeholder="'+esc(ph||'Write a note…')+'"></textarea><button type="button" class="btn btn-sm btn-primary" '+btnAttrs+'>'+(o.label||'Add')+'</button></div>';
+  // v-EV: o.rich = Sup Notes: style buttons above (supervisors / directors only) and a preview below; same box id, same handler
+  var rt=o.rich&&_rtCan();
+  return (rt?_rtBar(id):'')+'<div class="nf-add no-print"><textarea id="'+id+'" rows="'+(o.rows||2)+'" placeholder="'+esc(ph||'Write a note…')+'"'+(rt?' data-rt="note" oninput="_rtPrev(this)"':'')+'></textarea><button type="button" class="btn btn-sm btn-primary" '+btnAttrs+'>'+(o.label||'Add')+'</button></div>'+(rt?_rtPrevBox(id,'note',''):'');
+}
+// ── v-EV: text styling (bold, underline, yellow and green highlight) in Sup Notes and the BIP plan text ──
+// Kept as short tags INSIDE the same plain text: [b]..[/b] bold, [u]..[/u] underline, [y]..[/y] yellow, [g]..[/g] green.
+// Nothing new is saved and no save path changed: a note / plan section is still one text. Screens, printouts and the
+// archive file turn the tags into styling (_rtFmt); text without tags is drawn by the old functions, exactly as before.
+// Only supervisors / directors get the buttons (_rtCan); everyone sees the styling. LOOK ONLY: never save in here,
+// except that the buttons send the usual input / change events of the box (so drafts, the preview and saveBIPField see it).
+function _rtCan(){var r=currentUser&&currentUser.role;return r==='supervisor'||r==='director';}
+function _rtHas(t){return /\[\/?[bugy]\]/i.test(String(t||''));}
+// tags out, styles per character: {t: the text people read, s: one style number per character (1 bold, 2 underline, 4 yellow, 8 green)}
+function _rtParse(text){
+  text=String(text||'');
+  var vis=[],st=[],nb=0,nu=0,hl=[],last=0,m,re=/\[(\/?)([bugy])\]/gi;
+  var add=function(s){var h=hl.length?hl[hl.length-1]:'',k=(nb>0?1:0)|(nu>0?2:0)|(h==='y'?4:h==='g'?8:0);for(var i=0;i<s.length;i++){vis.push(s.charAt(i));st.push(k);}};
+  while((m=re.exec(text))){
+    add(text.slice(last,m.index));last=re.lastIndex;
+    var cl=!!m[1],t=m[2].toLowerCase();
+    if(t==='b')nb=Math.max(0,nb+(cl?-1:1));
+    else if(t==='u')nu=Math.max(0,nu+(cl?-1:1));
+    else if(!cl)hl.push(t);
+    else{var k=hl.lastIndexOf(t);if(k>=0)hl.splice(k,1);}
+  }
+  add(text.slice(last));
+  return {t:vis.join(''),s:st};
+}
+// inline styles (not classes) so the printed pages and the archive file look the same; highlights print in colour
+function _rtStyle(k){var a=[];if(k&1)a.push('font-weight:700');if(k&2)a.push('text-decoration:underline');if(k&12)a.push('background:'+(k&8?'#b9f6ca':'#fff176')+';border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact');return a.join(';');}
+function _rtSeg(P,a,b){
+  var out='',i=a;
+  while(i<b){var k=P.s[i],j=i;while(j<b&&P.s[j]===k)j++;var tx=esc(P.t.slice(i,j));out+=k?'<span class="rt" style="'+_rtStyle(k)+'">'+tx+'</span>':tx;i=j;}
+  return out;
+}
+// one line of text with no line structure (BIP definition in the Overview)
+function _rtInl(t){if(!_rtHas(t))return esc(t);var P=_rtParse(t);return _rtSeg(P,0,P.t.length);}
+// the same line rules as the three old formatters, read on the text WITHOUT tags, so "- " bullets and bold "Label:" still work:
+// look 'note' = formatNoteText (Sup Notes on screen), 'bip' = the body of _bipBlock (BIP plan, screen + printed BIP), 'print' = _ssFmt (Day report)
+function _rtFmt(text,look){
+  var P=_rtParse(text),L=[],re=/[^\n]+/g,m;
+  while((m=re.exec(P.t))){if(m[0].trim())L.push({o:m.index,s:m[0]});}
+  return L.map(function(x){
+    var line=x.s,o=x.o;
+    if(look==='print'){var lead=line.length-line.replace(/^\s+/,'').length;line=line.trim();o+=lead;}
+    var S=function(a,b){return _rtSeg(P,o+a,o+b);},bm=line.match(/^[-•*]\s+/),lm,off;
+    if(look==='bip'){
+      if(bm)return '<div style="display:flex;gap:7px;margin:0 0 6px 0;font-size:.84rem;line-height:1.55"><span style="color:#1f8ec4;flex-shrink:0;margin-top:2px">▸</span><span>'+S(bm[0].length,line.length)+'</span></div>';
+      lm=line.match(/^([A-Za-z][^:]{1,50}?):(?:\s+(.+))?\s*$/);
+      if(lm){off=lm[2]?line.indexOf(lm[2],lm[1].length+1):0;return '<p style="font-size:.84rem;margin:0 0 7px 0;line-height:1.6;color:#374151"><strong style="color:#1f2733">'+S(0,lm[1].length)+':</strong>'+(lm[2]?' '+S(off,off+lm[2].length):'')+'</p>';}
+      return '<p style="font-size:.84rem;margin:0 0 7px 0;line-height:1.6;font-weight:500;color:#374151">'+S(0,line.length)+'</p>';
+    }
+    if(look==='print'){
+      if(bm)return '<div style="display:flex;gap:7px;margin:0 0 3px;line-height:1.5"><span style="color:#1f8ec4;flex-shrink:0">▸</span><span>'+S(bm[0].length,line.length)+'</span></div>';
+      if(/^rec\s*:/i.test(line))return '<p style="margin:0 0 3px;line-height:1.5;font-style:italic">'+S(0,line.length)+'</p>';
+      lm=line.match(/^([A-Za-z฀-๿][^:]{0,50}?):(?:\s+(.+))?$/);
+      if(lm){off=lm[2]?line.indexOf(lm[2],lm[1].length+1):0;return '<p style="margin:0 0 3px;line-height:1.5"><strong>'+S(0,lm[1].length)+':</strong>'+(lm[2]?' '+S(off,off+lm[2].length):'')+'</p>';}
+      return '<p style="margin:0 0 3px;line-height:1.5">'+S(0,line.length)+'</p>';
+    }
+    if(bm)return '<div style="display:flex;gap:7px;margin:0 0 5px 0;line-height:1.55"><span style="color:var(--sup);flex-shrink:0;margin-top:2px">▸</span><span>'+S(bm[0].length,line.length)+'</span></div>';
+    lm=line.match(/^([^:\n]{1,60}?):(?:\s+(.+?))?\s*$/);
+    if(lm){off=lm[2]?line.indexOf(lm[2],lm[1].length+1):0;return '<p style="margin:0 0 6px 0;line-height:1.55"><strong>'+S(0,lm[1].length)+':</strong>'+(lm[2]?' '+S(off,off+lm[2].length):'')+'</p>';}
+    return '<p style="margin:0 0 6px 0;line-height:1.55">'+S(0,line.length)+'</p>';
+  }).join('');
+}
+// Sup Notes on screen: styled when it has tags, else the old formatNoteText
+function _rtNote(t){return _rtHas(t)?_rtFmt(t,'note'):formatNoteText(t);}
+// the style buttons above a writing box (supervisors / directors only). mousedown is stopped so the selection stays in the box
+function _rtBar(id){
+  if(!_rtCan())return '';
+  var b=function(tag,lab,tt,cls){return '<button type="button" class="rt-btn'+(cls?' '+cls:'')+'" title="'+tt+'" aria-label="'+tt+'" onmousedown="event.preventDefault()" onclick="_rtWrap(\''+id+'\',\''+tag+'\')">'+lab+'</button>';};
+  return '<div class="rt-bar no-print" role="toolbar" aria-label="Text style">'+b('b','<b>B</b>','Bold')+b('u','<u>U</u>','Underline')
+    +b('y','<span class="rt-sw" style="background:#fff176">A</span>','Yellow highlight')+b('g','<span class="rt-sw" style="background:#b9f6ca">A</span>','Green highlight')
+    +b('x','Clear','Remove styling (from the selected text, or the whole box when nothing is selected)','rt-clr')+'<span class="rt-tip">Select words, then tap a style</span></div>';
+}
+function _rtPrevBox(id,look,val){var h=_rtHas(val)?'<div class="rt-prev-l">Preview</div>'+_rtFmt(val,look):'';return '<div class="rt-prev no-print" id="'+id+'_rtp"'+(h?'':' style="display:none"')+'>'+h+'</div>';}
+function _rtPrev(el){
+  if(!el||!el.id)return;var p=document.getElementById(el.id+'_rtp');if(!p)return;var v=el.value||'';
+  if(_rtHas(v)){p.innerHTML='<div class="rt-prev-l">Preview</div>'+_rtFmt(v,el.getAttribute('data-rt')||'note');p.style.display='';}else{p.innerHTML='';p.style.display='none';}
+}
+function _rtPrevAll(){try{document.querySelectorAll('textarea[data-rt]').forEach(_rtPrev);}catch(e){}}
+// bold / underline / highlight the selected words (each line on its own, so bullets and "Label:" keep working); tap again to take it off.
+// Nothing selected: puts an empty pair in and the cursor between, so the next words typed get the style. 'x' = take styling off.
+function _rtWrap(id,tag){
+  var el=document.getElementById(id);if(!el||el.disabled||el.readOnly||!_rtCan())return;
+  var v=el.value,a=el.selectionStart,b=el.selectionEnd,TAG=/\[\/?[bugy]\]/gi,m;
+  if(a==null){a=b=v.length;}
+  if(tag==='x'){
+    if(a===b){el.value=v.replace(TAG,'');el.setSelectionRange(0,0);}
+    else{
+      while((m=v.slice(0,a).match(/\[\/?[bugy]\]$/i)))a-=m[0].length; // tags right before / after the selection go too
+      while((m=v.slice(b).match(/^\[\/?[bugy]\]/i)))b+=m[0].length;
+      var mid=v.slice(a,b).replace(TAG,'');el.value=v.slice(0,a)+mid+v.slice(b);el.setSelectionRange(a,a+mid.length);
+    }
+  }else{
+    var o='['+tag+']',c='[/'+tag+']',sel=v.slice(a,b),lo=sel.toLowerCase();
+    if(a===b){el.value=v.slice(0,a)+o+c+v.slice(b);el.setSelectionRange(a+o.length,a+o.length);}
+    else if(v.slice(Math.max(0,a-o.length),a).toLowerCase()===o&&v.slice(b,b+c.length).toLowerCase()===c){
+      el.value=v.slice(0,a-o.length)+sel+v.slice(b+c.length);el.setSelectionRange(a-o.length,b-o.length);
+    }else if(lo.indexOf(o)===0&&lo.slice(-c.length)===c&&sel.length>=o.length+c.length){
+      var inner=sel.slice(o.length,sel.length-c.length);el.value=v.slice(0,a)+inner+v.slice(b);el.setSelectionRange(a,a+inner.length);
+    }else{
+      var w=sel.split('\n').map(function(l){var mm=l.match(/^(\s*)([\s\S]*?)(\s*)$/);return mm[2]?mm[1]+o+mm[2]+c+mm[3]:l;}).join('\n');
+      el.value=v.slice(0,a)+w+v.slice(b);el.setSelectionRange(a,a+w.length);
+    }
+  }
+  try{el.focus();}catch(e){}
+  try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}
 }
 function _noteEdit(i){
   var r=_nreg[i];if(!r)return;var cur=_noteCur(r);
   if(cur===null){toast('That note is no longer here.','error');render();return;}
   _nx={r:r};
-  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:10px">Edit note</h3><textarea id="nx-t" rows="5" style="width:100%">'+esc(cur)+'</textarea><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="_noteSaveEdit()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+  var rt=r.kind==='gen'&&_rtCan(); // v-EV: Sup Notes edit gets the style buttons + preview (supervisors / directors)
+  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:10px">Edit note</h3>'+(rt?_rtBar('nx-t'):'')+'<textarea id="nx-t" rows="5" style="width:100%"'+(rt?' data-rt="note" oninput="_rtPrev(this)"':'')+'>'+esc(cur)+'</textarea>'+(rt?_rtPrevBox('nx-t','note',cur):'')+'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="_noteSaveEdit()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
 async function _noteSaveEdit(){
   var r=_nx&&_nx.r;if(!r)return;var el=document.getElementById('nx-t');var txt=el?el.value.trim():'';
@@ -327,7 +435,7 @@ function _noteDel(i){
   if(cur===null){toast('That note is no longer here.','error');render();return;}
   _nx={r:r};
   var shown=cur.length>300?cur.slice(0,300)+'…':cur;
-  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:8px">Delete this note?</h3><div style="background:#f5f6f8;border-radius:8px;padding:8px 10px;font-size:.85rem;max-height:30vh;overflow-y:auto;white-space:pre-wrap">'+esc(shown)+'</div><p style="font-size:.82rem;color:var(--muted);margin:10px 0 0">This can\'t be undone.</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-danger" onclick="_noteDoDel()">Delete</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:8px">Delete this note?</h3><div style="background:#f5f6f8;border-radius:8px;padding:8px 10px;font-size:.85rem;max-height:30vh;overflow-y:auto;'+(r.kind==='gen'&&_rtHas(shown)?'">'+_rtFmt(shown,'note'):'white-space:pre-wrap">'+esc(shown))+'</div><p style="font-size:.82rem;color:var(--muted);margin:10px 0 0">This can\'t be undone.</p><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-danger" onclick="_noteDoDel()">Delete</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
 async function _noteDoDel(){var r=_nx&&_nx.r;if(!r)return;_noteDone(await _noteApply(r,'del'),'Note deleted ✓','delete the note');}
 // v-DH: the ONE message for a new note, everywhere. Shown only when the save is confirmed; a failed save

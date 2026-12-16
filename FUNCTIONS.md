@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -316,6 +316,19 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_retryClientLoad` | js/10-data-layer.js |
 | `_rfName` | js/92-abc-notes-report.js |
 | `_rfSame` | js/92-abc-notes-report.js |
+| `_rtBar` | js/85-lessons-view.js |
+| `_rtCan` | js/85-lessons-view.js |
+| `_rtFmt` | js/85-lessons-view.js |
+| `_rtHas` | js/85-lessons-view.js |
+| `_rtInl` | js/85-lessons-view.js |
+| `_rtNote` | js/85-lessons-view.js |
+| `_rtParse` | js/85-lessons-view.js |
+| `_rtPrev` | js/85-lessons-view.js |
+| `_rtPrevAll` | js/85-lessons-view.js |
+| `_rtPrevBox` | js/85-lessons-view.js |
+| `_rtSeg` | js/85-lessons-view.js |
+| `_rtStyle` | js/85-lessons-view.js |
+| `_rtWrap` | js/85-lessons-view.js |
 | `_saveEditedSession` | js/20-state-sessions.js |
 | `_sbAuth` | js/10-data-layer.js |
 | `_sbDel` | js/10-data-layer.js |

@@ -218,6 +218,20 @@ details.mastered-drop[open]>summary>.det-arrow{transform:rotate(90deg);}
 /* v-DL: the Save changes button of a School day being edited (no session runs while editing) */
 .session-locked .ss-tab .ss-edit-btns .btn-primary,.view-only-mode .ss-tab .ss-edit-btns .btn-primary{background:var(--cta);color:#fff;}
 @media print{.nf-box{max-height:none;overflow:visible;border:none;padding:0;}.nf-item{page-break-inside:avoid;}}
+/* v-EV: text styling buttons (Sup Notes + BIP plan, supervisors / directors) and the preview under the box. The styling itself is inline (js/85 _rtStyle) so it prints the same */
+.rt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 5px;}
+.rt-btn{min-width:34px;height:32px;padding:0 8px;border:1px solid var(--border);border-radius:8px;background:#fff;color:#1f2733;font-size:.86rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+.rt-btn:hover{background:var(--bg);}
+.rt-btn.rt-clr{font-size:.76rem;color:var(--muted);}
+.rt-sw{display:inline-block;padding:1px 5px;border-radius:3px;font-weight:700;}
+.rt-tip{font-size:.72rem;color:var(--muted);margin-left:4px;}
+.rt-prev{border:1px dashed var(--border);border-radius:8px;padding:6px 10px;margin:0 0 8px;background:#fff;font-size:.84rem;line-height:1.55;word-break:break-word;}
+.rt-prev-l{font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:3px;}
+.rt-prev p:last-child,.rt-prev div:last-child{margin-bottom:0!important;}
+.bip-edbox .rt-bar{margin:0;padding:6px 10px;border-bottom:1px solid var(--border);background:var(--card);}
+.bip-edbox .rt-prev{margin:0;border:none;border-top:1px dashed var(--border);border-radius:0;}
+label .rt-bar{margin-top:5px;font-weight:400;}
+@media (max-width:640px){.rt-btn{min-width:44px;height:44px;}.rt-tip{flex-basis:100%;margin:2px 0 0;}}
 /* Table */
 table{width:100%;border-collapse:collapse;font-size:.85rem;}
 th{background:var(--primary-light);color:var(--primary);font-weight:600;padding:8px 10px;text-align:left;}

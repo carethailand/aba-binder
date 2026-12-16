@@ -55,7 +55,9 @@ function _bipBlock(label,val){
   const lines=val.split(/\n+/).filter(s=>s.trim());
   // Group lines: plain text → <p>, dash-prefixed → styled list items
   let bodyHtml='';
-  lines.forEach(function(line){
+  // v-EV: text styling (bold / underline / highlights) -> the same lines through _rtFmt (js/85); text without tags: unchanged below
+  if(_rtHas(val))bodyHtml=_rtFmt(val,'bip');
+  else lines.forEach(function(line){
     const isBullet=line.match(/^[-•*]\s+/);
     if(isBullet){
       const txt=line.replace(/^[-•*]\s+/,'');
@@ -73,7 +75,7 @@ function _bipBlock(label,val){
     +bodyHtml+'</div>';
 }
 // Printed notes use the same look as the screen: bold "Label:", ▸ bullets (v-DA, shares _ssFmt)
-function _drParas(txt){return _ssFmt(txt);}
+function _drParas(txt,rich){return rich&&_rtHas(txt)?_rtFmt(txt,'print'):_ssFmt(txt);} // v-EV: rich = Sup Notes / BIP text keeps its styling on paper
 function _drWho(n){return n?' <span style="color:#6b7280;font-size:.85em">— '+esc(n)+'</span>':'';}
 function _drUserName(id){var u=(DB.users||[]).find(function(x){return x.id===id;});return u?u.name:'';}
 function _drFmtD(d){if(!d)return'';var p=String(d).slice(0,10).split('-');if(p.length<3)return String(d);return ('0'+parseInt(p[2])).slice(-2)+'.'+('0'+parseInt(p[1])).slice(-2)+'.'+p[0].slice(2);} // v-DH: dd.mm.yy everywhere, same as notes (fmtDateShort)
@@ -236,7 +238,7 @@ function _dayReportHtml(o){
   let body='';
   // 1. Supervisor notes written for this day
   const notes=(c.notes||[]).filter(function(n){return n.type==='supervisor'&&n.date===D&&KO(n.kind);});
-  body+='<div class="sec-title">Notes</div>'+(notes.length?notes.map(function(n){return '<div style="margin-bottom:8px">'+_drParas(n.text)+'</div>';}).join(''):none('No supervisor notes on this day.'));
+  body+='<div class="sec-title">Notes</div>'+(notes.length?notes.map(function(n){return '<div style="margin-bottom:8px">'+_drParas(n.text,1)+'</div>';}).join(''):none('No supervisor notes on this day.'));
   // 2. Behavior: that day's behavior notes + each BIP/setting with data that day (4-week graphs, labelled 1:1 / School Shadow)
   let bh='';
   const bNotes=(c.behaviorNotes||[]).filter(function(n){return n.date===D;});
@@ -569,7 +571,7 @@ function printBIP(){
   const only=gv('pb-bip'),F=gv('pb-from'),T=gv('pb-to')||_todayLocal();
   const all=(DB.bips||[]).filter(function(b){return b.clientId===selectedClientId;});
   const groups=_pbGroups(all).filter(function(g){return !only||g.name.trim().toLowerCase()===only;});
-  const blk=function(label,txt,tx){if(tx)return _bipBlock(label,String(txt||''));return txt&&String(txt).trim()?'<p style="margin:6px 0 1px"><strong>'+label+'</strong></p>'+_drParas(txt):'';};
+  const blk=function(label,txt,tx){if(tx)return _bipBlock(label,String(txt||''));return txt&&String(txt).trim()?'<p style="margin:6px 0 1px"><strong>'+label+'</strong></p>'+_drParas(txt,1):'';};
   let body='';
   groups.forEach(function(g){
     // Plan text: first non-empty value, 1:1 version first

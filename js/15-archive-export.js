@@ -467,7 +467,23 @@ function _arcViewer(D){
   var byDate=function(a,b){return String(a.date||'').localeCompare(String(b.date||''));};
   var newest=function(a,b){return String(b.date||'').localeCompare(String(a.date||''));};
   var mapList=function(m){if(!m)return[];if(Array.isArray(m))return m.filter(Boolean);return Object.keys(m).map(function(k){return m[k];}).filter(function(x){return x&&typeof x==='object';});};
-  var FMT=function(text){return String(text||'').split(/\n+/).filter(function(l){return l.trim();}).map(function(line){line=line.trim();
+  // v-EV: Sup Notes and BIP text may carry style tags [b] [u] [y] [g] (bold, underline, yellow, green): FMT(text,1) draws them
+  // like the binder (self-contained copy of _rtParse / _rtFmt in js/85, archive look). Text without tags: the old FMT below.
+  var RTF=function(text){var vis=[],st=[],nb=0,nu=0,hl=[],last=0,m,re=/\[(\/?)([bugy])\]/gi;text=String(text||'');
+    var add=function(x){var h=hl.length?hl[hl.length-1]:'',k=(nb>0?1:0)|(nu>0?2:0)|(h==='y'?4:h==='g'?8:0);for(var i=0;i<x.length;i++){vis.push(x.charAt(i));st.push(k);}};
+    while((m=re.exec(text))){add(text.slice(last,m.index));last=re.lastIndex;var cl=!!m[1],t=m[2].toLowerCase();
+      if(t==='b')nb=Math.max(0,nb+(cl?-1:1));else if(t==='u')nu=Math.max(0,nu+(cl?-1:1));else if(!cl)hl.push(t);else{var q=hl.lastIndexOf(t);if(q>=0)hl.splice(q,1);}}
+    add(text.slice(last));var T=vis.join(''),out=[],lr=/[^\n]+/g,lm;
+    var sty=function(k){var a=[];if(k&1)a.push('font-weight:700');if(k&2)a.push('text-decoration:underline');if(k&12)a.push('background:'+(k&8?'#b9f6ca':'#fff176')+';border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact');return a.join(';');};
+    var seg=function(a,b){var o='',i=a;while(i<b){var k=st[i],j=i;while(j<b&&st[j]===k)j++;var tx=E(T.slice(i,j));o+=k?'<span style="'+sty(k)+'">'+tx+'</span>':tx;i=j;}return o;};
+    while((lm=lr.exec(T))){var line=lm[0];if(!line.trim())continue;var o0=lm.index+(line.length-line.replace(/^\s+/,'').length);line=line.trim();
+      var S=function(a,b){return seg(o0+a,o0+b);},bm=line.match(/^[-\u2022*]\s+/),mm,off;
+      if(bm){out.push('<div class="bl"><span>\u25b8</span><span>'+S(bm[0].length,line.length)+'</span></div>');continue;}
+      mm=line.match(/^([A-Za-z\u0e00-\u0e7f][^:]{0,50}?):(?:\s+(.+))?$/);
+      if(mm){off=mm[2]?line.indexOf(mm[2],mm[1].length+1):0;out.push('<p><strong>'+S(0,mm[1].length)+':</strong>'+(mm[2]?' '+S(off,off+mm[2].length):'')+'</p>');continue;}
+      out.push('<p>'+S(0,line.length)+'</p>');}
+    return out.join('');};
+  var FMT=function(text,rich){if(rich&&/\[\/?[bugy]\]/i.test(String(text||'')))return RTF(text);return String(text||'').split(/\n+/).filter(function(l){return l.trim();}).map(function(line){line=line.trim();
     if(/^[-•*]\s+/.test(line))return '<div class="bl"><span>▸</span><span>'+E(line.replace(/^[-•*]\s+/,''))+'</span></div>';
     var m=line.match(/^([A-Za-z฀-๿][^:]{0,50}?):(?:\s+(.+))?$/);
     if(m)return '<p><strong>'+E(m[1])+':</strong>'+(m[2]?' '+E(m[2]):'')+'</p>';
@@ -475,9 +491,9 @@ function _arcViewer(D){
   var box=function(title,body,sub){return '<section class="card"><h3>'+title+(sub?'<small>'+sub+'</small>':'')+'</h3><div class="cb">'+body+'</div></section>';};
   var none=function(t){return '<p class="muted">'+E(t)+'</p>';};
   var kv=function(rows){rows=rows.filter(function(r){return r[1]!=null&&String(r[1]).trim()!=='';});return rows.length?'<table class="kv">'+rows.map(function(r){return '<tr><th>'+E(r[0])+'</th><td>'+(r[2]?r[1]:E(r[1]))+'</td></tr>';}).join('')+'</table>':'';};
-  var noteList=function(arr,extra){arr=(arr||[]).slice().sort(newest);if(!arr.length)return none('No notes in this period.');
+  var noteList=function(arr,extra,rich){arr=(arr||[]).slice().sort(newest);if(!arr.length)return none('No notes in this period.');
     return arr.map(function(n){var meta=[FD(n.date),who(n),n.type||'',n.kind||'',n.role||'',extra?extra(n):''].filter(Boolean).map(E).join(' · ');
-      return '<div class="note"><div class="nm">'+meta+(n.editedDate?' <em>(edited '+E(FD(n.editedDate))+(n.editedBy?' by '+E(n.editedBy):'')+')</em>':'')+'</div>'+FMT(n.text)+'</div>';}).join('');};
+      return '<div class="note"><div class="nm">'+meta+(n.editedDate?' <em>(edited '+E(FD(n.editedDate))+(n.editedBy?' by '+E(n.editedBy):'')+')</em>':'')+'</div>'+FMT(n.text,rich)+'</div>';}).join('');};
   var table=function(head,rows){if(!rows.length)return '';return '<div class="tw"><table class="grid"><thead><tr>'+head.map(function(h){return '<th>'+E(h)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+c+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';};
   // simple line graph: pts=[{l:label,v:number}], opts {suffix,color,max}
   var chart=function(pts,o){o=o||{};var n=pts.length;if(!n)return '';var _f=n>15?n/15:1;var W=Math.round(640*_f),H=170,pl=40,pr=12,pt=16,pb=46,iW=W-pl-pr,iH=H-pt-pb;
@@ -592,7 +608,7 @@ function _arcViewer(D){
   (function(){var beh=D.behaviors||[];var lab={description:'Description',antecedent:'Antecedent strategies',competing:'Competing behavior',replacement:'Replacement behavior',teachingStrategy:'Teaching strategy',consequence:'Consequence strategies',extinction:'Extinction',safety:'Safety',goal:'Goal',baseline:'Baseline',supNote:'Supervisor note'};
     var h=(D.bips||[]).map(function(b){var logs=beh.filter(function(x){return x.bipId===b.id;}).sort(byDate);
       var body=kv([['Setting',SETTING[b.setting]||b.setting],['Shows in',(b.appearsIn||[]).join(', ')],['Functions',(b.functions||[]).join(', ')],['Measured by',(b.measurements||[b.measurement]).filter(Boolean).join(', ')],['Created',FD(b.createdDate)]]);
-      Object.keys(lab).forEach(function(k){if(b[k]&&String(b[k]).trim())body+='<h5>'+lab[k]+'</h5>'+FMT(b[k]);});
+      Object.keys(lab).forEach(function(k){if(b[k]&&String(b[k]).trim())body+='<h5>'+lab[k]+'</h5>'+FMT(b[k],1);});
       if((b.breaks||[]).length)body+='<h5>Plan breaks</h5>'+table(['Date','Reason'],b.breaks.map(function(x){return [E(FD(x.date)),E(x.reason||'')];}));
       if((b.modHistory||[]).length)body+='<h5>Plan changes</h5>'+table(['Date','Change','By','Visit'],b.modHistory.slice().sort(byDate).map(chg));
       var mk=brkMarks.concat((b.breaks||[]).map(function(x){return {d:x.date,t:x.reason||'Plan change'};}));
@@ -610,7 +626,7 @@ function _arcViewer(D){
   (function(){var a=(D.abc||[]).slice().sort(byDate);add('abc','🔠 ABC',table(['Date','Setting','Therapist','A','B','C','Freq','Duration','Narrative'],a.map(function(x){return [E(FD(x.date)),E(SETTING[x.setting]||x.setting||''),E(x.txName||''),E(x.a),E(x.b),E(x.c),E(x.frequency!=null?x.frequency:''),E(x.duration!=null?x.duration+' min':''),FMT(x.narrative)];}))||none('No ABC entries in this period.'));})();
 
   /* ── NOTES ── */
-  add('supnotes','💬 Sup Notes',noteList((C.notes||[]).filter(function(n){return inP(n.date);})));
+  add('supnotes','💬 Sup Notes',noteList((C.notes||[]).filter(function(n){return inP(n.date);}),null,1));
   add('team','🗨 Team Notes',noteList((C.commNotes||[]).filter(function(n){return inP(n.date);})));
 
   /* ── SCHOOL SHADOW (v-DT: term summary + graphs, every therapist of a day, edited-by, rating labels, NET graphs) ── */
@@ -682,9 +698,9 @@ function _arcViewer(D){
     add('school','🏫 School Shadow',h);})();
 
   /* ── ALL NOTES (v-EC): every note of the record, whatever its date, for 1:1 and School Shadow, nothing filtered ── */
-  (function(){var nl=function(arr,extra){arr=(arr||[]).filter(Boolean);return arr.length?noteList(arr,extra):none('No notes.');};
+  (function(){var nl=function(arr,extra,rich){arr=(arr||[]).filter(Boolean);return arr.length?noteList(arr,extra,rich):none('No notes.');};
     var h='<p class="muted">Every note in the record, newest first, whatever its date. The other tabs show only the notes dated inside the archive period.</p>';
-    h+=box('Sup Notes',nl(C.notes));h+=box('Team Notes',nl(C.commNotes));h+=box('Behavior notes',nl(C.behaviorNotes));
+    h+=box('Sup Notes',nl(C.notes,null,1));h+=box('Team Notes',nl(C.commNotes));h+=box('Behavior notes',nl(C.behaviorNotes));
     var ln='';
     lessons.forEach(function(l){var parts='';
       if((l.supNotes||[]).length)parts+='<h4>Supervisor notes</h4>'+noteList(l.supNotes);
