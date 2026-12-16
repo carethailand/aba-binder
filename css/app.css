@@ -722,6 +722,22 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 .bip-step .cpi-btn{min-width:44px;height:44px;font-size:1.2rem;}
 .bip-step input{width:72px;height:44px;box-sizing:border-box;font-size:1.3rem;font-weight:700;text-align:center;border:2px solid var(--primary);border-radius:10px;padding:4px;}
 .bip-rate{margin:10px 0 0;font-size:.84rem;font-weight:600;color:var(--ctx-d,var(--ctx));}
+/* v-EW: BIP log, one row per function (name | Count | Duration | rate); phones stack name + count, duration under it */
+.bip-blank{margin:-4px 0 8px;}
+.bip-frows{display:grid;gap:0;margin:6px 0 0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:2px 12px;}
+.bip-frow{display:grid;grid-template-columns:minmax(120px,1fr) auto minmax(0,.9fr);gap:8px 14px;align-items:center;padding:10px 0;}
+.bip-frow+.bip-frow{border-top:1px solid var(--border);}
+.bip-fnl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.92rem;overflow-wrap:anywhere;}
+.bip-dot{width:12px;height:12px;border-radius:50%;flex:none;}
+.bip-frow .bip-fld label{display:none;}
+.bip-frow .bip-fd input[type=text]{width:100%;max-width:160px;}
+.bip-frow .bip-rate{margin:0;grid-column:2/-1;}
+@media (max-width:600px){
+  .bip-frow,.bip-frows:not(.dur) .bip-frow{grid-template-columns:auto minmax(0,1fr);gap:8px 10px;}
+  .bip-frow .bip-fnl,.bip-frow .bip-fd{grid-column:1/-1;}
+  .bip-frow .bip-fd input[type=text]{width:100%;max-width:none;}
+  .bip-frow .bip-rate{grid-column:1/-1;}
+}
 .bip-note-in{width:100%;box-sizing:border-box;margin:12px 0 10px;}
 .bip-logbtn{width:100%;min-height:48px;font-size:1rem;}
 .bip-sub{margin:16px 0 6px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);}

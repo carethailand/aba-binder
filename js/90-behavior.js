@@ -53,17 +53,32 @@ function _bipTog(id,el){_bipOpenSel[id]=!!el.open;}
 function _bipSecTog(k,el){_bipSecOpen[k]=!!el.open;}
 function _bipCtxNm(c){return _icSetting(c==='shadow',14)+' '+(c==='shadow'?'School Shadow':'1:1');}
 // Count box shared by the BIP log form and the ABC form: the same small - / + box as the Session screen (adjustTally, js/80)
-function _bipStep(id,after){return '<div class="bip-step"><button type="button" class="cpi-btn minus" aria-label="One less" onclick="adjustTally(\'dec_'+id+'\',\''+id+'\');'+(after||'')+'">−</button>'
-  +'<input type="number" id="'+id+'" min="0" inputmode="numeric" placeholder="0"'+(after?' oninput="'+after+'"':'')+'>'
-  +'<button type="button" class="cpi-btn plus" aria-label="One more" onclick="adjustTally(\'inc_'+id+'\',\''+id+'\');'+(after||'')+'">+</button></div>';}
-// Live "rate per hour" line under the count. Reads only: same hours source as logBIP (top bar hours, else the visit's Hours watched box).
-function _bipRatePrev(bipId){
-  var el=document.getElementById('bxrate_'+bipId);if(!el)return;
-  var c=parseInt((document.getElementById('bxcnt_'+bipId)||{}).value)||0;
+// v-EW: fn = the tally function the buttons call (default adjustTally; the BIP log rows use _bipTally so − on a blank box keeps it blank)
+function _bipStep(id,after,fn){fn=fn||'adjustTally';return '<div class="bip-step"><button type="button" class="cpi-btn minus" aria-label="One less" onclick="'+fn+'(\'dec_'+id+'\',\''+id+'\');'+(after||'')+'">−</button>'
+  +'<input type="number" id="'+id+'" min="0" inputmode="numeric" placeholder="'+(fn==='_bipTally'?'–':'0')+'"'+(after?' oninput="'+after+'"':'')+'>'
+  +'<button type="button" class="cpi-btn plus" aria-label="One more" onclick="'+fn+'(\'inc_'+id+'\',\''+id+'\');'+(after||'')+'">+</button></div>';}
+// v-EW (supervisor feedback 7a): the log form has ONE ROW PER FUNCTION of the plan (box ids bxcnt_<bipId>_<i>, bxdur_<bipId>_<i>,
+// bxrate_<bipId>_<i>; i = place of the function in the plan's list). Blank row = not logged; a typed 0 is logged.
+function _bipFns(bip){return Array.isArray(bip.functions)&&bip.functions.length?bip.functions:['unknown'];}
+function _bipTally(action,id){var el=document.getElementById(id);if(!el)return;if(action.indexOf('dec')===0&&String(el.value).trim()==='')return;adjustTally(action,id);}
+function _bipLogLbl(n,many,cx){var to=cx==='shadow'?'School Shadow':'1:1 therapy';return (many&&n>0)?('Log '+n+' function'+(n>1?'s':'')+' to '+to):('Log to '+to);}
+// Live "rate per hour" line under each count + the Log button's words. Reads only: same hours source as logBIP (top bar hours, else the visit's Hours watched box).
+function _bipLogUpd(bipId){
+  var bip=(DB.bips||[]).find(function(b){return b.id===bipId;});if(!bip)return;
+  var fns=_bipFns(bip),hasRate=bipMeasList(bip).indexOf('rate')>=0;
   var st=document.getElementById('ss-time'),hb=document.getElementById('bxhrs_'+bipId);
   var h=st?_hrsOk(st.value):(hb?(parseFloat(hb.value)||0):0);
-  el.textContent=h>0?('Rate: '+(Math.round(c/h*10)/10)+' per hour ('+h+' h)'):'Rate = count ÷ hours. Type the hours first.';
+  var n=0;
+  fns.forEach(function(f,i){
+    var k=bipId+'_'+i,ce=document.getElementById('bxcnt_'+k),de=document.getElementById('bxdur_'+k);
+    var cv=ce?String(ce.value).trim():'',dv=de?String(de.value).trim():'';
+    if(cv!==''||dv!=='')n++;
+    var re=document.getElementById('bxrate_'+k);
+    if(re&&hasRate)re.textContent=cv===''?'':(h>0?('Rate: '+(Math.round((parseInt(cv)||0)/h*10)/10)+' per hour ('+h+' h)'):'Rate = count ÷ hours. Type the hours first.');
+  });
+  var b=document.getElementById('bxlog_'+bipId);if(b)b.textContent=_bipLogLbl(n,fns.length>1,_currentBehCtx());
 }
+function _bipRatePrev(bipId){_bipLogUpd(bipId);} // older name, kept
 function switchBIPTab(bipId,tab){
   _bipTabSel[bipId]=tab;
   const card=document.getElementById('bip_'+bipId);
@@ -109,25 +124,34 @@ function renderBehaviorTab(){
       +(lastEntry?allMeas.map(m=>{const v=bipValForMeas(lastEntry,m);return v!=null?'<span class="bip-chip">'+measShort[m]+' <b>'+bipVal(lastEntry,m)+'</b></span>':'';}).join('')+'<span class="bip-chip">Last '+fmtDateShort(lastEntry.date)+'</span>':'<span class="bip-chip">No data yet</span>')
       +'</div>';
 
-    // ── Log pane: ONE Count box (frequency; rate is count / hours), duration typed in minutes, one note ──
-    const fnSelector=allFns.length>1
-      ?'<div class="bip-fld"><label>Function</label><select id="bxfn_'+bip.id+'">'+allFns.map(f=>'<option value="'+f+'">'+bipFnLabel(f)+'</option>').join('')+'</select></div>'
-      :'';
-    const cntField=hasCnt?'<div class="bip-fld"><label>Count</label>'+_bipStep('bxcnt_'+bip.id,hasRate?'_bipRatePrev(\''+bip.id+'\')':'')+'</div>':'';
-    const durField=hasDur?'<div class="bip-fld"><label>Duration (minutes)</label><input type="text" id="bxdur_'+bip.id+'" inputmode="decimal" placeholder="0"></div>':'';
+    // ── Log pane (v-EW, supervisor feedback 7a): ONE ROW PER FUNCTION, each with its own Count box (frequency; rate is count / hours)
+    // and Duration box (minutes) when the plan measures them; one note and one Log button that logs every filled row at once.
+    // Blank row = not logged; a typed 0 is logged. Each filled row is saved by logBIP as one normal BIP log for that function.
+    const _many=allFns.length>1,_upd='_bipLogUpd(\''+bip.id+'\')';
+    const fnRows=allFns.map(function(f,i){
+      const k=bip.id+'_'+i;
+      return '<div class="bip-frow">'
+        +'<div class="bip-fnl"><span class="bip-dot" style="background:'+bipFnColor(f)+'"></span>'+esc(bipFnLabel(f))+'</div>'
+        +(hasCnt?'<div class="bip-fld bip-fc"><label>Count</label>'+_bipStep('bxcnt_'+k,_upd,'_bipTally')+'</div>':'')
+        +(hasDur?'<div class="bip-fld bip-fd"><label>Duration (minutes)</label><input type="text" id="bxdur_'+k+'" inputmode="decimal" placeholder="Duration (min)" aria-label="Duration in minutes" oninput="'+_upd+'"></div>':'')
+        +(hasRate?'<div class="bip-rate" id="bxrate_'+k+'"></div>':'')
+        +'</div>';
+    }).join('');
     // No therapist session = a supervision visit: its hours aren't in the top bar, so ask here (v-BS); only a rate needs hours
-    const hrsField=(hasRate&&!_sessStarted)?'<div class="bip-fld"><label>Hours watched</label><input type="number" id="bxhrs_'+bip.id+'" step=".25" min=".25" max="12" placeholder="hrs" oninput="_bipRatePrev(\''+bip.id+'\')" value="'+esc(String((getSupState().clientId===selectedClientId&&getSupState().bipHrs)||''))+'"></div>':'';
+    const hrsField=(hasRate&&!_sessStarted)?'<div class="bip-fields"><div class="bip-fld"><label>Hours watched</label><input type="number" id="bxhrs_'+bip.id+'" step=".25" min=".25" max="12" placeholder="hrs" oninput="'+_upd+'" value="'+esc(String((getSupState().clientId===selectedClientId&&getSupState().bipHrs)||''))+'"></div><div class="bip-hint">Rate = count ÷ hours</div></div>':'';
     const ents=todayLogs.map(b=>{
       const parts=[];if(b.count!=null)parts.push(b.count+' ct');if(b.duration!=null&&b.duration>0)parts.push(b.duration+' min');if(b.rate!=null)parts.push(Math.round(b.rate*10)/10+'/hr');
-      return '<div class="bip-ent"><b>'+(parts.join(' · ')||'0')+'</b>'+(b.notes?' · '+esc(b.notes):'')+' <span>'+esc((b.txName||'').split(' ')[0])+'</span></div>';
+      const fnc=bipFnColor(b.function||'unknown');
+      return '<div class="bip-ent">'+(_many?'<span class="bip-fn" style="background:'+fnc+'22;color:'+fnc+';border:1px solid '+fnc+'44">'+esc(bipFnLabel(b.function||'unknown'))+'</span> ':'')+'<b>'+(parts.join(' · ')||'0')+'</b>'+(b.notes?' · '+esc(b.notes):'')+' <span>'+esc((b.txName||'').split(' ')[0])+'</span></div>';
     }).join('');
     const logForm='<div class="bip-log '+_cxCls(behCtx)+'">'
       +'<div class="bip-logto">'+_icSetting(behCtx==='shadow',16)+' Logging to: '+(behCtx==='shadow'?'SCHOOL SHADOW':'1:1 THERAPY')+' data</div>'
       +'<div class="bip-meas">This plan measures: '+allMeas.map(m=>'<b>'+measShort[m]+'</b>').join(' · ')+(hasDur?' <span class="bip-mu">(duration: 1:15 = 1 min 15 sec also works)</span>':'')+'</div>'
-      +'<div class="bip-fields">'+fnSelector+cntField+durField+hrsField+'</div>'
-      +(hasRate?'<div class="bip-rate" id="bxrate_'+bip.id+'">Rate = count ÷ hours.</div>':'')
+      +'<div class="bip-hint bip-blank">Blank = not logged. Type 0 if you watched and it did not happen.</div>'
+      +hrsField
+      +'<div class="bip-frows'+(hasDur?' dur':'')+'">'+fnRows+'</div>'
       +'<input type="text" class="bip-note-in" id="bxn_'+bip.id+'" placeholder="Brief note (optional)">'
-      +'<button class="btn btn-primary bip-logbtn" onclick="logBIP(\''+bip.id+'\')">Log to '+(behCtx==='shadow'?'School Shadow':'1:1 therapy')+'</button>'
+      +'<button class="btn btn-primary bip-logbtn" id="bxlog_'+bip.id+'" onclick="logBIP(\''+bip.id+'\')">'+_bipLogLbl(0,_many,behCtx)+'</button>'
       +'<div class="bip-sub">Logged today</div>'+(ents||'<div class="bip-hint">Nothing logged yet.</div>')
       +'</div>';
     const tab=_bipTabSel[bip.id]||(_canLog?'log':'gr');
@@ -201,13 +225,11 @@ function logBIP(bipId){
   if(!requireActiveSession())return;
   if(!DB.bips)DB.bips=[];
   const bip=DB.bips.find(b=>b.id===bipId);if(!bip)return;
-  const isSup2=['supervisor','director'].includes(currentUser.role);
   const date=getActiveState().date||_todayLocal();
   const notes=((document.getElementById('bxn_'+bipId)||{}).value||'').trim();
   const allMeas=bipMeasList(bip);
-  const allFns=Array.isArray(bip.functions)&&bip.functions.length?bip.functions:['unknown'];
-  const fnEl=document.getElementById('bxfn_'+bipId);
-  const fn=fnEl?fnEl.value:(allFns[0]||'unknown');
+  const allFns=_bipFns(bip);
+  const hasCnt=allMeas.includes('frequency')||allMeas.includes('rate'),hasRate=allMeas.includes('rate'),hasDur=allMeas.includes('duration');
   // v-DM: same order as the screen (_behSessCtx / getActiveState): a session running on this case first (also a
   // supervisor's as-therapist session), then a supervision visit. Before, a supervisor's as-therapist School Shadow
   // log took the visit's setting (none -> 'therapy'), so it was saved as 1:1 and missing from the School graph.
@@ -216,63 +238,81 @@ function logBIP(bipId){
     if(['supervisor','director'].includes(currentUser.role)){const sv=getSupState();if(sv.started&&sv.clientId===selectedClientId)return sv.setting||'therapy';}
     return 'therapy';
   })();
-  const entry={id:uid(),clientId:selectedClientId,bipId,date,function:fn,txId:currentUser.id,txName:currentUser.name,setting:_logSetting,notes};
-  const durEl=document.getElementById('bxdur_'+bipId);
-  const cntEl=document.getElementById('bxcnt_'+bipId);
-  // v-DY: ONE count. It is the frequency; a plan set to Rate divides the same number by the session hours (before, the form
-  // had two boxes, "Count" and "Count (for rate)", and the stored count was their sum). The raw count is always stored.
-  const _cnt=parseInt(cntEl&&cntEl.value)||0;
-  if(allMeas.includes('frequency')||allMeas.includes('rate')) entry.count=_cnt;
-  if(allMeas.includes('rate')){
-    const sessTimeEl=document.getElementById('ss-time');
-    // A therapist session has its hours in the top bar; a supervision visit types them next to the count.
+  // v-EW: one row per function. Read every row FIRST; a row with both boxes blank is not logged (a typed 0 is logged).
+  const rows=[];
+  allFns.forEach(function(fn,i){
+    const k=bipId+'_'+i;
+    const cntEl=document.getElementById('bxcnt_'+k),durEl=document.getElementById('bxdur_'+k);
+    const cRaw=cntEl?String(cntEl.value).trim():'',dRaw=durEl?String(durEl.value).trim():'';
+    if(cRaw===''&&dRaw==='')return;
+    rows.push({fn:fn,cnt:Math.max(0,parseInt(cRaw)||0),dRaw:dRaw});
+  });
+  if(!rows.length){toast('Type a number first (type 0 if it did not happen)','error');return;}
+  // Hours for a rate are checked ONCE, before anything is saved (nothing is logged if they are missing).
+  let sessHrs=null,sessTimeEl=null;
+  if(hasRate){
+    sessTimeEl=document.getElementById('ss-time');
+    // A therapist session has its hours in the top bar; a supervision visit types them in the Hours watched box.
     // (Before v-BS a visit fell back to 1 hour, so the raw count was graphed as the rate.)
     const hrsEl=sessTimeEl?null:document.getElementById('bxhrs_'+bipId);
     // v-DI: no fallback to 1 hour in a session either; the hours must be typed in the top bar.
-    const sessHrs=sessTimeEl?_hrsOk(sessTimeEl.value):(hrsEl?parseFloat(hrsEl.value)||0:1);
+    sessHrs=sessTimeEl?_hrsOk(sessTimeEl.value):(hrsEl?parseFloat(hrsEl.value)||0:1);
     if(sessTimeEl&&!sessHrs){_hrsNeed('ss-time','Type the session hours in the top bar first, so the rate per hour is right');return;}
     if(hrsEl&&!(sessHrs>0)){toast('Type the hours you watched, so the rate per hour is right');try{hrsEl.focus();}catch(e){}return;}
     if(hrsEl)updateSupState('bipHrs',sessHrs);
-    entry.rate=sessHrs>0?Math.round(_cnt/sessHrs*10)/10:null;
-    // v-DI: remember this session's rate logs (id -> count) so a later change of the session hours redoes their rate
-    if(sessTimeEl&&entry.rate!=null){try{var _sr=getSessState();if(_sr.started&&_sr.clientId===selectedClientId){_sr.bipRate=_sr.bipRate||{};_sr.bipRate[entry.id]=_cnt;setSessState(_sr);}}catch(e){}}
   }
-  if(allMeas.includes('duration')){
-    // Parse duration: accepts plain minutes (e.g. "2", "1.5") or m:ss (e.g. "1:30") or bare seconds (e.g. "90s" or "90")
-    const _rawDur=(durEl&&durEl.value||'').trim();
-    let totalDur=0;
-    if(_rawDur){
-      const _mss=_rawDur.match(/^(\d+):(\d{1,2})$/);
-      const _sec=_rawDur.match(/^(\d+)s$/i);
-      if(_mss) totalDur=parseInt(_mss[1])+(parseInt(_mss[2])/60);
-      else if(_sec) totalDur=parseInt(_sec[1])/60;
-      else totalDur=parseFloat(_rawDur)||0;
+  // Each filled row = one normal BIP log for that function (exactly what logging the functions one by one made before v-EW).
+  // v-DY: ONE count. It is the frequency; a plan set to Rate divides the same number by the session hours. The raw count is always stored.
+  // The note is saved once, on the first row.
+  const entries=rows.map(function(r,j){
+    const entry={id:uid(),clientId:selectedClientId,bipId,date,function:r.fn,txId:currentUser.id,txName:currentUser.name,setting:_logSetting,notes:j===0?notes:''};
+    if(hasCnt)entry.count=r.cnt;
+    if(hasRate)entry.rate=sessHrs>0?Math.round(r.cnt/sessHrs*10)/10:null;
+    if(hasDur){
+      const totalDur=_bipParseDur(r.dRaw);
+      entry.duration=totalDur;
+      const occurrences=entry.count||r.cnt||1;
+      entry.avgDuration=totalDur>0?Math.round(totalDur/occurrences*100)/100:0;
     }
-    totalDur=Math.round(totalDur*100)/100;
-    entry.duration=totalDur;
-    const occurrences=entry.count||_cnt||1;
-    entry.avgDuration=totalDur>0?Math.round(totalDur/occurrences*100)/100:0;
-  }
-  DB.behaviors.push(entry);
-  // Always save to local draft first — data is safe even if network fails
-  saveBIPDraft(entry);
+    return entry;
+  });
+  // v-DI: remember this session's rate logs (id -> count) so a later change of the session hours redoes their rate
+  if(hasRate&&sessTimeEl){try{var _sr=getSessState();if(_sr.started&&_sr.clientId===selectedClientId){_sr.bipRate=_sr.bipRate||{};entries.forEach(function(e){if(e.rate!=null)_sr.bipRate[e.id]=e.count;});setSessState(_sr);}}catch(e){}}
+  // Always save to the local draft first — data is safe even if the network fails. Each log leaves the device copy only
+  // when the database confirmed THAT log (v-DK); a log not confirmed sends by itself later (_bipSendPending, js/82) and at End & Save.
+  entries.forEach(function(e){DB.behaviors.push(e);saveBIPDraft(e);});
   showSaveStatus('saving');
-  sbUpsert('behaviors',{id:entry.id,client_id:entry.clientId,bip_id:entry.bipId,date:entry.date,func:entry.function,count:entry.count!=null?entry.count:null,duration:entry.duration!=null?entry.duration:null,avg_duration:entry.avgDuration!=null?entry.avgDuration:null,rate:entry.rate!=null?entry.rate:null,notes:JSON.stringify({text:entry.notes||'',setting:entry.setting||'therapy'}),tx_id:entry.txId||null,tx_name:entry.txName||null})
-    .then(function(r){
-      if(r===null){
-        // Kept on this device; it sends by itself (_bipSendPending, js/82) and again at End & Save
-        showSaveStatus('pending','BIP log kept on this device \u2014 it sends by itself when the connection is back');
-        _bipPendingNote();
-      } else {
-        // v-DK: saved \u2014 remove THIS log from the device copy only (never other waiting logs of the same day)
-        _bipDraftDrop(entry.id);
-        showSaveStatus('saved','BIP log saved');
-        if(_bipPendingCount())_bipSendPending();
-      }
-    });
-  toast('Logged '+esc(bip.name)+' ('+bipFnLabel(fn)+')');
+  Promise.all(entries.map(function(entry){
+    return Promise.resolve(sbUpsert('behaviors',_bipRow(entry))).then(function(r){
+      if(r===null)return false;
+      _bipDraftDrop(entry.id);
+      return true;
+    },function(){return false;});
+  })).then(function(oks){
+    if(oks.every(function(x){return x;})){
+      showSaveStatus('saved','BIP log saved');
+      if(_bipPendingCount())_bipSendPending();
+    } else {
+      showSaveStatus('pending','BIP log kept on this device \u2014 it sends by itself when the connection is back');
+      _bipPendingNote();
+    }
+  });
+  toast('Logged '+esc(bip.name)+' ('+entries.map(function(e){return bipFnLabel(e.function)+(e.count!=null?' '+e.count:'');}).join(', ')+')');
   render();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{const _b=DB.bips.find(b=>b.id===bipId);if(_b)drawBIPChart(_b);}));
+}
+// Duration typed in the log form: plain minutes ("2", "1.5"), m:ss ("1:30") or seconds ("90s"). Same rules as before v-EW.
+function _bipParseDur(raw){
+  raw=String(raw||'').trim();
+  let totalDur=0;
+  if(raw){
+    const _mss=raw.match(/^(\d+):(\d{1,2})$/);
+    const _sec=raw.match(/^(\d+)s$/i);
+    if(_mss) totalDur=parseInt(_mss[1])+(parseInt(_mss[2])/60);
+    else if(_sec) totalDur=parseInt(_sec[1])/60;
+    else totalDur=parseFloat(raw)||0;
+  }
+  return Math.round(totalDur*100)/100;
 }
 // v-DI: the session hours were changed while the session runs. Redo the rate (count / new hours) of every BIP
 // rate log made in THIS session (logBIP keeps their ids + counts in the session state), on screen, in the
