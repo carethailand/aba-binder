@@ -607,11 +607,11 @@ function _arcViewer(D){
   /* ── BEHAVIOR (BIP) ── */
   (function(){var beh=D.behaviors||[];var lab={description:'Description',antecedent:'Antecedent strategies',competing:'Competing behavior',replacement:'Replacement behavior',teachingStrategy:'Teaching strategy',consequence:'Consequence strategies',extinction:'Extinction',safety:'Safety',goal:'Goal',baseline:'Baseline',supNote:'Supervisor note'};
     var h=(D.bips||[]).map(function(b){var logs=beh.filter(function(x){return x.bipId===b.id;}).sort(byDate);
-      var body=kv([['Setting',SETTING[b.setting]||b.setting],['Shows in',(b.appearsIn||[]).join(', ')],['Functions',(b.functions||[]).join(', ')],['Measured by',(b.measurements||[b.measurement]).filter(Boolean).join(', ')],['Created',FD(b.createdDate)]]);
+      var body=kv([['Setting',SETTING[b.setting]||b.setting],['Shows in',(b.appearsIn||[]).join(', ')],['Functions',(b.functions||[]).join(', ')],['Measured by',(b.measurements||[b.measurement]).filter(Boolean).join(', ')],['Created',FD(b.createdDate)],['Phase',b.phase==='baseline'?'Baseline (plan not implemented yet)':(b.impl&&b.impl.date?'Plan implemented '+FD(b.impl.date)+(b.impl.byName?' by '+b.impl.byName:'')+(b.impl.note?' · '+b.impl.note:''):'')]]);
       Object.keys(lab).forEach(function(k){if(b[k]&&String(b[k]).trim())body+='<h5>'+lab[k]+'</h5>'+FMT(b[k],1);});
       if((b.breaks||[]).length)body+='<h5>Plan breaks</h5>'+table(['Date','Reason'],b.breaks.map(function(x){return [E(FD(x.date)),E(x.reason||'')];}));
       if((b.modHistory||[]).length)body+='<h5>Plan changes</h5>'+table(['Date','Change','By','Visit'],b.modHistory.slice().sort(byDate).map(chg));
-      var mk=brkMarks.concat((b.breaks||[]).map(function(x){return {d:x.date,t:x.reason||'Plan change'};}));
+      var mk=brkMarks.concat((b.breaks||[]).map(function(x){return {d:x.date,t:x.reason||'Plan change'};}));if(b.phase!=='baseline'&&b.impl&&b.impl.date)mk=mk.concat([{d:b.impl.date,t:'Plan implemented'}]);
       var pc=logs.filter(function(x){return x.count!=null;}).map(function(x){return {d:x.date,l:FD(x.date)+' '+first(x.txName),v:+x.count};});
       var pr=logs.filter(function(x){return x.rate!=null;}).map(function(x){return {d:x.date,l:FD(x.date)+' '+first(x.txName),v:+x.rate};});
       var pd=logs.filter(function(x){return x.duration!=null;}).map(function(x){return {d:x.date,l:FD(x.date)+' '+first(x.txName),v:+x.duration};});

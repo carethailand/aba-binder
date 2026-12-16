@@ -119,6 +119,11 @@ function renderBehaviorTab(){
     const hasRate=allMeas.includes('rate'),hasDur=allMeas.includes('duration');
     const todayLogs=ctxLogs.filter(b=>b.date===_day).sort((a,b)=>_bLogTs(b)-_bLogTs(a));
     const todayN=todayLogs.reduce((a,b)=>a+(b.count||0),0);
+    // v-EX (supervisor feedback 7e): a NEW plan starts in Baseline; a supervisor / director presses Implement plan (Graphs tab).
+    // Plans made before v-EX have no phase = already implemented: no tag, no line, nothing changes for them.
+    const _isBase=_bipIsBase(bip),_impD=_bipImplDate(bip);
+    const _blS=_isBase?_bipBaseSum(bip,behCtx):null;
+    const _blNote=function(txt){return '<div class="bip-blnote no-print">'+ic('clock',16)+'<div>'+txt+'</div></div>';};
     const chips='<div class="bip-chips">'
       +(hasCnt?'<span class="bip-chip">Today <b>'+todayN+'</b></span>':'')
       +(lastEntry?allMeas.map(m=>{const v=bipValForMeas(lastEntry,m);return v!=null?'<span class="bip-chip">'+measShort[m]+' <b>'+bipVal(lastEntry,m)+'</b></span>':'';}).join('')+'<span class="bip-chip">Last '+fmtDateShort(lastEntry.date)+'</span>':'<span class="bip-chip">No data yet</span>')
@@ -156,11 +161,12 @@ function renderBehaviorTab(){
       +'</div>';
     const tab=_bipTabSel[bip.id]||(_canLog?'log':'gr');
     const _pc=function(n){return 'bip-tab-pane'+(tab===n?'':' hidden');};
-    const logPane='<div class="'+_pc('log')+'" data-pane="log">'+(_canLog?logForm:(_switchMsg||'<div class="bip-note">Start a '+(behCtx==='shadow'?'School Shadow':'1:1')+' session to log here.</div>'))+'</div>';
+    const logPane='<div class="'+_pc('log')+'" data-pane="log">'+(_isBase?_blNote('<b>Baseline:</b> log as usual. The plan has not started yet.'):'')+(_canLog?logForm:(_switchMsg||'<div class="bip-note">Start a '+(behCtx==='shadow'?'School Shadow':'1:1')+' session to log here.</div>'))+'</div>';
 
     // ── Plan pane: Overview / Prevention (Antecedent) / Teaching (Replacement) / Response (Consequence) ──
     const goalLine=(bip.goal?'<div class="bip-line"><strong>Goal:</strong> '+esc(bip.goal)+(bip.goalDeadline?' <span class="bip-mu">by '+bip.goalDeadline+'</span>':'')+'</div>':'')
-      +(bip.baseline?'<div class="bip-line"><strong>Baseline:</strong> '+esc(bip.baseline)+'</div>':'')
+      +((bip.baseline||_isBase)?'<div class="bip-line"><strong>Baseline:</strong> '+esc(bip.baseline||'')+(_isBase?' <span class="bip-mu">'+(bip.baseline?'(':'')+'collecting: '+_bipSumShort(_blS)+(bip.baseline?')':'')+'</span>':'')+'</div>':'')
+      +(_impD?'<div class="bip-line"><strong>Plan implemented:</strong> '+esc(fmtDateShort(_impD))+'</div>':'')
       +(bip.currentProgress?'<div class="bip-line"><strong>Current:</strong> '+esc(bip.currentProgress)+'</div>':'');
     const ovHtml='<div class="bip-ov"><div class="bip-ovc">'+(bip.description?'<div class="bip-cap">DEFINITION</div><p>'+_rtInl(bip.description)+'</p>':'')+'</div>'
       +'<div class="bip-ovc"><div class="bip-cap">FUNCTIONS</div><div class="bip-fns">'+fnBadges+'</div>'
@@ -190,27 +196,31 @@ function renderBehaviorTab(){
         +'<summary><span class="det-arrow">'+ic('chevron-right',14)+'</span><span style="color:'+col+';font-weight:800;display:inline-flex;align-items:center;gap:6px">'+ic(icon,16)+' '+label+(sub?' <span class="bip-sub2">'+sub+'</span>':'')+'</span></summary>'
         +'<div class="bip-sec-body">'+content+'</div></details>';
     };
+    const _blEmpty='<div class="bip-blempty">The plan will be added in the implementation phase.</div>';
+    const _secC=function(c){return (!isSup&&_isBase&&!(c&&c.trim()))?_blEmpty:c;};
     const supBtns=isSup?'<div class="bip-acts no-print"><button class="btn btn-sm btn-outline" onclick="editBIP(\''+bip.id+'\')">'+ic('pencil',15)+' Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteBIP(\''+bip.id+'\')" title="Delete this BIP">'+ic('trash',15)+' Delete</button></div>':'';
     const planPane='<div class="'+_pc('plan')+'" data-pane="plan">'+supBtns
       +_sec('ov','Overview','','clipboard','#234b63',ovHtml,true)
-      +_sec('prev','Prevention','(Antecedent)','shield','#4f8a5b',mkSection('Environment Setup','competing','Physical arrangements, competing items, access modifications...')+mkSection('Antecedent Modification','antecedent','Environmental changes and antecedent strategies to prevent the behavior...'),isSup)
-      +_sec('teach','Teaching','(Replacement)','book','#7a56c8',mkSection('Replacement Behavior','replacement','Target replacement behavior and how to teach it (FCT, skills training, etc.)...'),isSup)
-      +_sec('resp','Response','(Consequence)','bolt','#c9473a',mkSection('Consequence Manipulation','consequence','How to respond during and after the behavior (reinforcement, extinction)...')+mkSection('Safety Plan','safety','Steps if behavior escalates or poses safety risk...'),isSup)
+      +_sec('prev','Prevention','(Antecedent)','shield','#4f8a5b',_secC(mkSection('Environment Setup','competing','Physical arrangements, competing items, access modifications...')+mkSection('Antecedent Modification','antecedent','Environmental changes and antecedent strategies to prevent the behavior...')),isSup||_isBase)
+      +_sec('teach','Teaching','(Replacement)','book','#7a56c8',_secC(mkSection('Replacement Behavior','replacement','Target replacement behavior and how to teach it (FCT, skills training, etc.)...')),isSup||_isBase)
+      +_sec('resp','Response','(Consequence)','bolt','#c9473a',_secC(mkSection('Consequence Manipulation','consequence','How to respond during and after the behavior (reinforcement, extinction)...')+mkSection('Safety Plan','safety','Steps if behavior escalates or poses safety risk...')),isSup||_isBase)
       +'</div>';
 
     // ── Graphs pane: one canvas per measurement (ids unchanged: drawBIPChart finds them) ──
-    const graphHtml='<div class="bip-hint" style="margin-bottom:6px">Showing '+_bipCtxNm(behCtx)+' data</div>'+((bip.functions&&bip.functions.length>1)?'<div class="bip-hint" style="margin-bottom:6px">Each colored line = one behavior function (see legend).</div>':'')+allMeas.map(m=>'<div style="margin-bottom:16px">'
+    const graphHtml=(_isBase?_blNote('<b>Baseline.</b> '+(_blS.n?_blS.n+' session'+(_blS.n>1?'s':'')+' so far, '+_bipAvgTxt(_blS)+'. ':'No data yet. ')+(isSup?'Press Implement plan when the baseline is steady.':'Keep logging as usual.')):'')+'<div class="bip-hint" style="margin-bottom:6px">Showing '+_bipCtxNm(behCtx)+' data</div>'+((bip.functions&&bip.functions.length>1)?'<div class="bip-hint" style="margin-bottom:6px">Each colored line = one behavior function (see legend).</div>':'')+allMeas.map(m=>'<div style="margin-bottom:16px">'
       +'<div style="font-size:.8rem;font-weight:700;color:'+measColors[m]+';margin-bottom:4px">'+measLabels[m]+'</div>'
       +(logs.length>=1?'<div style="height:180px"><canvas id="bxch_'+bip.id+'_'+m+'"></canvas></div>':'<p class="bip-hint">No data recorded yet.</p>')
       +'</div>').join('');
-    const grBtns=isSup?'<div class="bip-acts no-print"><button class="btn btn-sm btn-outline" onclick="markBIPBreak(\''+bip.id+'\')" title="Mark sick / absence break">'+ic('pause',15)+' Break</button> <button class="btn btn-sm btn-outline" onclick="markBIPChange(\''+bip.id+'\')" title="Mark a plan change on the graph">'+ic('pencil',15)+' Change</button></div>':'';
+    const implBtn=!isSup?'':(_isBase?'<button class="btn btn-sm btn-impl" onclick="showBIPImplement(\''+bip.id+'\')">'+ic('player-play',15)+' Implement plan</button> '
+      :(_impD?'<button class="btn btn-sm btn-outline" onclick="showBIPImplement(\''+bip.id+'\')" title="Change the date or go back to baseline">'+ic('pencil',15)+' Implemented '+esc(fmtDateShort(_impD))+' · change or undo</button> ':''));
+    const grBtns=isSup?'<div class="bip-acts no-print">'+implBtn+'<button class="btn btn-sm btn-outline" onclick="markBIPBreak(\''+bip.id+'\')" title="Mark sick / absence break">'+ic('pause',15)+' Break</button> <button class="btn btn-sm btn-outline" onclick="markBIPChange(\''+bip.id+'\')" title="Mark a plan change on the graph">'+ic('pencil',15)+' Change</button></div>':'';
     const grPane='<div class="'+_pc('gr')+'" data-pane="gr">'+graphHtml+grBtns+'</div>';
 
     const seg='<div class="bip-seg no-print">'+[['log','Log'],['plan','Plan'],['gr','Graphs']].map(t=>'<button class="bip-seg-btn'+(t[0]===tab?' on':'')+'" data-tab="'+t[0]+'" onclick="switchBIPTab(\''+bip.id+'\',\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
     const panes=logPane+planPane+grPane;
     const open=_bipOpenSel[bip.id]!==undefined?_bipOpenSel[bip.id]:(bips.length===1);
     return '<details class="card bipc '+_cxCls(behCtx)+'" id="bip_'+bip.id+'"'+(open?' open':'')+' ontoggle="_bipTog(\''+bip.id+'\',this)">'
-      +'<summary><span class="det-arrow">'+ic('chevron-right',16)+'</span><h2>'+esc(bip.name)+'</h2><span class="bip-fns">'+fnBadges+'</span></summary>'
+      +'<summary><span class="det-arrow">'+ic('chevron-right',16)+'</span><h2>'+esc(bip.name)+'</h2>'+_bipPhaseTag(bip)+'<span class="bip-fns">'+fnBadges+'</span></summary>'
       +'<div class="bip-body">'+chips+seg+panes+'</div>'
       +'</details>';
   }).join('')||(isSup?'<p style="color:var(--muted)">No BIPs yet. Add one above.</p>':'<p style="color:var(--muted)">No behaviors tracked.</p>');
@@ -422,6 +432,130 @@ function delBIPBreak(btn){
   bip.breaks=(bip.breaks||[]).filter(function(x){return x.id!==btn.dataset.id;});
   sbSaveBIP(bip);markBIPBreak(bip.id);
 }
+// ═══════════════════════════════════════════════════════
+// BIP — baseline -> Implement (v-EX, supervisor feedback 7e)
+// Saved: bip.phase='baseline' on a NEW plan, and bip.impl={date,by,byName,kind,at,note?} once implemented (both inside sup_note, js/10).
+// No phase and no impl (every plan made before v-EX) = implemented, no line. BIP logs are never touched.
+// ═══════════════════════════════════════════════════════
+function _bipIsBase(b){return !!b&&b.phase==='baseline';}
+function _bipImplDate(b){return (b&&!_bipIsBase(b)&&b.impl&&b.impl.date)||'';}
+// Baseline summary of ONE setting: the same points as the graph (one per date + therapist) before the implemented date
+// (or before endD, the date picked in the Implement pop-up; all points while in baseline)
+function _bipBaseSum(b,cx,endD){
+  var ms=bipMeasList(b),meas=ms.indexOf('frequency')>=0?'frequency':ms[0],end=endD||_bipImplDate(b);
+  var by={},keys=[];
+  (DB.behaviors||[]).forEach(function(x){if(x.clientId!==b.clientId||x.bipId!==b.id||_ctx(x.setting)!==cx)return;if(end&&x.date>=end)return;var v=bipValForMeas(x,meas);if(v==null)return;var k=x.date+'|'+(x.txName||'');if(!by[k]){by[k]=[];keys.push(k);}by[k].push(v);});
+  keys.sort();
+  if(!keys.length)return {n:0,meas:meas,cx:cx};
+  var vals=keys.map(function(k){var a=by[k],s=a.reduce(function(p,q){return p+q;},0);return meas==='frequency'?s:s/a.length;});
+  var r1=function(v){return Math.round(v*10)/10;};
+  return {n:keys.length,meas:meas,cx:cx,from:keys[0].split('|')[0],to:keys[keys.length-1].split('|')[0],avg:r1(vals.reduce(function(p,q){return p+q;},0)/vals.length),lo:r1(Math.min.apply(null,vals)),hi:r1(Math.max.apply(null,vals))};
+}
+function _bipAvgTxt(S){return S.meas==='rate'?('average '+S.avg+' per hour'):S.meas==='duration'?('average '+S.avg+' min'):('average '+S.avg+' per session');}
+function _bipSumShort(S){return S&&S.n?(S.n+' session'+(S.n>1?'s':'')+', '+_bipAvgTxt(S)):'no data yet';}
+// The text the pop-up can put in the plan's Baseline line
+function _bipSumTxt(S){if(!S||!S.n)return '';var nm={frequency:'Frequency',rate:'Rate',duration:'Duration'};return nm[S.meas]+' '+_bipAvgTxt(S)+' (lowest '+S.lo+', highest '+S.hi+'), '+S.n+' session'+(S.n>1?'s':'')+' '+fmtDateShort(S.from)+(S.to!==S.from?' – '+fmtDateShort(S.to):'')+(S.cx==='shadow'?' (School Shadow)':' (1:1)');}
+function _bipSumBox(S){var cn=S.cx==='shadow'?'School Shadow':'1:1';return S.n?'Baseline ('+cn+'): <b>'+S.n+' session'+(S.n>1?'s':'')+'</b> ('+esc(fmtDateShort(S.from))+(S.to!==S.from?' – '+esc(fmtDateShort(S.to)):'')+')<br>'+({frequency:'Frequency',rate:'Rate',duration:'Duration'})[S.meas]+': <b>'+_bipAvgTxt(S)+'</b> (lowest '+S.lo+', highest '+S.hi+')':'No baseline data in '+cn+' before this date.';}
+function _bipSumRedo(bipId){var b=(DB.bips||[]).find(function(x){return x.id===bipId;});var el=document.getElementById('bi-sum'),d=(document.getElementById('bi-date')||{}).value||'';if(!b||!el)return;var S=_bipBaseSum(b,_currentBehCtx(),d);el.innerHTML=_bipSumBox(S);var cl=document.getElementById('bi-copyl');if(cl)cl.style.display=S.n?'flex':'none';}
+function _bipPhaseTag(b){
+  if(_bipIsBase(b))return '<span class="bip-phase bl">'+ic('clock',13)+' BASELINE</span>';
+  var d=_bipImplDate(b);return d?'<span class="bip-phase im">'+ic('circle-check',13)+' IMPLEMENTED '+esc(fmtDateShort(d))+'</span>':'';
+}
+// Re-read ONE plan from the database, change it with fn, save, and only then show it (same idea as _arcLessonEdit for lessons).
+// Unsaved changes of this plan on this device are sent first. Returns 'ok' | 'fail' | 'gone' (fn returned false: nothing saved).
+async function _bipFreshEdit(bipId,fn){
+  var b=(DB.bips||[]).find(function(x){return x.id===bipId;});if(!b)return 'gone';
+  var adopt=function(srv){
+    ['goalValue','goalDeadline','currentProgress'].forEach(function(k){if(srv[k]===undefined&&b[k]!==undefined)srv[k]=b[k];}); // screen-only values (not database columns) stay
+    var k=DB.bips.findIndex(function(x){return x.id===srv.id;});if(k>=0)DB.bips[k]=srv;_recBaseline['bips:'+srv.id]=JSON.stringify(bipToRow(srv));
+  };
+  try{
+    if(_recBaseline['bips:'+b.id]!==JSON.stringify(bipToRow(b))){var f=await sbSaveBIP(b);if(f===null)return 'fail';}
+    var rows=await sbFetch('bips','GET',null,'select=*&id=eq.'+encodeURIComponent(b.id));
+    if(!Array.isArray(rows)||rows.length!==1)return 'fail';
+    var srv=rowToBIP(rows[0]);
+    if(fn(srv)===false){adopt(srv);return 'gone';}
+    var res=await sbSaveBIP(srv);if(res===null)return 'fail';
+    adopt(srv);return 'ok';
+  }catch(e){return 'fail';}
+}
+function showBIPImplement(bipId){
+  if(!['supervisor','director'].includes(currentUser.role)){toast('Only supervisors and directors can implement a plan.');return;}
+  var b=(DB.bips||[]).find(function(x){return x.id===bipId;});if(!b)return;
+  var impD=_bipImplDate(b);
+  var btns='<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap" id="bi-btns">';
+  if(impD){
+    modal('<h3 style="margin-bottom:8px">Plan implemented · '+esc(b.name)+'</h3>'
+      +'<p class="bip-hint" style="font-size:.82rem;margin-bottom:6px">Implemented on '+esc(fmtDateShort(impD))+(b.impl.byName?' by '+esc(b.impl.byName):'')+'. The graph line moves if you change the date.</p>'
+      +(b.impl.note?'<p style="font-size:.84rem;margin-bottom:6px"><strong>Note:</strong> '+esc(b.impl.note)+'</p>':'')
+      +'<label style="font-size:.84rem">Date implemented<input id="bi-date" type="date" value="'+esc(impD)+'" style="display:block"></label>'
+      +btns+'<button class="btn btn-outline" style="color:#a3392b;margin-right:auto" onclick="applyBIPImplement(\''+bipId+'\',\'back\')">'+ic('undo',15)+' Back to baseline</button>'
+      +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="applyBIPImplement(\''+bipId+'\',\'date\')">Save</button></div>');
+    return;
+  }
+  if(!_bipIsBase(b))return;
+  var cx=_currentBehCtx(),d0=_workDate(),S=_bipBaseSum(b,cx,d0),sum=_bipSumTxt(S),has=!!(b.baseline&&b.baseline.trim());
+  modal('<h3 style="margin-bottom:8px">Implement plan · '+esc(b.name)+'</h3>'
+    +'<div class="bip-blsum" id="bi-sum">'+_bipSumBox(S)+'</div>'
+    +'<label style="font-size:.84rem;margin-top:10px">Date the plan starts<input id="bi-date" type="date" value="'+esc(d0)+'" style="display:block" onchange="_bipSumRedo(\''+bipId+'\')"></label>'
+    +('<label id="bi-copyl" style="display:'+(sum?'flex':'none')+';gap:8px;align-items:flex-start;font-size:.84rem;font-weight:500;margin-top:10px"><input type="checkbox" id="bi-copy"'+(has?'':' checked')+' style="margin-top:3px"> <span>Put this summary in the plan\'s Baseline line'+(has?' <span class="bip-mu">(replaces: '+esc(b.baseline)+')</span>':'')+'</span></label>')
+    +'<label style="font-size:.84rem;margin-top:10px">Note (optional)<input id="bi-note" type="text" maxlength="200" placeholder="e.g. baseline steady, starting the plan" style="display:block;width:100%"></label>'
+    +btns+'<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-impl" onclick="applyBIPImplement(\''+bipId+'\',\'impl\')">'+ic('player-play',15)+' Implement</button></div>');
+}
+var _bipImplBusy=false;
+// mode: 'impl' (baseline -> implemented), 'date' (change the implemented date), 'back' (implemented -> baseline). The screen changes only after the save is confirmed.
+async function applyBIPImplement(bipId,mode){
+  if(_bipImplBusy)return;
+  if(!['supervisor','director'].includes(currentUser.role))return;
+  var b=(DB.bips||[]).find(function(x){return x.id===bipId;});if(!b)return;
+  var d=(document.getElementById('bi-date')||{}).value||'';
+  if(mode!=='back'&&!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast('Pick a date','error');return;}
+  var note=((document.getElementById('bi-note')||{}).value||'').trim().slice(0,200);
+  var sumTxt=(mode==='impl'&&(document.getElementById('bi-copy')||{}).checked)?_bipSumTxt(_bipBaseSum(b,_currentBehCtx(),d)):'';
+  var bx=document.getElementById('bi-btns');if(bx)bx.querySelectorAll('button').forEach(function(x){x.disabled=true;});
+  _bipImplBusy=true;
+  var r;
+  try{
+    r=await _bipFreshEdit(bipId,function(srv){
+      if(mode==='back'){if(srv.phase==='baseline')return false;srv.phase='baseline';srv.impl=null;return;}
+      if(mode==='date'){if(srv.phase==='baseline'||!srv.impl||!srv.impl.date)return false;srv.impl=Object.assign({},srv.impl,{date:d,edBy:currentUser.id,edByName:currentUser.name,edAt:Date.now()});return;}
+      if(srv.phase!=='baseline')return false;
+      srv.phase='';srv.impl={date:d,by:currentUser.id,byName:currentUser.name,kind:_workKind(),at:Date.now()};if(note)srv.impl.note=note;
+      if(sumTxt)srv.baseline=sumTxt;
+    });
+  }finally{_bipImplBusy=false;}
+  if(r==='ok'){closeModal();toast(mode==='back'?'Back to baseline ✓':mode==='date'?'Date changed ✓':'Plan implemented ✓');render();return;}
+  if(r==='gone'){closeModal();toast('This plan was changed on another device. Nothing was saved here, please look again.','error',5000);render();return;}
+  if(bx)bx.querySelectorAll('button').forEach(function(x){x.disabled=false;});
+  toast('❌ Could not save. Nothing was changed, please try again.','error',5000);
+}
+// Screen graph phase: ph={base:true} shades the whole graph "Baseline"; ph={idx,n,label} draws the green line before column idx,
+// shades the baseline part and writes "Baseline" / "Intervention" above. null = nothing (plans made before v-EX).
+function _makePhasePlugin(pid,ph){
+  return {id:pid,ph:ph,beforeDatasetsDraw:function(chart){
+    if(!ph)return;var c2=chart.ctx,a=chart.chartArea,xA=chart.scales.x;
+    var lx=ph.base?a.right:_phaseX(xA,a,ph);
+    c2.save();c2.fillStyle='rgba(185,178,162,.16)';c2.fillRect(a.left,a.top,lx-a.left,a.bottom-a.top);c2.restore();
+  },afterDraw:function(chart){
+    if(!ph)return;var c2=chart.ctx,a=chart.chartArea,xA=chart.scales.x;
+    c2.save();c2.font='bold 10px sans-serif';c2.textAlign='center';c2.textBaseline='top';
+    if(ph.base){c2.fillStyle='#5d6470';c2.fillText('Baseline',(a.left+a.right)/2,a.top+3);c2.restore();return;}
+    var lx=_phaseX(xA,a,ph);
+    if(lx-a.left>50){c2.fillStyle='#5d6470';c2.fillText('Baseline',(a.left+lx)/2,a.top+3);}
+    if(a.right-lx>60){c2.fillStyle='#2f6b2c';c2.fillText('Intervention',(lx+a.right)/2,a.top+3);}
+    c2.strokeStyle='#2f6b2c';c2.lineWidth=2;c2.setLineDash([6,4]);
+    c2.beginPath();c2.moveTo(lx,a.top);c2.lineTo(lx,a.bottom);c2.stroke();c2.setLineDash([]);
+    c2.font='9px sans-serif';c2.textBaseline='top';c2.fillStyle='#2f6b2c';
+    var tw=c2.measureText(ph.label).width;
+    if(lx+4+tw<=a.right){c2.textAlign='left';c2.fillText(ph.label,lx+4,a.top+16);}else{c2.textAlign='right';c2.fillText(ph.label,lx-4,a.top+16);}
+    c2.restore();
+  }};
+}
+function _phaseX(xA,a,ph){
+  var n=xA.ticks.length;if(!n)return a.right;
+  if(ph.idx>=n){var last=xA.getPixelForTick(n-1),step=n>1?last-xA.getPixelForTick(n-2):(a.right-a.left);return Math.min(last+step/2,a.right-1);}
+  return (xA.getPixelForTick(ph.idx-1)+xA.getPixelForTick(ph.idx))/2;
+}
 function _makeBreakPlugin(pid,breaks){
   return {id:pid,afterDraw:function(chart){
     if(!breaks||!breaks.length)return;
@@ -470,6 +604,12 @@ function drawBIPChart(bip,_cxOv,_idSfx){
   }).filter(Boolean).filter(function(v,i,a){return a.findIndex(function(x){return x.idx===v.idx;})===i;});
   const bipModPlugin=_makeModPlugin('bipMod',bipModLines);
   const bipBreakPlugin=_makeBreakPlugin('bipBreak',_breakCells);
+  // v-EX: Baseline -> Implement. _phIdx = first column on / after the implemented date (= number of columns when it is after the last point).
+  const _impD=_bipImplDate(bip),_isBl=_bipIsBase(bip);
+  var _phIdx=-1;
+  if(_impD){for(var _pi=0;_pi<_cols.length;_pi++){if(_cols[_pi].type==='session'&&_cols[_pi].date>=_impD){_phIdx=_pi;break;}}if(_phIdx<0)_phIdx=_cols.length;}
+  const _spansPh=function(a,b){return _phIdx>0&&_phIdx<_cols.length&&Math.min(a,b)<_phIdx&&Math.max(a,b)>=_phIdx;};
+  const bipPhasePlugin=_makePhasePlugin('bipPhase',_isBl?{base:true}:(_phIdx>0?{idx:_phIdx,n:_cols.length,label:'Plan implemented '+fmtDateShort(_impD)}:null));
   const measLabels={frequency:'Frequency (count)',duration:'Avg Duration (min)',rate:'Rate (per hr)'};
   const measColors={frequency:'#d84a3a',duration:'#1f8ec4',rate:'#c98a12'};
   const measYLabels={frequency:'Count',duration:'Avg Duration (min)',rate:'Rate/hr'};
@@ -493,7 +633,7 @@ function drawBIPChart(bip,_cxOv,_idSfx){
         var vals=logs.filter(function(b){return (b.date+'|'+(b.txName||''))===c.key&&(b.function===fn||(allFns.length===1&&!b.function));}).map(function(b){return bipValForMeas(b,meas);}).filter(function(v){return v!=null;});
         return _agg(vals);
       });
-      return{label:bipFnLabel(fn),data:fData,borderColor:color,backgroundColor:'transparent',tension:0,fill:false,pointRadius:4,borderWidth:2,borderDash:fi===0?[]:(fi===1?[6,4]:[2,3]),spanGaps:true,segment:{borderColor:function(ctx){return _spansBreak(ctx.p0DataIndex,ctx.p1DataIndex)?'rgba(0,0,0,0)':color;}}};
+      return{label:bipFnLabel(fn),data:fData,borderColor:color,backgroundColor:'transparent',tension:0,fill:false,pointRadius:4,borderWidth:2,borderDash:fi===0?[]:(fi===1?[6,4]:[2,3]),spanGaps:true,segment:{borderColor:function(ctx){return (_spansBreak(ctx.p0DataIndex,ctx.p1DataIndex)||_spansPh(ctx.p0DataIndex,ctx.p1DataIndex))?'rgba(0,0,0,0)':color;}}};
     });
 
     // goal line
@@ -503,7 +643,7 @@ function drawBIPChart(bip,_cxOv,_idSfx){
 
     const yLabel=measYLabels[meas]||meas;
     _chWin(canvas,labels.length); // v-ES: newest 15 in view, scroll back for older
-    new Chart(canvas,{type:'line',data:{labels,datasets},plugins:[bipModPlugin,bipBreakPlugin],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},
+    new Chart(canvas,{type:'line',data:{labels,datasets},plugins:[bipModPlugin,bipBreakPlugin,bipPhasePlugin],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},
       plugins:{legend:{display:allFns.length>1||bip.goalValue!=null,align:labels.length>_CH_WIN?'end':'center',labels:{boxWidth:12,font:{size:10}}},
         tooltip:{callbacks:{title:ctx=>ctx[0].label}}},
       scales:{y:{beginAtZero:true,grace:'8%',title:{display:true,text:yLabel,font:{size:10}}},
@@ -569,6 +709,7 @@ function saveBIP(){if(!requireActiveSession())return;
     baseline:document.getElementById('nb-base').value.trim(),
     createdDate:_todayLocal(),
     setting:'therapy',
+    phase:'baseline', // v-EX: a new plan starts in Baseline; Implement plan (Graphs tab) starts it
     appearsIn:(function(){var a=[];if((document.getElementById('nb-ctx-1')||{}).checked)a.push('1:1');if((document.getElementById('nb-ctx-s')||{}).checked)a.push('shadow');return a.length?a:['1:1'];})()
   });
   saveData();render();closeModal();

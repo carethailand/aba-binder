@@ -18,7 +18,9 @@ function _svgChart(points,opts){
   // A break column ({brk:true,label}) ends the line; the next point starts a new piece (BIP breaks, v-BQ)
   var segs=[],cur=[];points.forEach(function(p,i){if(p.brk){if(cur.length)segs.push(cur);cur=[];}else cur.push((pad+i*xStep).toFixed(1)+','+yS(p.y).toFixed(1));});if(cur.length)segs.push(cur);
   const poly=segs.filter(function(sg){return sg.length>1;}).map(function(sg){return '<polyline points="'+sg.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/>';}).join('');
-  const brks=points.map(function(p,i){if(!p.brk)return '';var x=(pad+i*xStep).toFixed(1);return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#9aa3ad" stroke-width="1.5" stroke-dasharray="2,3"/><text x="'+x+'" y="'+(pad-12)+'" text-anchor="middle" font-size="9" fill="#6b7280">\u27CB '+esc(p.label||'break')+'</text>';}).join('');
+  const brks=points.map(function(p,i){if(!p.brk)return '';var x=(pad+i*xStep).toFixed(1);
+    if(p.ph)return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#2f6b2c" stroke-width="1.8" stroke-dasharray="6,4"/><text x="'+x+'" y="'+(pad-12)+'" text-anchor="middle" font-size="9" font-weight="700" fill="#2f6b2c">'+esc(p.label||'Plan implemented')+'</text>'; // v-EX
+    return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#9aa3ad" stroke-width="1.5" stroke-dasharray="2,3"/><text x="'+x+'" y="'+(pad-12)+'" text-anchor="middle" font-size="9" fill="#6b7280">\u27CB '+esc(p.label||'break')+'</text>';}).join('');
   const dots=points.map(function(p,i){if(p.brk)return '';return '<circle cx="'+(pad+i*xStep).toFixed(1)+'" cy="'+yS(p.y).toFixed(1)+'" r="3" fill="'+(p.color||color)+'" stroke="white" stroke-width="1.5"/>';}).join('');
   const stp=Math.max(1,Math.ceil(n/(9*_f)));
   const labels=points.map(function(p,i){if(p.brk)return '';if(n<=6||i===0||i===n-1||i%stp===0){return '<text x="'+(pad+i*xStep).toFixed(1)+'" y="'+(H-9)+'" text-anchor="middle" font-size="9" fill="#6b7280">'+esc(_mmmD(p.date))+'</text>';}return'';}).join('');
@@ -119,8 +121,10 @@ function _drBipCharts(b,logs,range){
     var suf=meas==='rate'?'/hr':meas==='duration'?'min':'';
     var evs=gp.map(function(pt){return {t:'p',date:pt.date,p:pt};});
     (Array.isArray(b.breaks)?b.breaks:[]).forEach(function(bk){if(!bk.date)return;if(range&&range.from&&bk.date<range.from)return;if(range&&range.to&&bk.date>range.to)return;evs.push({t:'b',date:bk.date,label:bk.reason||'break'});});
-    evs.sort(function(a,c){if(a.date!==c.date)return a.date<c.date?-1:1;return (a.t==='b'?0:1)-(c.t==='b'?0:1);});
-    var cols=[];evs.forEach(function(e){if(e.t==='b'){cols.push({brk:true,label:e.label});return;}var prev=cols[cols.length-1];if(prev&&!prev.brk){var gap=Math.round((new Date(e.date+'T00:00')-new Date(prev.date+'T00:00'))/864e5);if(gap>28)cols.push({brk:true,label:Math.round(gap/7)+'w'});}cols.push(e.p);});
+    var _impD=_bipImplDate(b); // v-EX: Plan implemented line (plans before v-EX have none)
+    if(_impD&&gp[0].date<_impD&&(!range||!range.to||_impD<=range.to))evs.push({t:'ph',date:_impD,label:'Plan implemented '+_drFmtD(_impD)});
+    evs.sort(function(a,c){if(a.date!==c.date)return a.date<c.date?-1:1;return (a.t!=='p'?0:1)-(c.t!=='p'?0:1);});
+    var cols=[];evs.forEach(function(e){if(e.t==='ph'){cols.push({brk:true,ph:true,label:e.label});return;}if(e.t==='b'){cols.push({brk:true,label:e.label});return;}var prev=cols[cols.length-1];if(prev&&!prev.brk){var gap=Math.round((new Date(e.date+'T00:00')-new Date(prev.date+'T00:00'))/864e5);if(gap>28)cols.push({brk:true,label:Math.round(gap/7)+'w'});}cols.push(e.p);});
     out+='<p style="margin:6px 0 0;font-size:.8rem;font-weight:600;color:'+colors[meas]+'">'+names[meas]+'</p>'
       +_svgChart(cols,{min:0,max:mx,ticks:[0,+(mx/2).toFixed(1),+mx.toFixed(1)],suffix:suf,color:colors[meas],mastery:(goal!=null&&!isNaN(goal))?goal:null});
   });
@@ -171,6 +175,7 @@ function _drBipTrend(b,inCx,D,from){
   var cut=from,cutWhy='';
   (Array.isArray(b.breaks)?b.breaks:[]).forEach(function(k){if(k.date&&k.date>cut&&k.date<=D){cut=k.date;cutWhy='break';}});
   (b.modHistory||[]).forEach(function(m){if(m.date&&m.date>cut&&m.date<=D){cut=m.date;cutWhy='plan change';}});
+  var _impD=_bipImplDate(b);if(_impD&&_impD>cut&&_impD<=D){cut=_impD;cutWhy='plan implemented';} // v-EX
   var byDate={};inCx.forEach(function(x){if(x.date<cut||x.date>D)return;var v=bipValForMeas(x,meas);if(v==null)return;(byDate[x.date]=byDate[x.date]||[]).push(v);});
   var days=Object.keys(byDate).sort();
   var pts=days.map(function(d){var a=byDate[d],t=a.reduce(function(p,q){return p+q;},0);return {d:d,y:meas==='frequency'?t:t/a.length};});
@@ -252,6 +257,8 @@ function _dayReportHtml(o){
       const dayLogs=inCx.filter(function(x){return x.date===D;});
       bh+='<div class="lesson-title">'+esc(b.name)+' · '+_drCtxLabel(cx)+'</div><div class="ldet">';
       if(!shown&&mods.length)bh+=mods.map(function(m){return '<p><strong>Plan change:</strong> '+esc(m.label||'')+'</p>';}).join('');
+      if(!shown&&_bipIsBase(b))bh+='<p><strong>Phase:</strong> Baseline (plan not implemented yet)</p>'; // v-EX
+      else if(!shown&&_bipImplDate(b)===D)bh+='<p><strong>Plan implemented today</strong>'+(b.impl.note?': '+esc(b.impl.note):'')+'</p>';
       shown=true;
       if(dayLogs.length)bh+='<p><strong>Today:</strong> '+dayLogs.map(function(x){return esc(_drBehVal(x))+(x.function&&(b.functions||[]).length>1?' ('+esc(bipFnLabel(x.function))+')':'')+(x.txName?' — '+esc(x.txName):'');}).join(', ')+'</p>';
       else{const prevL=inCx.filter(function(x){return x.date<D;}).sort(function(a,b2){return b2.date.localeCompare(a.date);});
@@ -583,7 +590,8 @@ function printBIP(){
     const goal=pick('goal'),gd=pick('goalDeadline'),base=pick('baseline');
     let ov=blk('Definition',pick('description'))+(fns?'<p style="margin:6px 0 1px"><strong>Functions:</strong> '+esc(fns)+'</p>':'')
       +(goal?'<p style="margin:6px 0 1px"><strong>Goal:</strong> '+esc(goal)+(gd?' (by '+esc(gd)+')':'')+'</p>':'')
-      +(base?'<p style="margin:6px 0 1px"><strong>Baseline:</strong> '+esc(base)+'</p>':'');
+      +(base?'<p style="margin:6px 0 1px"><strong>Baseline:</strong> '+esc(base)+'</p>':'')
+      +(function(){var bb=g.bips.find(function(x){return _bipIsBase(x)||_bipImplDate(x);});if(!bb)return '';return '<p style="margin:6px 0 1px"><strong>Phase:</strong> '+(_bipIsBase(bb)?'Baseline (plan not implemented yet)':'Plan implemented '+_drFmtD(_bipImplDate(bb))+(bb.impl.note?' · '+esc(bb.impl.note):''))+'</p>';})(); // v-EX
     const prev=blk('Environment Setup',pick('competing'),1)+blk('Antecedent Modification',pick('antecedent'),1);
     const teach=blk('Replacement Behavior',pick('replacement'),1)+blk('Teaching Strategy',pick('teachingStrategy'),1);
     const resp=blk('Consequence Manipulation',pick('consequence'),1)+blk('Extinction',pick('extinction'),1)+blk('Safety Plan',pick('safety'),1);

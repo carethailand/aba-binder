@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -72,6 +72,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_backtrackFirstTrial` | js/82-save-mastery.js |
 | `_behaviorNotesCard` | js/85-lessons-view.js |
 | `_behSessCtx` | js/90-behavior.js |
+| `_bipAvgTxt` | js/90-behavior.js |
+| `_bipBaseSum` | js/90-behavior.js |
 | `_bipBlock` | js/40-reports-print.js |
 | `_bipCtxHidden` | js/90-behavior.js |
 | `_bipCtxList` | js/90-behavior.js |
@@ -82,11 +84,15 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_bipDraftDrop` | js/82-save-mastery.js |
 | `_bipEdTog` | js/90-behavior.js |
 | `_bipFns` | js/90-behavior.js |
+| `_bipFreshEdit` | js/90-behavior.js |
+| `_bipImplDate` | js/90-behavior.js |
+| `_bipIsBase` | js/90-behavior.js |
 | `_bipLogLbl` | js/90-behavior.js |
 | `_bipLogUpd` | js/90-behavior.js |
 | `_bipParseDur` | js/90-behavior.js |
 | `_bipPendingCount` | js/82-save-mastery.js |
 | `_bipPendingNote` | js/82-save-mastery.js |
+| `_bipPhaseTag` | js/90-behavior.js |
 | `_bipRatePrev` | js/90-behavior.js |
 | `_bipRerateSession` | js/90-behavior.js |
 | `_bipRow` | js/90-behavior.js |
@@ -95,6 +101,10 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_bipSendOne` | js/82-save-mastery.js |
 | `_bipSendPending` | js/82-save-mastery.js |
 | `_bipStep` | js/90-behavior.js |
+| `_bipSumBox` | js/90-behavior.js |
+| `_bipSumRedo` | js/90-behavior.js |
+| `_bipSumShort` | js/90-behavior.js |
+| `_bipSumTxt` | js/90-behavior.js |
 | `_bipTally` | js/90-behavior.js |
 | `_bipTog` | js/90-behavior.js |
 | `_bipWaitHtml` | js/82-save-mastery.js |
@@ -248,6 +258,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_makeBreakPlugin` | js/90-behavior.js |
 | `_makeClientBreakPlugin` | js/32-breaks.js |
 | `_makeModPlugin` | js/85-lessons-view.js |
+| `_makePhasePlugin` | js/90-behavior.js |
 | `_maybeAutoUpdate` | js/05-housekeeping.js |
 | `_mcCan` | js/82-save-mastery.js |
 | `_mcStepReady` | js/82-save-mastery.js |
@@ -279,6 +290,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_noteSaveEdit` | js/85-lessons-view.js |
 | `_orderedSDs` | js/86-lesson-actions.js |
 | `_pbGroups` | js/40-reports-print.js |
+| `_phaseX` | js/90-behavior.js |
 | `_pkBoxes` | js/81-pick-sheet.js |
 | `_pkBuildLast` | js/81-pick-sheet.js |
 | `_pkChanged` | js/81-pick-sheet.js |
@@ -600,6 +612,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `addTarget` | js/86-lesson-actions.js |
 | `adjustTally` | js/80-session-entry.js |
 | `advancePhase` | js/86-lesson-actions.js |
+| `applyBIPImplement` | js/90-behavior.js |
 | `applyMeetCriteria` | js/86-lesson-actions.js |
 | `bipAppears` | js/90-behavior.js |
 | `bipFnColor` | js/90-behavior.js |
@@ -798,6 +811,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `showAddLesson` | js/86-lesson-actions.js |
 | `showAddUserModal` | js/95-admin.js |
 | `showArchiveModal` | js/15-archive-export.js |
+| `showBIPImplement` | js/90-behavior.js |
 | `showChangePasswordModal` | js/95-admin.js |
 | `showCleanUpFile` | js/15-archive-export.js |
 | `showLoadArchive` | js/15-archive-export.js |

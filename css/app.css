@@ -746,6 +746,16 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 .bip-hint{font-size:.74rem;color:var(--muted);}
 .bip-note{font-size:.84rem;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:11px;line-height:1.5;}
 .bip-warn{color:#6b4e0c;background:#fdf6e3;border-color:#f0dca8;}
+/* v-EX BIP baseline -> Implement */
+.bip-phase{font-size:.68rem;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:2px 8px;display:inline-flex;gap:4px;align-items:center;white-space:nowrap;}
+.bip-phase.bl{background:#f1eee7;color:#5d6470;border:1px dashed #a8a191;}
+.bip-phase.im{background:#e8f4e6;color:#2f6b2c;border:1px solid #bcdcb6;}
+.bip-blnote{font-size:.84rem;border-radius:12px;padding:9px 12px;margin:0 0 10px;display:flex;gap:8px;align-items:flex-start;background:#f4f1ea;border:1px dashed #b9b2a2;line-height:1.45;}
+.bip-blnote svg{flex-shrink:0;margin-top:1px;color:#5d6470;}
+.bip-blempty{font-size:.84rem;color:var(--muted);font-style:italic;padding:2px 0 6px;}
+.bip-blsum{background:#f7f5f0;border-radius:12px;padding:10px 12px;font-size:.86rem;line-height:1.55;}
+.btn-impl{background:#2f6b2c;color:#fff;border:1px solid #2f6b2c;display:inline-flex;align-items:center;gap:6px;}
+.btn-impl:hover{background:#275a25;}
 .bip-acts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
 .bip-acts .btn,.bip-head-b .btn{gap:6px;}
 .bip-acts .btn{display:inline-flex;align-items:center;}
