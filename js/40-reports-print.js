@@ -114,16 +114,18 @@ function _drBipCharts(b,logs,range){
   var out='';
   bipMeasList(b).forEach(function(meas){
     var byDate={},order=[];
-    logs.forEach(function(x){var v=bipValForMeas(x,meas);if(v==null)return;if(!byDate[x.date]){byDate[x.date]=[];order.push(x.date);}byDate[x.date].push(v);});
+    // v-EY: on the implemented date, logs saved before / after Implement are two points (Baseline / Intervention)
+    logs.forEach(function(x){var v=bipValForMeas(x,meas);if(v==null)return;var k=x.date+(_bipInterv(b,x)?'|i':'');if(!byDate[k]){byDate[k]=[];order.push(k);}byDate[k].push(v);});
     if(!order.length)return;
-    var gp=order.map(function(d){var a=byDate[d];var s=a.reduce(function(p,q){return p+q;},0);return {date:d,y:+(meas==='frequency'?s:s/a.length).toFixed(2)};});
+    var gp=order.map(function(k){var a=byDate[k];var s=a.reduce(function(p,q){return p+q;},0);return {date:k.split('|')[0],iv:k.indexOf('|i')>0,y:+(meas==='frequency'?s:s/a.length).toFixed(2)};});
     var mx=Math.max.apply(null,gp.map(function(p){return p.y;}));if(goal!=null&&goal>mx)mx=goal;mx=(mx>0?mx*1.2:5);
     var suf=meas==='rate'?'/hr':meas==='duration'?'min':'';
-    var evs=gp.map(function(pt){return {t:'p',date:pt.date,p:pt};});
+    var evs=gp.map(function(pt){return {t:pt.iv?'pi':'p',date:pt.date,p:pt};});
     (Array.isArray(b.breaks)?b.breaks:[]).forEach(function(bk){if(!bk.date)return;if(range&&range.from&&bk.date<range.from)return;if(range&&range.to&&bk.date>range.to)return;evs.push({t:'b',date:bk.date,label:bk.reason||'break'});});
     var _impD=_bipImplDate(b); // v-EX: Plan implemented line (plans before v-EX have none)
-    if(_impD&&gp[0].date<_impD&&(!range||!range.to||_impD<=range.to))evs.push({t:'ph',date:_impD,label:'Plan implemented '+_drFmtD(_impD)});
-    evs.sort(function(a,c){if(a.date!==c.date)return a.date<c.date?-1:1;return (a.t!=='p'?0:1)-(c.t!=='p'?0:1);});
+    if(_impD&&gp.some(function(q){return !q.iv;})&&(!range||!range.to||_impD<=range.to))evs.push({t:'ph',date:_impD,label:'Plan implemented '+_drFmtD(_impD)});
+    var _rk={b:0,p:1,ph:2,pi:3}; // same day: break, Baseline point, the line, Intervention point
+    evs.sort(function(a,c){if(a.date!==c.date)return a.date<c.date?-1:1;return _rk[a.t]-_rk[c.t];});
     var cols=[];evs.forEach(function(e){if(e.t==='ph'){cols.push({brk:true,ph:true,label:e.label});return;}if(e.t==='b'){cols.push({brk:true,label:e.label});return;}var prev=cols[cols.length-1];if(prev&&!prev.brk){var gap=Math.round((new Date(e.date+'T00:00')-new Date(prev.date+'T00:00'))/864e5);if(gap>28)cols.push({brk:true,label:Math.round(gap/7)+'w'});}cols.push(e.p);});
     out+='<p style="margin:6px 0 0;font-size:.8rem;font-weight:600;color:'+colors[meas]+'">'+names[meas]+'</p>'
       +_svgChart(cols,{min:0,max:mx,ticks:[0,+(mx/2).toFixed(1),+mx.toFixed(1)],suffix:suf,color:colors[meas],mastery:(goal!=null&&!isNaN(goal))?goal:null});
@@ -176,7 +178,7 @@ function _drBipTrend(b,inCx,D,from){
   (Array.isArray(b.breaks)?b.breaks:[]).forEach(function(k){if(k.date&&k.date>cut&&k.date<=D){cut=k.date;cutWhy='break';}});
   (b.modHistory||[]).forEach(function(m){if(m.date&&m.date>cut&&m.date<=D){cut=m.date;cutWhy='plan change';}});
   var _impD=_bipImplDate(b);if(_impD&&_impD>cut&&_impD<=D){cut=_impD;cutWhy='plan implemented';} // v-EX
-  var byDate={};inCx.forEach(function(x){if(x.date<cut||x.date>D)return;var v=bipValForMeas(x,meas);if(v==null)return;(byDate[x.date]=byDate[x.date]||[]).push(v);});
+  var byDate={};inCx.forEach(function(x){if(x.date<cut||x.date>D)return;if(cutWhy==='plan implemented'&&!_bipInterv(b,x))return;/* v-EY */var v=bipValForMeas(x,meas);if(v==null)return;(byDate[x.date]=byDate[x.date]||[]).push(v);});
   var days=Object.keys(byDate).sort();
   var pts=days.map(function(d){var a=byDate[d],t=a.reduce(function(p,q){return p+q;},0);return {d:d,y:meas==='frequency'?t:t/a.length};});
   var r1=function(v){return Math.round(v*10)/10;};

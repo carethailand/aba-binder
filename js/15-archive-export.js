@@ -606,15 +606,19 @@ function _arcViewer(D){
 
   /* ── BEHAVIOR (BIP) ── */
   (function(){var beh=D.behaviors||[];var lab={description:'Description',antecedent:'Antecedent strategies',competing:'Competing behavior',replacement:'Replacement behavior',teachingStrategy:'Teaching strategy',consequence:'Consequence strategies',extinction:'Extinction',safety:'Safety',goal:'Goal',baseline:'Baseline',supNote:'Supervisor note'};
-    var h=(D.bips||[]).map(function(b){var logs=beh.filter(function(x){return x.bipId===b.id;}).sort(byDate);
+    var h=(D.bips||[]).map(function(b){
+      // v-EY: on the implemented date, logs saved after Implement (time in the log id) sit after the Plan implemented mark
+      var ID=(b.phase!=='baseline'&&b.impl&&b.impl.date)?b.impl.date:'',IA=(ID&&b.impl.at)||0,TS=function(x){var t=parseInt(String(x.id||'').slice(7),36);return isNaN(t)?0:t;};
+      var PD=function(x){if(!ID||x.date!==ID)return x.date;return (!IA||TS(x)>IA)?x.date+'~1':x.date;};
+      var logs=beh.filter(function(x){return x.bipId===b.id;}).sort(function(a,c){var p=PD(a),q=PD(c);return p<q?-1:p>q?1:TS(a)-TS(c);});
       var body=kv([['Setting',SETTING[b.setting]||b.setting],['Shows in',(b.appearsIn||[]).join(', ')],['Functions',(b.functions||[]).join(', ')],['Measured by',(b.measurements||[b.measurement]).filter(Boolean).join(', ')],['Created',FD(b.createdDate)],['Phase',b.phase==='baseline'?'Baseline (plan not implemented yet)':(b.impl&&b.impl.date?'Plan implemented '+FD(b.impl.date)+(b.impl.byName?' by '+b.impl.byName:'')+(b.impl.note?' · '+b.impl.note:''):'')]]);
       Object.keys(lab).forEach(function(k){if(b[k]&&String(b[k]).trim())body+='<h5>'+lab[k]+'</h5>'+FMT(b[k],1);});
       if((b.breaks||[]).length)body+='<h5>Plan breaks</h5>'+table(['Date','Reason'],b.breaks.map(function(x){return [E(FD(x.date)),E(x.reason||'')];}));
       if((b.modHistory||[]).length)body+='<h5>Plan changes</h5>'+table(['Date','Change','By','Visit'],b.modHistory.slice().sort(byDate).map(chg));
-      var mk=brkMarks.concat((b.breaks||[]).map(function(x){return {d:x.date,t:x.reason||'Plan change'};}));if(b.phase!=='baseline'&&b.impl&&b.impl.date)mk=mk.concat([{d:b.impl.date,t:'Plan implemented'}]);
-      var pc=logs.filter(function(x){return x.count!=null;}).map(function(x){return {d:x.date,l:FD(x.date)+' '+first(x.txName),v:+x.count};});
-      var pr=logs.filter(function(x){return x.rate!=null;}).map(function(x){return {d:x.date,l:FD(x.date)+' '+first(x.txName),v:+x.rate};});
-      var pd=logs.filter(function(x){return x.duration!=null;}).map(function(x){return {d:x.date,l:FD(x.date)+' '+first(x.txName),v:+x.duration};});
+      var mk=brkMarks.concat((b.breaks||[]).map(function(x){return {d:x.date,t:x.reason||'Plan change'};}));if(ID)mk=mk.concat([{d:ID+'~',t:'Plan implemented'}]);
+      var pc=logs.filter(function(x){return x.count!=null;}).map(function(x){return {d:PD(x),l:FD(x.date)+' '+first(x.txName),v:+x.count};});
+      var pr=logs.filter(function(x){return x.rate!=null;}).map(function(x){return {d:PD(x),l:FD(x.date)+' '+first(x.txName),v:+x.rate};});
+      var pd=logs.filter(function(x){return x.duration!=null;}).map(function(x){return {d:PD(x),l:FD(x.date)+' '+first(x.txName),v:+x.duration};});
       if(pc.length)body+='<h5>Count</h5>'+chart(pc,{color:'#d84a3a',marks:mk});if(pr.length)body+='<h5>Rate (per hour)</h5>'+chart(pr,{color:'#c2410c',marks:mk});if(pd.length)body+='<h5>Duration (minutes)</h5>'+chart(pd,{color:'#e6a71f',suffix:'m',marks:mk});
       body+='<h5>All entries ('+logs.length+')</h5>'+(table(['Date','Setting','Count','Rate','Duration','Avg duration','Function','Therapist','Notes'],logs.map(function(x){return [E(FD(x.date)),E(SETTING[x.setting]||x.setting||''),E(x.count!=null?x.count:''),E(x.rate!=null?x.rate:''),E(x.duration!=null?x.duration:''),E(x.avgDuration!=null?x.avgDuration:''),E(x.function||''),E(x.txName||''),FMT(x.notes)];}))||none('No entries in this period.'));
       return '<details class="card" open><summary><strong>'+E(b.name)+'</strong></summary><div class="cb">'+body+'</div></details>';}).join('');

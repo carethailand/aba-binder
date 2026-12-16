@@ -439,12 +439,15 @@ function delBIPBreak(btn){
 // ═══════════════════════════════════════════════════════
 function _bipIsBase(b){return !!b&&b.phase==='baseline';}
 function _bipImplDate(b){return (b&&!_bipIsBase(b)&&b.impl&&b.impl.date)||'';}
+// v-EY: is this log in the Intervention part? After the implemented date: yes. ON that date: only logs saved AFTER Implement was pressed
+// (impl.at; the log's save time is in its id, _bLogTs), so a session logged before pressing (or earlier the same day) stays Baseline.
+function _bipInterv(b,x){var d=_bipImplDate(b);if(!d||!x||!x.date)return false;if(x.date!==d)return x.date>d;var at=b.impl&&b.impl.at;return !at||_bLogTs(x)>at;}
 // Baseline summary of ONE setting: the same points as the graph (one per date + therapist) before the implemented date
-// (or before endD, the date picked in the Implement pop-up; all points while in baseline)
+// (endD = the date picked in the Implement pop-up: every log up to and ON that date, they are all saved before pressing; all points while in baseline)
 function _bipBaseSum(b,cx,endD){
   var ms=bipMeasList(b),meas=ms.indexOf('frequency')>=0?'frequency':ms[0],end=endD||_bipImplDate(b);
   var by={},keys=[];
-  (DB.behaviors||[]).forEach(function(x){if(x.clientId!==b.clientId||x.bipId!==b.id||_ctx(x.setting)!==cx)return;if(end&&x.date>=end)return;var v=bipValForMeas(x,meas);if(v==null)return;var k=x.date+'|'+(x.txName||'');if(!by[k]){by[k]=[];keys.push(k);}by[k].push(v);});
+  (DB.behaviors||[]).forEach(function(x){if(x.clientId!==b.clientId||x.bipId!==b.id||_ctx(x.setting)!==cx)return;if(endD?x.date>endD:(end&&_bipInterv(b,x)))return;var v=bipValForMeas(x,meas);if(v==null)return;var k=x.date+'|'+(x.txName||'');if(!by[k]){by[k]=[];keys.push(k);}by[k].push(v);});
   keys.sort();
   if(!keys.length)return {n:0,meas:meas,cx:cx};
   var vals=keys.map(function(k){var a=by[k],s=a.reduce(function(p,q){return p+q;},0);return meas==='frequency'?s:s/a.length;});
@@ -497,7 +500,7 @@ function showBIPImplement(bipId){
   var cx=_currentBehCtx(),d0=_workDate(),S=_bipBaseSum(b,cx,d0),sum=_bipSumTxt(S),has=!!(b.baseline&&b.baseline.trim());
   modal('<h3 style="margin-bottom:8px">Implement plan · '+esc(b.name)+'</h3>'
     +'<div class="bip-blsum" id="bi-sum">'+_bipSumBox(S)+'</div>'
-    +'<label style="font-size:.84rem;margin-top:10px">Date the plan starts<input id="bi-date" type="date" value="'+esc(d0)+'" style="display:block" onchange="_bipSumRedo(\''+bipId+'\')"></label>'
+    +'<label style="font-size:.84rem;margin-top:10px">Date the plan starts <span class="bip-mu" style="font-weight:400">(logs already saved for this date stay in Baseline)</span><input id="bi-date" type="date" value="'+esc(d0)+'" style="display:block" onchange="_bipSumRedo(\''+bipId+'\')"></label>'
     +('<label id="bi-copyl" style="display:'+(sum?'flex':'none')+';gap:8px;align-items:flex-start;font-size:.84rem;font-weight:500;margin-top:10px"><input type="checkbox" id="bi-copy"'+(has?'':' checked')+' style="margin-top:3px"> <span>Put this summary in the plan\'s Baseline line'+(has?' <span class="bip-mu">(replaces: '+esc(b.baseline)+')</span>':'')+'</span></label>')
     +'<label style="font-size:.84rem;margin-top:10px">Note (optional)<input id="bi-note" type="text" maxlength="200" placeholder="e.g. baseline steady, starting the plan" style="display:block;width:100%"></label>'
     +btns+'<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-impl" onclick="applyBIPImplement(\''+bipId+'\',\'impl\')">'+ic('player-play',15)+' Implement</button></div>');
@@ -578,7 +581,9 @@ function drawBIPChart(bip,_cxOv,_idSfx){
   if(logs.length<1)return;
   // group logs into unique sessions (date + therapist) so each function aligns on the same x
   const _sessKeys=[];const _sessMeta={};
-  logs.forEach(function(b){var k=b.date+'|'+(b.txName||'');if(!_sessMeta[k]){_sessMeta[k]={date:b.date,tx:b.txName||''};_sessKeys.push(k);}});
+  const _impD=_bipImplDate(bip),_isBl=_bipIsBase(bip);
+  const _sKey=function(b){return b.date+'|'+(b.txName||'')+(_impD?(_bipInterv(bip,b)?'|i':'|b'):'');}; // v-EY: same day, before / after Implement = two points
+  logs.forEach(function(b){var k=_sKey(b);if(!_sessMeta[k]){_sessMeta[k]={date:b.date,tx:b.txName||'',iv:_impD?_bipInterv(bip,b):false};_sessKeys.push(k);}});
   const _logDates=_sessKeys.map(function(k){return _sessMeta[k].date;});
   const _daysBetween=function(d1,d2){return Math.round((new Date(d2+'T00:00')-new Date(d1+'T00:00'))/86400000);};
   var _events=_sessKeys.map(function(k){return {type:'session',key:k,date:_sessMeta[k].date};});
@@ -605,9 +610,8 @@ function drawBIPChart(bip,_cxOv,_idSfx){
   const bipModPlugin=_makeModPlugin('bipMod',bipModLines);
   const bipBreakPlugin=_makeBreakPlugin('bipBreak',_breakCells);
   // v-EX: Baseline -> Implement. _phIdx = first column on / after the implemented date (= number of columns when it is after the last point).
-  const _impD=_bipImplDate(bip),_isBl=_bipIsBase(bip);
   var _phIdx=-1;
-  if(_impD){for(var _pi=0;_pi<_cols.length;_pi++){if(_cols[_pi].type==='session'&&_cols[_pi].date>=_impD){_phIdx=_pi;break;}}if(_phIdx<0)_phIdx=_cols.length;}
+  if(_impD){for(var _pi=0;_pi<_cols.length;_pi++){if(_cols[_pi].type==='session'&&_sessMeta[_cols[_pi].key].iv){_phIdx=_pi;break;}}if(_phIdx<0)_phIdx=_cols.length;}
   const _spansPh=function(a,b){return _phIdx>0&&_phIdx<_cols.length&&Math.min(a,b)<_phIdx&&Math.max(a,b)>=_phIdx;};
   const bipPhasePlugin=_makePhasePlugin('bipPhase',_isBl?{base:true}:(_phIdx>0?{idx:_phIdx,n:_cols.length,label:'Plan implemented '+fmtDateShort(_impD)}:null));
   const measLabels={frequency:'Frequency (count)',duration:'Avg Duration (min)',rate:'Rate (per hr)'};
@@ -630,7 +634,7 @@ function drawBIPChart(bip,_cxOv,_idSfx){
       const color=bipFnColor(fn);
       const fData=_cols.map(function(c){
         if(c.type!=='session')return null;
-        var vals=logs.filter(function(b){return (b.date+'|'+(b.txName||''))===c.key&&(b.function===fn||(allFns.length===1&&!b.function));}).map(function(b){return bipValForMeas(b,meas);}).filter(function(v){return v!=null;});
+        var vals=logs.filter(function(b){return _sKey(b)===c.key&&(b.function===fn||(allFns.length===1&&!b.function));}).map(function(b){return bipValForMeas(b,meas);}).filter(function(v){return v!=null;});
         return _agg(vals);
       });
       return{label:bipFnLabel(fn),data:fData,borderColor:color,backgroundColor:'transparent',tension:0,fill:false,pointRadius:4,borderWidth:2,borderDash:fi===0?[]:(fi===1?[6,4]:[2,3]),spanGaps:true,segment:{borderColor:function(ctx){return (_spansBreak(ctx.p0DataIndex,ctx.p1DataIndex)||_spansPh(ctx.p0DataIndex,ctx.p1DataIndex))?'rgba(0,0,0,0)':color;}}};
