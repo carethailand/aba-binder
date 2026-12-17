@@ -218,6 +218,53 @@ details.mastered-drop[open]>summary>.det-arrow{transform:rotate(90deg);}
 /* v-DL: the Save changes button of a School day being edited (no session runs while editing) */
 .session-locked .ss-tab .ss-edit-btns .btn-primary,.view-only-mode .ss-tab .ss-edit-btns .btn-primary{background:var(--cta);color:#fff;}
 @media print{.nf-box{max-height:none;overflow:visible;border:none;padding:0;}.nf-item{page-break-inside:avoid;}}
+/* v-EZ: Sup Notes by day (js/92 _snFeedHtml). Day cards, newest open; General (green) on top, Parent (purple) under it.
+   .nf-flat = the shared notes list without its scroll box; .nf-par = Parent tone. Look only. */
+:root{--par:#7a56c8;--par-l:#f3effb;--par-t:#553a96;}
+.nf-par{--nf-c:var(--par);--nf-bg:var(--par-l);--nf-t:var(--par-t);}
+.nf-box.nf-flat{max-height:none;overflow:visible;border:none;padding:0;background:transparent;}
+.sn-card h2{display:flex;align-items:center;gap:8px;}
+.sn-addrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 8px;}
+.sn-seg{display:inline-flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff;}
+.sn-seg button{border:0;background:#fff;padding:6px 14px;font-weight:700;font-size:.84rem;color:var(--muted);display:inline-flex;gap:5px;align-items:center;min-height:36px;cursor:pointer;}
+.sn-seg button+button{border-left:1px solid var(--border);}
+.sn-seg button.on.sn-g{background:var(--sup-light);color:#2f6b2c;}
+.sn-seg button.on.sn-p{background:var(--par-l);color:var(--par-t);}
+.sn-seg button.on.sn-a{background:#f1eee7;color:var(--text);}
+.sn-hint{font-size:.8rem;color:var(--muted);}
+.sn-tg{color:#2f6b2c;}.sn-tp{color:var(--par-t);}
+.sn-filt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 10px;}
+details.sn-day{border:1px solid var(--border);border-radius:14px;background:#fff;margin-bottom:10px;overflow:hidden;}
+details.sn-day>summary.sn-dsum{list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:10px 12px;cursor:pointer;user-select:none;background:#faf8f3;}
+details.sn-day>summary.sn-dsum::-webkit-details-marker{display:none;}
+details.sn-day[open]>summary.sn-dsum{border-bottom:1px solid var(--border);}
+details.sn-day .det-arrow,details.rf-fold .det-arrow{display:inline-block;transition:transform .15s;font-size:.8rem;}
+details.sn-day[open]>summary .det-arrow,details.rf-fold[open]>summary .det-arrow{transform:rotate(90deg);}
+.sn-dd{font-weight:800;white-space:nowrap;}
+.sn-dk{display:inline-flex;align-items:center;gap:3px;font-size:.76rem;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--c11-l);color:var(--c11-d);white-space:nowrap;}
+.sn-dk.sc{background:var(--csc-l);color:var(--csc-d);}
+.sn-dks{display:flex;gap:5px;flex:1;min-width:0;overflow:hidden;}   /* one line: visit chips shrink before anything wraps */
+.sn-dks .sn-dk{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.sn-dks .sn-dk-more{display:none;flex-shrink:0;}
+.sn-dc{margin-left:auto;display:flex;gap:5px;flex-shrink:0;}
+.sn-dot{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;font-size:.74rem;font-weight:800;}
+.sn-dot-g{background:var(--sup-light);color:#2f6b2c;}
+.sn-dot-p{background:var(--par-l);color:var(--par-t);}
+.sn-cnt{font-size:.72rem;font-weight:800;border-radius:999px;padding:2px 8px;white-space:nowrap;}
+.sn-cnt-n{background:#f4f1ea;color:var(--muted);}
+.sn-dbody{padding:10px 12px;display:grid;gap:10px;}
+.sn-bh{font-size:.72rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;display:flex;align-items:center;gap:5px;margin-bottom:5px;}
+.sn-blk .nf-item:last-child{margin-bottom:0;}
+.sn-hid{display:none;}
+.sn-older{width:100%;margin-top:2px;}
+details.rf-fold{margin-top:14px;}
+details.rf-fold>summary.rf-sum{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-weight:700;}
+details.rf-fold>summary.rf-sum::-webkit-details-marker{display:none;}
+.rf-tt{font-size:1.02rem;}
+.rf-mg{margin-left:auto;font-size:.76rem;color:var(--muted);font-weight:500;}
+.rf-body{margin-top:10px;}
+@media (max-width:640px){.sn-seg button{min-height:44px;padding:6px 12px;}details.sn-day>summary.sn-dsum{gap:6px;padding:10px;}.sn-dks .sn-dk:not(:first-child):not(.sn-dk-more){display:none;}.sn-dks .sn-dk-more{display:inline-flex;}.sn-older{min-height:44px;}details.rf-fold>summary.rf-sum{min-height:40px;}}
+@media print{.sn-hid{display:block;}details.sn-day{page-break-inside:avoid;}}
 /* v-EV: text styling buttons (Sup Notes + BIP plan, supervisors / directors) and the preview under the box. The styling itself is inline (js/85 _rtStyle) so it prints the same */
 .rt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 5px;}
 .rt-btn{min-width:34px;height:32px;padding:0 8px;border:1px solid var(--border);border-radius:8px;background:#fff;color:#1f2733;font-size:.86rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}

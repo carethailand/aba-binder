@@ -245,7 +245,10 @@ function _dayReportHtml(o){
   let body='';
   // 1. Supervisor notes written for this day
   const notes=(c.notes||[]).filter(function(n){return n.type==='supervisor'&&n.date===D&&KO(n.kind);});
-  body+='<div class="sec-title">Notes</div>'+(notes.length?notes.map(function(n){return '<div style="margin-bottom:8px">'+_drParas(n.text,1)+'</div>';}).join(''):none('No supervisor notes on this day.'));
+  // v-EZ: General notes first (every note before v-EZ is General), then Parent notes under their own label; with no Parent notes the block is exactly as before
+  const _nOne=function(n){return '<div style="margin-bottom:8px">'+_drParas(n.text,1)+'</div>';};
+  const _nG=notes.filter(function(n){return n.cat!=='parent';}),_nP=notes.filter(function(n){return n.cat==='parent';});
+  body+='<div class="sec-title">Notes</div>'+(notes.length?_nG.map(_nOne).join('')+(_nP.length?'<div style="font-weight:700;color:#553a96;margin:8px 0 4px">Parent</div>'+_nP.map(_nOne).join(''):''):none('No supervisor notes on this day.'));
   // 2. Behavior: that day's behavior notes + each BIP/setting with data that day (4-week graphs, labelled 1:1 / School Shadow)
   let bh='';
   const bNotes=(c.behaviorNotes||[]).filter(function(n){return n.date===D;});

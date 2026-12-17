@@ -157,23 +157,78 @@ function renderNotesTab(){
       +'</div>'
     :'';
 
-  const rCard='<div class="card" style="margin-bottom:14px">'
-    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">'
-    +'<h2 style="flex:1;margin:0">⭐ Reinforcer List</h2>'
-    +(isSup?'<span style="font-size:.76rem;color:var(--muted)">Supervisor managed</span>':'')
-    +'</div>'
+  // v-EZ: the Reinforcer list sits UNDER the notes, folded, with its count (open / closed kept in memory only, _rfOpen)
+  const rCard='<details class="card rf-fold"'+(_rfOpen?' open':'')+' ontoggle="_rfOpen=this.open">'
+    +'<summary class="rf-sum"><span class="det-arrow">▶</span>'+ic('star',18)+'<span class="rf-tt">Reinforcer list</span><span class="sn-cnt sn-cnt-n">'+reinforcers.length+'</span>'
+    +(isSup?'<span class="rf-mg">Supervisor managed</span>':'')
+    +'</summary><div class="rf-body">'
     +'<div class="rf-scroll" style="border:1px solid #e6e9ee;border-radius:8px">'+rItems+'</div>'
     +rAddForm
-    +'</div>';
+    +'</div></details>';
 
-  // ── Notes feed — supervisor notes only (therapist session notes live with their sessions / Team Notes) ──
-  // v-DG: shared notes look (_noteFeed): supervisor notes only, add box on top, newest on top, scroll box; saveNote is unchanged
-  // v-EV: text styling (bold / underline / highlights) drawn by _rtNote; style buttons + preview on the add box (rich); saveNote unchanged
-  const rows=(c.notes||[]).map(function(n,i){return {n:n,i:i,tag:'<span class="sup-badge">SUP</span>',btns:_noteBtns('gen',n,{cid:c.id,idx:i}),body:_rtNote(n.text||'')};}).filter(function(r){return r.n.type!=='therapist';});
-  const addForm=isSup?_noteAddBox('note-t','Write note...','onclick="saveNote()"',{rows:3,rich:true}):'';
+  // ── Sup Notes — supervisor notes only (therapist session notes live with their sessions / Team Notes) ──
+  // v-DG: shared notes look (_noteFeed); v-EV: text styling drawn by _rtNote, style buttons + preview on the add box (rich)
+  // v-EZ: Sup Notes by day. One feed, newest day first; each day is a folded card (newest open) with General on top and
+  // Parent under it. LOOK ONLY except ONE new label on a new note (cat: 'general' / 'parent', saveNote). Old notes
+  // (no cat) are General and are never rewritten. Screen state (_snCatSel, _snFilt, _snOpen, _snShow) is memory only.
+  const addForm=isSup?_snAddHtml()+_noteAddBox('note-t','Write note...','onclick="saveNote()"',{rows:3,rich:true}):'';
   if(isSup)setTimeout(_rtPrevAll,0); // a typed-text copy put back by render() shows its preview too (look only)
-  return rCard+'<div class="card"><h2>Notes Feed</h2>'+addForm+_noteFeed(rows)+'</div>';
+  return '<div class="card sn-card"><h2>'+ic('message',20)+' Sup Notes</h2>'+addForm+'<div id="sn-feed">'+_snFeedHtml(c)+'</div></div>'+rCard;
 }
+// ── v-EZ: Sup Notes by day (look + one label on new notes) ──
+var _snCatSel='g',_snFilt='all',_snOpen={},_snShow={},_rfOpen=false;
+function _snCatOf(n){return n&&n.cat==='parent'?'p':'g';}   // no label (every note before v-EZ) = General
+function _snCatLab(k){return k==='p'?'Parent':'General';}
+function _snKindLab(k){return ({clinic:'Clinic visit',overlap:'1:1 Overlap',school:'School observation',session:'Session'})[k]||'';}
+function _snAddHtml(){
+  var p=_snCatSel==='p',d=(getActiveState().date||_todayLocal());
+  return '<div class="sn-addrow no-print"><span class="sn-seg" role="group" aria-label="Note type">'
+    +'<button type="button" class="sn-g'+(p?'':' on')+'" data-c="g" onclick="_snSetCat(\'g\')" aria-pressed="'+(!p)+'">'+ic('file-text',15)+' General</button>'
+    +'<button type="button" class="sn-p'+(p?' on':'')+'" data-c="p" onclick="_snSetCat(\'p\')" aria-pressed="'+p+'">'+ic('users',15)+' Parent</button></span>'
+    +'<span class="sn-hint" id="sn-hint">Saved to: <b class="sn-t'+(p?'p':'g')+'">'+_snCatLab(_snCatSel)+'</b> · '+esc(fmtDateShort(d))+'</span></div>';
+}
+// the switch changes only the buttons and the hint (no redraw, so the typed text is never touched)
+function _snSetCat(k){
+  _snCatSel=k==='p'?'p':'g';
+  Array.prototype.forEach.call(document.querySelectorAll('.sn-addrow .sn-seg button'),function(b){var on=b.getAttribute('data-c')===_snCatSel;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});
+  var h=document.getElementById('sn-hint');if(h){var b=h.querySelector('b');if(b){b.textContent=_snCatLab(_snCatSel);b.className='sn-t'+_snCatSel;}}
+  var t=document.getElementById('note-t');if(t)t.placeholder=_snCatSel==='p'?'Write a Parent note (talking with the parents, home practice)...':'Write note...';
+}
+function _snSetFilt(f){_snFilt=f;_snRedraw();}
+function _snMore(){var cid=selectedClientId;_snShow[cid]=(_snShow[cid]||10)+10;_snRedraw();}
+function _snRedraw(){var el=document.getElementById('sn-feed');var c=DB.clients.find(function(x){return x.id===selectedClientId;});if(el&&c)el.innerHTML=_snFeedHtml(c);}
+function _snDow(d){var x=new Date(d+'T00:00:00');return isNaN(x)?'':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()];}
+function _snFeedHtml(c){
+  var all=(c.notes||[]).map(function(n,i){return {n:n,i:i};}).filter(function(r){return r.n&&r.n.type!=='therapist';});
+  var f=_snFilt,ng=0,np=0;all.forEach(function(r){if(_snCatOf(r.n)==='p')np++;else ng++;});
+  var seg='<div class="sn-filt no-print unlock-exempt"><span class="sn-hint">Show</span><span class="sn-seg">'
+    +[['all','All ('+all.length+')','a'],['g','General ('+ng+')','g'],['p','Parent ('+np+')','p']].map(function(o){return '<button type="button" class="sn-'+o[2]+(f===o[0]?' on':'')+'" onclick="_snSetFilt(\''+o[0]+'\')" aria-pressed="'+(f===o[0])+'">'+o[1]+'</button>';}).join('')+'</span></div>';
+  if(!all.length)return '<p class="nf-empty">No notes yet.</p>';
+  var shown=all.filter(function(r){return f==='all'||_snCatOf(r.n)===f;});
+  if(!shown.length)return seg+'<p class="nf-empty">No '+_snCatLab(f)+' notes yet.</p>';
+  var days={},order=[];
+  shown.forEach(function(r){var d=String(r.n.date||'').slice(0,10);if(!days[d]){days[d]=[];order.push(d);}days[d].push(r);});
+  order.sort(function(a,b){return b.localeCompare(a);});
+  var lim=_snShow[c.id]||10,h=seg;
+  var row=function(r){return {n:r.n,i:r.i,btns:_noteBtns('gen',r.n,{cid:c.id,idx:r.i}),body:_rtNote(r.n.text||'')};};
+  order.forEach(function(d,k){
+    var list=days[d],g=list.filter(function(r){return _snCatOf(r.n)==='g';}),p=list.filter(function(r){return _snCatOf(r.n)==='p';});
+    var key=c.id+'|'+d,op=(key in _snOpen)?_snOpen[key]:(k===0);
+    var kinds=[];list.forEach(function(r){var kl=_snKindLab(r.n.kind);if(kl&&kinds.indexOf(r.n.kind)<0)kinds.push(r.n.kind);});
+    var head='<summary class="sn-dsum"><span class="det-arrow">▶</span><span class="sn-dd">'+(d?esc((_snDow(d)+' '+fmtDateShort(d)).trim()):'No date')+'</span>'
+      +'<span class="sn-dks">'+kinds.map(function(kd){return '<span class="sn-dk'+(kd==='school'?' sc':'')+'">'+ic(kd==='school'?'school':'user',12)+' '+_snKindLab(kd)+'</span>';}).join('')
+        +(kinds.length>1?'<span class="sn-dk sn-dk-more" title="'+esc(kinds.slice(1).map(_snKindLab).join(', '))+'">+'+(kinds.length-1)+'</span>':'')+'</span>' // phones: first visit type + "+1"
+      // counts = small circles in the General / Parent colour (number only; the words are in the title and for screen readers)
+      +'<span class="sn-dc">'+(g.length?'<span class="sn-dot sn-dot-g" title="'+g.length+' General" aria-label="'+g.length+' General">'+g.length+'</span>':'')+(p.length?'<span class="sn-dot sn-dot-p" title="'+p.length+' Parent" aria-label="'+p.length+' Parent">'+p.length+'</span>':'')+'</span></summary>';
+    var blk=function(rs,cat){return rs.length?'<div class="sn-blk"><div class="sn-bh sn-t'+cat+'">'+ic(cat==='p'?'users':'file-text',13)+' '+_snCatLab(cat)+'</div>'+_noteFeed(rs.map(row),{flat:1,nodate:1,tone:cat==='p'?'par':''})+'</div>':'';};
+    h+='<details class="sn-day'+(k>=lim?' sn-hid':'')+'" data-k="'+esc(key)+'"'+(op?' open':'')+' ontoggle="_snOpen[this.dataset.k]=this.open">'+head+'<div class="sn-dbody">'+blk(g,'g')+blk(p,'p')+'</div></details>';
+  });
+  if(order.length>lim)h+='<button type="button" class="btn btn-outline sn-older no-print unlock-exempt" onclick="_snMore()">Show older days ('+(order.length-lim)+')</button>';
+  return h;
+}
+// printing shows every day and the Reinforcer list; the open / closed state comes back afterwards
+window.addEventListener('beforeprint',function(){Array.prototype.forEach.call(document.querySelectorAll('details.sn-day:not([open]),details.rf-fold:not([open])'),function(d){d.open=true;d.setAttribute('data-pc','1');});});
+window.addEventListener('afterprint',function(){Array.prototype.forEach.call(document.querySelectorAll('details.sn-day[data-pc],details.rf-fold[data-pc]'),function(d){d.removeAttribute('data-pc');d.open=false;});});
 
 function saveReinforcer(){
   if(!requireActiveSession())return;
@@ -233,7 +288,7 @@ function deleteReinforcer(idx){if(!requireActiveSession())return;
   saveData();render();
 }
 
-function saveNote(){if(!requireActiveSession())return;const text=document.getElementById('note-t').value.trim();if(!text)return;const c=DB.clients.find(x=>x.id===selectedClientId);if(!c.notes)c.notes=[];c.notes.push({id:uid(),kind:_workKind(),date:(getActiveState().date||_todayLocal()),author:currentUser.id,authorName:currentUser.name,type:['supervisor','director'].includes(currentUser.role)?'supervisor':'therapist',text});_noteSaved(sbSaveClient(c));_clearFieldDraft('note-t');render();}
+function saveNote(){if(!requireActiveSession())return;const text=document.getElementById('note-t').value.trim();if(!text)return;const c=DB.clients.find(x=>x.id===selectedClientId);if(!c.notes)c.notes=[];c.notes.push({id:uid(),kind:_workKind(),date:(getActiveState().date||_todayLocal()),author:currentUser.id,authorName:currentUser.name,type:['supervisor','director'].includes(currentUser.role)?'supervisor':'therapist',cat:(_snCatSel==='p'?'parent':'general'),text});_noteSaved(sbSaveClient(c));_clearFieldDraft('note-t');render();}
 
 function renderReport(){
   const c=DB.clients.find(x=>x.id===selectedClientId);
@@ -266,7 +321,7 @@ function renderReport(){
       return '<div style="margin-bottom:18px"><h4 style="font-size:.9rem;margin-bottom:8px">'+esc(bip.name)+' <span style="font-weight:600;font-size:.78rem;color:'+(cx==='shadow'?'#8a6410':'#1a6f94')+'">\u00b7 '+(cx==='shadow'?'🏫 School Shadow':'🧩 1:1')+'</span></h4>'+graphs+'</div>';
     }).join('');
   }).join('')||'<p style="color:var(--muted);font-size:.85rem">No BIPs defined.</p>';
-  const sNotes=(c.notes||[]).filter(n=>n.type==='supervisor').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(n=>'<div class="note-entry sup-note"><div class="note-meta">'+fmtDateShort(String(n.date||'').slice(0,10))+'</div><div class="note-text" style="white-space:normal">'+_rtNote(n.text)+'</div></div>').join('');
+  const sNotes=(c.notes||[]).filter(n=>n.type==='supervisor').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(n=>'<div class="note-entry sup-note"><div class="note-meta">'+fmtDateShort(String(n.date||'').slice(0,10))+(_snCatOf(n)==='p'?' \u00b7 <b class="sn-tp">Parent</b>':'')+'</div><div class="note-text" style="white-space:normal">'+_rtNote(n.text)+'</div></div>').join('');
   return '<div class="flex-end no-print" style="margin-bottom:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-primary btn-sm" onclick="openReportBuilder()">📄 Day report</button><button class="btn btn-outline btn-sm" onclick="window.print()">🖨 Quick print</button></div><div style="max-width:780px;margin:0 auto"><div class="card" style="border:2px solid var(--primary)"><div style="text-align:center;margin-bottom:18px"><h1 style="font-size:1.4rem;color:var(--primary)">Progress Report</h1><p style="color:var(--muted)">Client: <strong>'+esc(c.name)+'</strong> &nbsp;|&nbsp; '+today+'</p><p style="font-size:.85rem;color:var(--muted)">By: '+esc(currentUser.name)+'</p></div><h3 style="margin-bottom:10px">Lessons</h3><div style="overflow-x:auto"><table><thead><tr><th>Lesson</th><th>Phase</th><th>Mastered Targets</th><th>Active</th><th>Latest</th><th>Sup Note</th></tr></thead><tbody>'+lRows+'</tbody></table></div><hr><h3 style="margin:14px 0 10px">Behavior (BIP Graphs)</h3>'+bipGraphHtml+(sNotes?'<hr><h3 style="margin:14px 0 10px">General Notes</h3>'+sNotes:'')+'<hr><p style="font-size:.76rem;color:var(--muted);text-align:center">For questions contact your therapy team.</p></div></div>';
 }
 

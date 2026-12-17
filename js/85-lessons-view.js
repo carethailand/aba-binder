@@ -299,10 +299,11 @@ function _noteFeed(rows,o){
   o=o||{};
   if(!rows||!rows.length)return '<p class="nf-empty">'+esc(o.empty||'No notes yet.')+'</p>';
   rows=rows.map(function(r,k){if(r.i==null)r.i=k;return r;}).sort(_nfSort);
-  return '<div class="nf-box'+(o.tone?' nf-'+o.tone:'')+'">'+rows.map(function(r){
+  // v-EZ: o.flat = no fixed-height scroll box (Sup Notes day cards); o.nodate = the day card already shows the date
+  return '<div class="nf-box'+(o.tone?' nf-'+o.tone:'')+(o.flat?' nf-flat':'')+'">'+rows.map(function(r){
     var n=r.n||{},who=r.who!=null?r.who:_nfWho(n);
-    return '<div class="nf-item"><div class="nf-meta"><span class="nf-when">'+esc(fmtDateShort(String(n.date||'').slice(0,10)))+'</span>'
-      +(who?'<span>· '+esc(who)+'</span>':'')+(r.tag||'')+((n.editedDate||n.editedBy)?'<span class="note-ed">(edited)</span>':'')+(r.btns||'')+'</div>'
+    return '<div class="nf-item"><div class="nf-meta">'+(o.nodate?'':'<span class="nf-when">'+esc(fmtDateShort(String(n.date||'').slice(0,10)))+'</span>')
+      +(who?'<span>'+(o.nodate?'':'· ')+esc(who)+'</span>':'')+(r.tag||'')+((n.editedDate||n.editedBy)?'<span class="note-ed">(edited)</span>':'')+(r.btns||'')+'</div>'
       +'<div class="nf-text">'+(r.body!=null?r.body:formatNoteText(n.text||''))+'</div></div>';
   }).join('')+'</div>';
 }
@@ -423,12 +424,17 @@ function _noteEdit(i){
   if(cur===null){toast('That note is no longer here.','error');render();return;}
   _nx={r:r};
   var rt=r.kind==='gen'&&_rtCan(); // v-EV: Sup Notes edit gets the style buttons + preview (supervisors / directors)
-  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:10px">Edit note</h3>'+(rt?_rtBar('nx-t'):'')+'<textarea id="nx-t" rows="5" style="width:100%"'+(rt?' data-rt="note" oninput="_rtPrev(this)"':'')+'>'+esc(cur)+'</textarea>'+(rt?_rtPrevBox('nx-t','note',cur):'')+'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="_noteSaveEdit()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+  // v-EZ: a Sup Note can move between General and Parent here (_nx.cat0 = what it is now; only a change is saved)
+  var sw='';if(r.kind==='gen'){var _l=_noteList(r),_k=_nFind(_l,r),_c=(_k>=0&&_l[_k].cat==='parent')?'p':'g';_nx.cat0=_c;_nx.cat=_c;
+    sw='<div class="sn-addrow sn-ed"><span class="sn-seg" role="group" aria-label="Note type"><button type="button" class="sn-g'+(_c==='g'?' on':'')+'" data-c="g" onclick="_nxCat(\'g\')">'+ic('file-text',15)+' General</button><button type="button" class="sn-p'+(_c==='p'?' on':'')+'" data-c="p" onclick="_nxCat(\'p\')">'+ic('users',15)+' Parent</button></span></div>';}
+  modal('<div style="width:100%;max-width:460px"><h3 style="margin-bottom:10px">Edit note</h3>'+sw+(rt?_rtBar('nx-t'):'')+'<textarea id="nx-t" rows="5" style="width:100%"'+(rt?' data-rt="note" oninput="_rtPrev(this)"':'')+'>'+esc(cur)+'</textarea>'+(rt?_rtPrevBox('nx-t','note',cur):'')+'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="_noteSaveEdit()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
+function _nxCat(k){if(!_nx)return;_nx.cat=k==='p'?'p':'g';Array.prototype.forEach.call(document.querySelectorAll('.sn-ed .sn-seg button'),function(b){b.classList.toggle('on',b.getAttribute('data-c')===_nx.cat);});}
 async function _noteSaveEdit(){
   var r=_nx&&_nx.r;if(!r)return;var el=document.getElementById('nx-t');var txt=el?el.value.trim():'';
   if(!txt){toast("A note can't be empty. Use Delete to remove it.",'error');return;}
-  _noteDone(await _noteApply(r,'edit',txt),'Note updated ✓','save the change');
+  var cat=(r.kind==='gen'&&_nx.cat&&_nx.cat!==_nx.cat0)?(_nx.cat==='p'?'parent':'general'):''; // v-EZ: label written only when it was changed
+  _noteDone(await _noteApply(r,'edit',txt,cat),'Note updated ✓','save the change');
 }
 function _noteDel(i){
   var r=_nreg[i];if(!r)return;var cur=_noteCur(r);
@@ -457,11 +463,11 @@ function _noteDone(res,okMsg,what){
   if(res==='denied'){closeModal();toast("You can't change this note.",'error');return;}
   toast('⚠ Could not '+what+'. Nothing was changed — please check your connection and try again.','error',6000);
 }
-async function _noteApply(r,mode,newText){
+async function _noteApply(r,mode,newText,cat){
   if(!_noteCan(r.own||{},r.kind,mode==='del'?'del':'edit'))return 'denied';
   var fn=function(list){var i=_nFind(list,r);if(i<0)return false;
     if(mode==='del')list.splice(i,1);
-    else{list[i].text=newText;list[i].editedBy=currentUser.name;list[i].editedDate=_todayLocal();}
+    else{list[i].text=newText;list[i].editedBy=currentUser.name;list[i].editedDate=_todayLocal();if(cat&&r.kind==='gen')list[i].cat=cat;} // v-EZ: cat only for Sup Notes, only when changed
     return true;};
   if(r.kind==='gen'||r.kind==='beh'||r.kind==='comm')return await _clientListEdit(r.ctx.cid,{gen:'notes',beh:'behaviorNotes',comm:'commNotes'}[r.kind],fn);
   return await _lessonNoteEdit(r,fn);

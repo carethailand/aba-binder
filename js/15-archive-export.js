@@ -630,7 +630,7 @@ function _arcViewer(D){
   (function(){var a=(D.abc||[]).slice().sort(byDate);add('abc','🔠 ABC',table(['Date','Setting','Therapist','A','B','C','Freq','Duration','Narrative'],a.map(function(x){return [E(FD(x.date)),E(SETTING[x.setting]||x.setting||''),E(x.txName||''),E(x.a),E(x.b),E(x.c),E(x.frequency!=null?x.frequency:''),E(x.duration!=null?x.duration+' min':''),FMT(x.narrative)];}))||none('No ABC entries in this period.'));})();
 
   /* ── NOTES ── */
-  add('supnotes','💬 Sup Notes',noteList((C.notes||[]).filter(function(n){return inP(n.date);}),null,1));
+  add('supnotes','💬 Sup Notes',noteList((C.notes||[]).filter(function(n){return inP(n.date);}),function(n){return n.cat==='parent'?'Parent':'';},1));
   add('team','🗨 Team Notes',noteList((C.commNotes||[]).filter(function(n){return inP(n.date);})));
 
   /* ── SCHOOL SHADOW (v-DT: term summary + graphs, every therapist of a day, edited-by, rating labels, NET graphs) ── */
@@ -704,7 +704,7 @@ function _arcViewer(D){
   /* ── ALL NOTES (v-EC): every note of the record, whatever its date, for 1:1 and School Shadow, nothing filtered ── */
   (function(){var nl=function(arr,extra,rich){arr=(arr||[]).filter(Boolean);return arr.length?noteList(arr,extra,rich):none('No notes.');};
     var h='<p class="muted">Every note in the record, newest first, whatever its date. The other tabs show only the notes dated inside the archive period.</p>';
-    h+=box('Sup Notes',nl(C.notes,null,1));h+=box('Team Notes',nl(C.commNotes));h+=box('Behavior notes',nl(C.behaviorNotes));
+    h+=box('Sup Notes',nl(C.notes,function(n){return n.cat==='parent'?'Parent':'';},1));h+=box('Team Notes',nl(C.commNotes));h+=box('Behavior notes',nl(C.behaviorNotes));
     var ln='';
     lessons.forEach(function(l){var parts='';
       if((l.supNotes||[]).length)parts+='<h4>Supervisor notes</h4>'+noteList(l.supNotes);
