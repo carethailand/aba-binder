@@ -131,7 +131,7 @@ function _scheduleDraftSave(){
   if(typeof _updateCoverageBar==='function')_updateCoverageBar();
   if(selectedClientId&&currentView==='client'&&selectedTab==='session'){
     if(_draftInputTimer)clearTimeout(_draftInputTimer);
-    _draftInputTimer=setTimeout(saveSessionDraft,900);
+    _draftInputTimer=setTimeout(function(){_draftInputTimer=null;saveSessionDraft();},900);
   }
 }
 document.addEventListener('input',function(e){if(e.target&&e.target.closest&&e.target.closest('#tab-content'))_scheduleDraftSave();});
@@ -155,15 +155,42 @@ function _stopSessAutoSave(){
 
 // ── ROUTING ──
 function showView(v){currentView=v;render();}
+// v-FD: while a therapist's session is running, opening ANOTHER child is blocked (drawing another child's page would reset
+// the running session to not started and its unsaved taps would be lost, js/55). Supervisors / directors are not blocked:
+// their as-therapist session is not reset by opening another child. Never blocks when the running child cannot be opened
+// again by this user (no longer assigned, cover ended, child gone): then the old behaviour stays, so nobody is locked out.
+function _sessBlockOpen(id){
+  if(!currentUser||['supervisor','director'].includes(currentUser.role))return null;
+  var ss=getSessState();if(!ss||!ss.started||!ss.clientId||ss.clientId===id)return null;
+  var c=(DB.clients||[]).find(function(x){return x.id===ss.clientId;});if(!c)return null;
+  if(['junior','senior'].includes(currentUser.role)&&!(currentUser.assignedClients||[]).includes(c.id)&&!_coverMode(c.id))return null;
+  return {c:c,shadow:ss.setting==='shadow'};
+}
+function _sessBlockAsk(b){
+  var what=b.shadow?'School Shadow session':'1:1 session';
+  modal('<div style="text-align:center;padding:10px">'
+    +'<div style="color:var(--warn,#c77d00);margin-bottom:8px">'+ic('alert-triangle',34)+'</div>'
+    +'<h3 style="margin-bottom:8px">A session is still running</h3>'
+    +'<p style="color:var(--muted);margin-bottom:16px">Your '+what+' with <strong>'+esc(b.c.name)+'</strong> has not been saved yet. Please go back and press <strong>End &amp; Save</strong> (or <strong>Discard</strong>) before you open another child.</p>'
+    +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'
+    +'<button class="btn btn-primary" onclick="closeModal();_sessGoBack()">Go to '+esc(b.c.name)+'’s session</button>'
+    +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button>'
+    +'</div></div>');
+}
+function _sessGoBack(){var ss=getSessState();if(!ss||!ss.started||!ss.clientId)return;if(selectClient(ss.clientId)===false)return;setTab(ss.setting==='shadow'?'schoolshadow':'session');}
 function selectClient(id){
-  if(currentUser&&['junior','senior'].includes(currentUser.role)&&!(currentUser.assignedClients||[]).includes(id)&&!_coverMode(id)){toast('⚠ Not assigned to this client');return;}
-if(selectedClientId!==id)clearSessionDraft();_hideStaleBanner();_behViewCtx=null;selectedClientId=id;selectedTab=(currentUser&&currentUser.role==='admin')?'schoolinfo':'checklist';_backtrackFirstTrial();showView('client');}
+  if(currentUser&&['junior','senior'].includes(currentUser.role)&&!(currentUser.assignedClients||[]).includes(id)&&!_coverMode(id)){toast('⚠ Not assigned to this client');return false;}
+  var _blk=_sessBlockOpen(id);if(_blk){_sessBlockAsk(_blk);return false;} // v-FD
+if(selectedClientId!==id){_sessDraftFlush();_sessDraftDropIfStale();}_hideStaleBanner();_behViewCtx=null;selectedClientId=id;selectedTab=(currentUser&&currentUser.role==='admin')?'schoolinfo':'checklist';_backtrackFirstTrial();showView('client');}
 function setTab(t){
   if(selectedTab==='session'&&t!=='session'){saveSessionDraft();_stopSessAutoSave();}
   if(t==='session')_startSessAutoSave();
   selectedTab=t;render();
 }
 function render(){
+  // v-FC: a tap less than a second ago still has its draft write waiting. Write it NOW, while the tap is still on screen
+  // (saveSessionDraft only reads the session form of this child), and cancel the timer so it cannot run after the redraw.
+  _sessDraftFlush();
   _nreg=[]; // v-CV: note edit/delete buttons are registered while drawing
   // B2: Capture which lesson cards are open before re-render
   const _openLids=new Set();
@@ -195,7 +222,8 @@ function render(){
 
   // Restore in-progress session form data after re-render
   if(currentView==='client'&&selectedTab==='session'){
-    requestAnimationFrame(()=>{restoreSessionDraft();if(typeof _updateCoverageBar==='function')_updateCoverageBar();});
+    _sessRestorePending=true; // v-FC: no draft write until the saved draft is back on the new form
+    requestAnimationFrame(()=>{try{restoreSessionDraft();}finally{_sessRestorePending=false;}if(typeof _updateCoverageBar==='function')_updateCoverageBar();});
   }
   // Draw lesson charts AFTER innerHTML is set — must happen here not inside renderLessonsView
   if(currentView==='client'&&selectedTab==='lessons'){

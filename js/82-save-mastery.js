@@ -127,9 +127,27 @@ function retrySaveSession(){
   if(currentView==='client'&&selectedTab==='session'){saveSession();}
   else{toast('Go back to the session screen, then press End & Save.','error',4000);}
 }
+// v-FC: true only when the 1:1 session form of the selected child is on screen AND its saved draft has already been put back after
+// the last redraw. Otherwise a draft write would copy another tab, or a fresh empty form, over the real draft.
+var _sessRestorePending=false;
+function _sessFormOnScreen(){
+  if(_sessRestorePending)return false;
+  var m=document.getElementById('sess-form-mark');
+  return !!(m&&selectedClientId&&m.getAttribute('data-cid')===selectedClientId&&m.closest('#tab-content'));
+}
+// v-FC: the stored draft belongs to a 1:1 session that is still running on this device (so it holds unsaved taps).
+function _sessDraftRunning(d){try{var ss=getSessState();return !!(d&&d.clientId&&ss&&ss.started&&ss.clientId===d.clientId);}catch(e){return false;}}
+function _sessDraftStored(){try{return JSON.parse(localStorage.getItem(SESS_DRAFT_KEY)||'null');}catch(e){return null;}}
+// v-FC: write a draft that is still waiting from a tap (less than a second ago) right now, while the tap is on screen.
+function _sessDraftFlush(){if(typeof _draftInputTimer!=='undefined'&&_draftInputTimer){clearTimeout(_draftInputTimer);_draftInputTimer=null;try{saveSessionDraft();}catch(e){console.warn('Draft flush failed',e);}}}
+// v-FC: opening another child keeps the draft of a session still running (after a page reload nothing is selected yet,
+// and before v-FC the first tap on the child deleted every unsaved tap); a draft of a session that is not running goes as before.
+function _sessDraftDropIfStale(){if(_sessDraftRunning(_sessDraftStored()))return;clearSessionDraft();}
 function saveSessionDraft(){
   if(!selectedClientId)return;
   if(!_clientLoaded[selectedClientId])return; // client still loading — the session form isn't on screen
+  if(!_sessFormOnScreen())return; // v-FC: never take a draft from another tab or from a redrawn form not yet filled back in
+  var _oldD=_sessDraftStored();if(_oldD&&_oldD.clientId&&_oldD.clientId!==selectedClientId&&_sessDraftRunning(_oldD))return; // v-FC: never write over the draft of another child whose session is running
   const draft={clientId:selectedClientId,inputs:{},buttons:{},checkboxes:{},picks:{}};
 
   // text inputs + number inputs
