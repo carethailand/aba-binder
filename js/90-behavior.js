@@ -690,12 +690,31 @@ function showAddBIP(){if(!requireActiveSession())return;
     +'<label style="margin-top:8px">Baseline<input id="nb-base" type="text" placeholder="e.g. 3/hr, 10 min avg"></label>'
     +'<label style="margin-top:8px">Goal value (for graph line, numeric)<input id="nb-gval" type="number" step="0.1" placeholder="e.g. 1"></label>'
     +'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Appears in</label><div style="display:flex;gap:16px;margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="nb-ctx-1" '+(_addCtx!=='shadow'?'checked':'')+'> 🧩 1:1</label><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="nb-ctx-s" '+(_addCtx==='shadow'?'checked':'')+'> 🏫 School Shadow</label></div>'
+    +_bipStartHtml()
     +'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-green" onclick="saveBIP()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>',{tall:true});
 }
+
+// v-FA: how a NEW plan starts (Add BIP pop-up, supervisors / directors only, the same people who press Implement plan).
+// 'Collect baseline' (default) = phase:'baseline' as since v-EX. 'Start plan now' = saved already implemented:
+// impl={date,by,byName,kind,start:'now',made} with NO impl.at, so every log on that date counts as plan (no Baseline part).
+function _bipStartHtml(){
+  if(!['supervisor','director'].includes(currentUser.role))return '';
+  var rb='font-weight:400;display:flex;align-items:flex-start;gap:6px;font-size:.86rem';
+  return '<div style="margin-top:12px"><label style="font-weight:600;font-size:.85rem">How does this plan start?</label>'
+    +'<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">'
+    +'<label style="'+rb+'"><input type="radio" name="nb-start" id="nb-start-bl" value="baseline" checked onchange="_bipStartTog()" style="margin-top:3px"> <span><b>Collect baseline</b> <span class="bip-hint">(starts in Baseline; press Implement plan later)</span></span></label>'
+    +'<label style="'+rb+'"><input type="radio" name="nb-start" id="nb-start-now" value="now" onchange="_bipStartTog()" style="margin-top:3px"> <span><b>Start plan now</b> <span class="bip-hint">(saved as implemented; no Baseline part)</span></span></label>'
+    +'</div><label id="nb-impl-l" style="display:none;font-size:.84rem;margin-top:8px">Date the plan starts<input id="nb-impl-d" type="date" value="'+esc(_workDate())+'" style="display:block"></label></div>';
+}
+function _bipStartTog(){var n=document.getElementById('nb-start-now'),l=document.getElementById('nb-impl-l');if(l)l.style.display=(n&&n.checked)?'block':'none';}
 
 function saveBIP(){if(!requireActiveSession())return;
   if(!DB.bips)DB.bips=[];
   const name=document.getElementById('nb-n').value.trim();if(!name){toast('Name required','error');return;}
+  // v-FA: Start plan now (only supervisors / directors see the choice; checked again here)
+  const _stNow=['supervisor','director'].includes(currentUser.role)&&!!(document.getElementById('nb-start-now')||{}).checked;
+  const _stD=_stNow?((document.getElementById('nb-impl-d')||{}).value||''):'';
+  if(_stNow&&!/^\d{4}-\d{2}-\d{2}$/.test(_stD)){toast('Pick the date the plan starts','error');return;}
   const measIdMap={frequency:'nb-mfreq',duration:'nb-mdur',rate:'nb-mrate'};
   const measurements=['frequency','duration','rate'].filter(m=>{const el=document.getElementById(measIdMap[m]);return el&&el.checked;});
   if(!measurements.length){toast('Select at least one measurement','error');return;}
@@ -713,10 +732,12 @@ function saveBIP(){if(!requireActiveSession())return;
     baseline:document.getElementById('nb-base').value.trim(),
     createdDate:_todayLocal(),
     setting:'therapy',
-    phase:'baseline', // v-EX: a new plan starts in Baseline; Implement plan (Graphs tab) starts it
+    phase:_stNow?'':'baseline', // v-EX: a new plan starts in Baseline; Implement plan (Graphs tab) starts it. v-FA: unless Start plan now
+    ...(_stNow?{impl:{date:_stD,by:currentUser.id,byName:currentUser.name,kind:_workKind(),start:'now',made:Date.now()}}:{}),
     appearsIn:(function(){var a=[];if((document.getElementById('nb-ctx-1')||{}).checked)a.push('1:1');if((document.getElementById('nb-ctx-s')||{}).checked)a.push('shadow');return a.length?a:['1:1'];})()
   });
   saveData();render();closeModal();
+  if(_stNow)toast('Plan saved as implemented from '+fmtDateShort(_stD)+' ✓');
 }
 
 function editBIP(bipId){if(!requireActiveSession())return;
