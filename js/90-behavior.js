@@ -469,7 +469,7 @@ function _bipPhaseTag(b){
 async function _bipFreshEdit(bipId,fn){
   var b=(DB.bips||[]).find(function(x){return x.id===bipId;});if(!b)return 'gone';
   var adopt=function(srv){
-    ['goalValue','goalDeadline','currentProgress'].forEach(function(k){if(srv[k]===undefined&&b[k]!==undefined)srv[k]=b[k];}); // screen-only values (not database columns) stay
+    ['currentProgress'].forEach(function(k){if(srv[k]===undefined&&b[k]!==undefined)srv[k]=b[k];}); // screen-only value stays (goalValue / goalDeadline are saved in sup_note since v-FB)
     var k=DB.bips.findIndex(function(x){return x.id===srv.id;});if(k>=0)DB.bips[k]=srv;_recBaseline['bips:'+srv.id]=JSON.stringify(bipToRow(srv));
   };
   try{
