@@ -9,7 +9,7 @@ Welcome 👋 — whether you're Songg picking this back up, or a new chat/tool (
 ---
 
 ## Current version
-**v2026-12-17-FD** — latest (see "Open from the hand-offs" at the end). Full history lives in the CHANGELOG in `js/00-version-changelog.js` (search `const CHANGELOG`).
+**v2026-12-17-FE** — latest (see "Open from the hand-offs" at the end). Full history lives in the CHANGELOG in `js/00-version-changelog.js` (search `const CHANGELOG`).
 
 > ⚠️ **Rollout reminder:** after any data-safety fix, every device must fully close and reopen the app (not just refresh) and show the new version number *before* re-entering data. A device left on an old cached version still runs the old code. Please make sure the whole team is on **v-AM** and re-enter any School Shadow setup that was lost, once everyone is updated.
 
@@ -236,8 +236,8 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 - [ ] Later, only if Songg asks: rating type for NET targets; a way to step backwards in a box (today you keep tapping round).
 
 ## Open from the hand-offs (full hand-off history: `PROJECT_LOG-HISTORY.md`)
-- **Latest:** v2026-12-17-FC + FD LIVE 17 Dec (8c9ccba, re-run c930a9f; rollback = af4447e FB). Waiting on Songg: nothing for FC / FD.
-- **Next (Songg, 17 Dec):** toilet tracking tab, built BEFORE the 4 Jan training (draft + hand-over in `~/Claude/toilet-tracking-draft/`), then B7 (buffer, full role-by-role test, CHANGELOG, training notes), then the training manual.
+- **Latest:** v2026-12-17-FE = Toilet tab part 1 (R1): DATA only, nothing on screen. Table `toilet_trips` (Songg ran the SQL 17 Dec, check OK), js/94 (new file), client record keys `_toiletSched` / `_toiletNotes` / `_toiletReinforcers`, Full Export includes the trips. Built + kit-tested 17 Dec (logic tests 42/42, kit smoke PASS); pushed only on Songg's word. Rollback = tag `pre-toilet-v2026-12-17-FD` (local until pushed). Plan + mock-up: `~/Claude/toilet-tracking-draft/BUILD-PLAN.md`.
+- **Next (Songg, 17 Dec):** toilet tab R2 (the tab: Program Edit "Toilet training" button + row, Program notes, toilet Reinforcer list, Schedule, Today live + after session), R3 (graphs, Remark log), R4 (1:1 archive / Clean up / Load back), R5 (role tests, training lines), all BEFORE the 4 Jan training (freeze 30 Dec), then B7 (buffer, full role-by-role test, CHANGELOG, training notes), then the training manual.
 - **Training manual lines collected so far (4 Jan):** School Shadow 2 shifts: 2nd therapist presses Reload now before starting; for NET adds their trials onto the numbers already shown (one combined point per day) · two archives (1:1 / School), one line each · Clean up, REMOVE word, same schedule vs new academic year, Timetable checked · Clean up from a file (1:1 and School separately), newest 2 notes stay, removed notes live in the archive file · Load an archive back (preview first, never overwrites) · Behaviour: one Count box (frequency; rate worked out from session hours), Log | Plan | Graphs · Recording: two boxes per trial/step, NR, prompt codes, Last trial, Mark every empty step, cheat-sheet · one child at a time during a session.
 - **Watch in real use (Songg):** the first real School Shadow day on a phone (should any section start open/closed differently?); the first real 2-shift School day.
 - **After training:** split js/70 (~860 lines) into smaller files as its own Data & Safety job; optional sticky Period column for the School grid on phones; kit seed School targets use status 'in_progress' (app writes 'active') so the kit grid shows no active targets: fix in test-kit/kit/fake-seed.js. Per-shift NET storage only if wanted.
