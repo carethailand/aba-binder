@@ -149,6 +149,15 @@ function _rbTypeChanged(type){
   var u=document.getElementById('rb-lupd-t'),a=document.getElementById('rb-lgraph-t'),r=document.getElementById('rb-ss-row');
   if(u)u.innerHTML=_drOptTxt(type,'upd');if(a)a.innerHTML=_drOptTxt(type,'all');
   if(r)r.style.display=type==='school'?'none':'flex';
+  _rbTlAuto();
+}
+// v-FK: the Toilet training tick follows the date and type until the person ticks or unticks it themselves
+function _rbTlAuto(){
+  var cb=document.getElementById('rb-tl'),row=document.getElementById('rb-tl-row');if(!cb||!row)return;
+  var c=DB.clients.find(function(x){return x.id===selectedClientId;});
+  var t=(document.getElementById('rb-type')||{}).value||'overlap',d=(document.getElementById('rb-date')||{}).value||_workDate();
+  row.style.display=t==='school'?'none':'flex';
+  if(cb.dataset.auto==='1')cb.checked=typeof _tlPrintAuto==='function'&&_tlPrintAuto(c,d,t);
 }
 // true when the supervisor changed this lesson on day D in a visit the report shows (KOs = kind filter). Therapist-session items do not count. Read-only.
 function _drLessonUpd(l,D,KOs){
@@ -165,7 +174,7 @@ function _drLessonUpd(l,D,KOs){
     });
   });
 }
-function _rbDateChanged(inp){var t=document.getElementById('rb-tx');if(t&&t.dataset.auto==='1')t.value=_drTxNames(inp.value);}
+function _rbDateChanged(inp){var t=document.getElementById('rb-tx');if(t&&t.dataset.auto==='1')t.value=_drTxNames(inp.value);_rbTlAuto();}
 // "Step 2: Random Rotation" — uses the target's own teaching steps, else the SD's (same as Edit Target)
 function _drStepLbl(t,sd,i){var st=(t.teachingSteps&&t.teachingSteps.length)?t.teachingSteps:((sd&&sd.teachingSteps)||[]);var n=st[i];return 'Step '+(i+1)+(n?': '+esc(n):'');}
 // BIP 4-week summary + trend for the Day report (v-BY). Daily values as on the graph (frequency = day total, rate/duration = day average).
@@ -217,6 +226,7 @@ function openReportBuilder(){
    +'<div id="rb-ss-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-ss"> Include School Shadow data &amp; graphs <span style="font-size:.72rem;color:#94a0ae">(that day + 4 weeks, with dashboard)</span></label></div>'
    +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-maint"> Include maintenance probes &amp; stimuli checklist <span style="font-size:.72rem;color:#94a0ae">(last 3 probes; stimuli that day)</span></label></div>'
    +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-reinf"> Add reinforcer list <span style="font-size:.72rem;color:#94a0ae">(whole list)</span></label></div>'
+   +((typeof _tlPrintHas==='function'&&_tlPrintHas(c))?'<div id="rb-tl-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-tl" data-auto="1" onchange="this.dataset.auto=0"'+(_tlPrintAuto(c,today,'overlap')?' checked':'')+'> Include toilet training <span style="font-size:.72rem;color:#94a0ae">(schedule, that day\u2019s changes and Program notes, toilet reinforcers; ticked by itself when changed that day)</span></label></div>':'')
    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="buildAndPrintReport()">Preview / Print</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>'
    +'</div>');
   // In a visit: preselect its type (Clinic / Overlap / School) so the report shows that visit's updates
@@ -329,6 +339,8 @@ function _dayReportHtml(o){
   });
   if(lh&&(withData||updOn))lh='<p style="color:#6b7280;margin:0 0 6px">Graphs: '+(lfrom<from&&_lastClinic?'since the last clinic visit ('+_drFmtD(_lastClinic)+')':'last 4 weeks')+'</p>'+lh;
   if(!_isSch)body+='<div class="sec-title">Lessons</div>'+(lh||none(withData?'No lesson updates or session data on this day.':'No lesson changes by the supervisor on this day.')); // v-ES: School observation = School part only
+  // v-FK: Toilet training (1:1 only; tick box, ticked by itself when the toilet program was changed that day)
+  if(o.toilet&&!_isSch&&typeof _tlReportSec==='function'){try{body+=_tlReportSec(c,D,KO);}catch(e){console.warn('toilet section skipped',e);}}
   // School Shadow observation notes for this day (section only appears when there are some)
   const _ssc=c.schoolShadow||{};
   const ssNotes=(_ssc.notes||[]).filter(function(n){return n.date===D&&KOs(n.kind);});
@@ -547,7 +559,7 @@ async function _drFetchNewSessions(cid){
 async function buildAndPrintReport(){
   const gv=function(id){const e=document.getElementById(id);return e?e.value:'';};
   const gc=function(id){const e=document.getElementById(id);return e?e.checked:false;};
-  const opts={date:gv('rb-date')||_todayLocal(),time:gv('rb-time'),tx:gv('rb-tx'),type:gv('rb-type')||'overlap',withData:gc('rb-lgraph'),updData:gc('rb-lupd'),ssData:gv('rb-type')!=='school'&&gc('rb-ss'),maint:gc('rb-maint'),reinf:gc('rb-reinf')};
+  const opts={date:gv('rb-date')||_todayLocal(),time:gv('rb-time'),tx:gv('rb-tx'),type:gv('rb-type')||'overlap',withData:gc('rb-lgraph'),updData:gc('rb-lupd'),ssData:gv('rb-type')!=='school'&&gc('rb-ss'),maint:gc('rb-maint'),reinf:gc('rb-reinf'),toilet:gv('rb-type')!=='school'&&gc('rb-tl')};
   if(opts.withData||opts.updData){toast('Getting the latest sessions…');await _drFetchNewSessions(selectedClientId);}
   const r=_dayReportHtml(opts);
   if(!r)return;

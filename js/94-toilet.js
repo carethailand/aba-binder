@@ -781,3 +781,39 @@ function _tlLogCard(c){
     +chips+'<div class="tl-lgb">'+list+'</div></div>';
 }
 try{document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(_tlPkId)_tlPkClose();else if(_tlAF)_tlAFClose();}});}catch(e){}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// v-FK: Toilet training on the printed Day report / Finish & Preview (1:1 only, never School observation). Read-only.
+// Printed: the schedule on that day, what the supervisor changed that day (with the setting before), that day's toilet
+// Program notes and the toilet reinforcer list. NOT printed: trips, remarks, graphs (Songg, 15 Dec). The tick box is
+// ticked by itself when the toilet program was changed that day; changes made while a supervisor runs a 1:1 session as
+// therapist (kind 'session') count too, like every other Day report item (same KO rule as js/40).
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+function _tlLocalDay(iso){try{var d=new Date(iso);if(!iso||isNaN(d))return '';return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}catch(e){return '';}}
+function _tlPrintKO(type){return function(k){return !k||k==='session'||type==='all'||k===type;};}
+function _tlPrintHas(c){return !!c&&_tlSchedList(c).length>0;}
+// what changed on day D: schedule / status entries saved that day or starting that day, and Program notes dated that day
+function _tlDayUpd(c,D,KO){
+  KO=KO||function(){return true;};
+  var sch=_tlSchedList(c).filter(function(e){return (e.from===D||_tlLocalDay(e.ts)===D)&&KO(e.kind);});
+  var notes=((c&&c.toiletNotes)||[]).filter(function(n){return n&&n.date===D&&KO(n.kind);});
+  return {sched:sch,notes:notes,any:(sch.length+notes.length)>0};
+}
+function _tlPrintAuto(c,D,type){return !!c&&type!=='school'&&_tlPrintHas(c)&&_tlDayUpd(c,D,_tlPrintKO(type)).any;}
+function _tlReportSec(c,D,KO){
+  var L=_tlSchedList(c);if(!L.length)return '';
+  var U=_tlDayUpd(c,D,KO),cur=_tlSchedOn(c,D),h='';
+  var line=function(e){return (e.status&&e.status!=='active'?'<strong>'+_tlStLab(e.status)+'</strong> · ':'')+_tlSchedTxt(e);};
+  h+='<p><strong>Schedule</strong>'+(cur?' (since '+esc(fmtDateShort(cur.from))+'): '+line(cur):': not started on this day')+'</p>';
+  if(U.sched.length){
+    var first=U.sched[0],i=L.indexOf(first),before=i>0?L[i-1]:null;
+    h+='<p style="color:#1a6f94"><strong>Updated this day</strong>'+(U.sched.length>1?' ('+U.sched.length+' changes)':'')+'</p>';
+    if(before)h+='<p style="color:#6b7280">Before: '+line(before)+'</p>';
+    else h+='<p style="color:#6b7280">Toilet training started.</p>';
+  }
+  if(U.notes.length)h+='<div class="lesson-title">Program notes</div><div class="ldet">'+U.notes.map(function(n){return '<div style="margin-bottom:6px">'+_drParas(n.text)+'</div>';}).join('')+'</div>';
+  var rf=((c&&c.toiletReinforcers)||[]).filter(Boolean);
+  if(rf.length)h+='<div class="lesson-title">Toilet reinforcers</div><ul>'+rf.map(function(r){return typeof r==='string'?'<li>'+esc(r)+'</li>':'<li>'+esc(r.name||'')+(r.type?' ('+esc(r.type)+')':'')+(r.note?' - '+esc(r.note):'')+'</li>';}).join('')+'</ul>';
+  return '<div class="sec-title">Toilet training</div>'+h;
+}
+
