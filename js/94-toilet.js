@@ -482,7 +482,7 @@ function _tlCardHtml(c,t,no,sch){
     ?'<span class="tl-no">Accident</span><span class="tl-rb tl-c-A">A</span><span class="tl-sm">'+esc(t.accident||'--:--')+(t.txName?' · '+esc(_tlFirst(t.txName)):'')+'</span>'+after+uns+rm
     :'<span class="tl-no">Trip '+no+'</span><span class="tl-sm">planned '+esc(t.planned||'--:--')+(t.actual?' · actual '+esc(t.actual):'')+'</span>'+(t.result?'<span class="tl-rb tl-c-'+esc(t.result)+'">'+esc(t.result)+'</span>':'<span class="tl-rb tl-c-o">open</span>')+(t.checkinResult?'<span class="tl-sm">'+(t.checkinResult==='wet'?'wet':'dry')+' at check-in</span>':'')+after+uns+rm;
   var meta='<div class="tl-hd">'
-    +(acc?'<span class="tl-sub">Extra entry: the planned trips are not changed.</span>':'<span class="tl-sub">Planned '+((ed&&(_tlIsSup()||!t.planned||t.plSelf))?'<input type="time" class="tl-pl" value="'+esc(t.planned||'')+'" onchange="_tlSet('+I+',\'planned\',this.value,1)" title="'+(_tlIsSup()?'A supervisor can move this planned time':'Type the planned time (only while it is empty)')+'">':'<b>'+esc(t.planned||'--:--')+'</b>')+'</span>'+(t.plannedMovedBy?'<span class="tl-tg">moved by '+esc(_tlFirst(t.plannedMovedBy))+'</span>':''))
+    +(acc?'<span class="tl-sub">Extra entry: the planned trips are not changed.</span>':'<span class="tl-sub">Planned '+((ed&&(_tlIsSup()||!t.planned||(t.plSelf&&_tlIsNew(t))))?'<input type="time" class="tl-pl" value="'+esc(t.planned||'')+'" onchange="_tlSet('+I+',\'planned\',this.value,1)" title="'+(_tlIsSup()?'A supervisor can move this planned time':'Type the planned time (only while it is empty)')+'">':'<b>'+esc(t.planned||'--:--')+'</b>')+'</span>'+(t.plannedMovedBy?'<span class="tl-tg">moved by '+esc(_tlFirst(t.plannedMovedBy))+'</span>':''))
     +(t.txName?'<span class="tl-sub">· '+esc(_tlFirst(t.txName))+'</span>':'')
     +(t.entryMode==='after'?'<span class="tl-tg">added after session'+(t.createdAt?' · '+esc(_tlStamp(t.createdAt)):'')+'</span>':'')
     +(t.editedAt?'<span class="tl-sub">(edited'+(t.editedBy?' by '+esc(_tlFirst(t.editedBy)):'')+')</span>':'')+'</div>';
@@ -513,7 +513,7 @@ function _tlSet(id,f,v,redraw){
   if(['planned','checkin','actual','accident'].indexOf(f)>=0){
     var raw=String(v==null?'':v).trim();v=_tlTime(raw);
     if(raw&&!v){toast('Type the time as HH:MM (for example 10:40).','error');render();return;}
-    if(f==='planned'){if(t.kind==='accident'||v===t.planned)return;if(!_tlIsSup()){if(t.planned&&!t.plSelf)return;t.plSelf=true;}else if(t.planned)t.plannedMovedBy=currentUser.name;}   // v-FI: anyone who may edit the trip can FILL an empty planned time (first trip, no first-trip default); only a supervisor MOVES one that is set
+    if(f==='planned'){if(t.kind==='accident'||v===t.planned)return;if(!_tlIsSup()){if(t.planned&&!(t.plSelf&&_tlIsNew(t)))return;t.plSelf=true;}else if(t.planned)t.plannedMovedBy=currentUser.name;}   // v-FI: anyone who may edit the trip can FILL an empty planned time (first trip, no first-trip default); only a supervisor MOVES one that is set
     delete _tlDupOk[id];
   }else if(f==='remark'||f==='antecedent'){v=String(v||'').slice(0,500);if(f==='antecedent'&&t.kind!=='accident')return;}
   else return;
