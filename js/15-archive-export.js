@@ -731,7 +731,7 @@ function _arcViewer(D){
     tr.sort(function(a,b){return String(a.date).localeCompare(String(b.date))||km(a).localeCompare(km(b))||String(a.createdAt||'').localeCompare(String(b.createdAt||''));});
     var h='<p class="muted">Toilet training. Trips and accidents are shown for the archive period; the schedule history, Program notes and reinforcer list are the whole record.</p>';
     var ST={active:'Active',stopped:'Stopped',mastered:'Mastered'};
-    h+=box('Schedule history',table(['From','Status','Every (min)','Day start','Day end','Check-in','After an accident','Set by'],sch.map(function(e){return [E(FD(e.from)),E(ST[e.status||'active']||e.status),E(e.interval),E(e.dayStart),E(e.dayEnd),e.checkin?'On':'Off',E(e.afterAcc==='restart'?'Restart':'Keep planned times'),E(e.by||'')];}))||none('No schedule saved.'));
+    h+=box('Schedule history',table(['From','Status','Every (min)','First trip','Check-in','After an accident','Set by'],sch.map(function(e){return [E(FD(e.from)),E(ST[e.status||'active']||e.status),E(e.interval),E(e.dayStart),e.checkin?'On':'Off',E(e.afterAcc==='restart'?'Restart':'Keep planned times'),E(e.by||'')];}))||none('No schedule saved.'));
     h+=box('Toilet reinforcers',table(['Reinforcer','Type','Note'],trf.map(function(r){return typeof r==='string'?[E(r),'','']:[E(r.name),E(r.type||''),E(r.note||'')];}))||none('None listed.'));
     h+=box('Toilet program notes',tnotes.length?noteList(tnotes):none('No notes.'));
     var days={};tr.forEach(function(t){var d=days[t.date]||(days[t.date]={S:0,P:0,Non:0,A:0});if(t.kind==='accident')d.A++;else if(d[t.result]!=null)d[t.result]++;});
