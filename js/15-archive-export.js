@@ -50,7 +50,7 @@ async function runArchive(){
   // v-DC: everything is read fresh from the database; if any read fails, no file is made (never a half archive)
   const D=await _arcCollect(clientId,fromVal,toVal,scope);
   if(!D){toast('⚠ Could not read all of this client’s records, so no archive was made. Please check your connection and try again.','error',9000);return;}
-  if(!D.sessions.length&&!D.behaviors.length&&!D.abc.length&&!D.schoolDays){toast(scope==='school'?'No School Shadow data found for that term.':'No session, behavior, or ABC data found for that period.','error');return;}
+  if(!D.sessions.length&&!D.behaviors.length&&!D.abc.length&&!D.schoolDays&&!(D.toilet||[]).length){toast(scope==='school'?'No School Shadow data found for that term.':'No session, behavior, or ABC data found for that period.','error');return;}
   const html=buildOfflineArchiveHTML(D);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
@@ -82,12 +82,20 @@ async function _arcCollect(cid,fromVal,toVal,scope){
   const inS=r[3].map(rowToSession).filter(inR);
   const staff={};(DB.users||[]).forEach(function(u){staff[u.id]=u.name;});
   const client=rowToClient(r[0][0]);
+  // v-FH: toilet trips (1:1 archive only). Read fresh; if the read fails and this child has toilet training set up, NO file (never a half archive).
+  // A child without toilet training is never blocked by it.
+  let tl=[];
+  if(!sch){
+    let tr=null;try{tr=await _sbFetchAll('toilet_trips','select=*&client_id=eq.'+e+'&order=trip_date.asc,id.asc');}catch(x){tr=null;}
+    if(!Array.isArray(tr)){if(_tlSchedList(client).length)return null;}
+    else tl=tr.map(rowToToilet).filter(inR).filter(function(x){return !_arcIsSchool(x);});
+  }
   let schoolDays=0;
   if(sch){const ss=(client&&client.schoolShadow)||{},ds={};Object.keys(ss.log||{}).concat(Object.keys(ss.netLog||{})).forEach(function(d){if(inR({date:d}))ds[d]=1;});schoolDays=Object.keys(ds).length;}
   return {kind:'care-binder-archive',v:2,scope:scope,app:APP_VERSION,made:_todayLocal(),madeBy:(currentUser&&currentUser.name)||'',
     from:fromVal,to:toVal,fromDate:fromDate,toDate:toDate,staff:staff,schoolDays:schoolDays,
     client:client,lessons:r[1].map(rowToLesson),bips:r[2].map(rowToBIP),
-    sessions:inS.filter(mineS),sessOther:inS.filter(function(x){return !mineS(x);}).length,dbSess:r[3].length,behaviors:r[4].map(rowToBehavior).filter(inR).filter(mine),abc:r[5].map(rowToABC).filter(inR).filter(mine)};
+    sessions:inS.filter(mineS),sessOther:inS.filter(function(x){return !mineS(x);}).length,dbSess:r[3].length,behaviors:r[4].map(rowToBehavior).filter(inR).filter(mine),abc:r[5].map(rowToABC).filter(inR).filter(mine),toilet:tl};
 }
 
 // v-DC: the archive file = the complete record (as data) + a read-only viewer that shows every tab, offline.
@@ -106,10 +114,10 @@ function buildOfflineArchiveHTML(D){
 let _arcPending=null,_arcBusy=false;
 function _arcAfter(D,fname){
   _arcPending=D;if(fname&&fname!=='the archive file')D.file=fname;
-  const sch=D.scope==='school',n=D.sessions.length,b=D.behaviors.length,a=D.abc.length;
+  const sch=D.scope==='school',n=D.sessions.length,b=D.behaviors.length,a=D.abc.length,tn=(D.toilet||[]).length;
   modal('<div><h3 style="margin-bottom:10px">'+(sch?'🏫 School Shadow archive made':'📦 Archive file made')+'</h3>'+_arcPcNote()
     +'<p style="font-size:.88rem;margin-bottom:8px">It is in your Downloads as <strong>'+esc(D.file||'the archive file')+'</strong>. Please open it and check it shows '+(sch?'this client’s School Shadow tab and the All notes tab.':'this client’s tabs and the All notes tab.')+'</p>'
-    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+(sch?D.schoolDays+' school day'+(D.schoolDays===1?'':'s')+', '+n+' School session'+(n===1?'':'s')+', '+b+' School behavior log entr'+(b===1?'y':'ies')+', '+a+' School ABC entr'+(a===1?'y':'ies')+', plus the timetable, targets and all notes.':n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+', '+a+' ABC entr'+(a===1?'y':'ies')+', plus the case info, every lesson and BIP and all notes. School Shadow has its own archive.')+'</p>'
+    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+(sch?D.schoolDays+' school day'+(D.schoolDays===1?'':'s')+', '+n+' School session'+(n===1?'':'s')+', '+b+' School behavior log entr'+(b===1?'y':'ies')+', '+a+' School ABC entr'+(a===1?'y':'ies')+', plus the timetable, targets and all notes.':n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+', '+a+' ABC entr'+(a===1?'y':'ies')+(tn?', '+tn+' toilet trip'+(tn===1?'':'s'):'')+', plus the case info, every lesson and BIP and all notes. School Shadow has its own archive.')+'</p>'
     +(D.sessOther?'<p style="font-size:.8rem;color:#8a6410;margin-bottom:6px">'+D.sessOther+' more session'+(D.sessOther===1?'':'s')+' in these dates '+(D.sessOther===1?'belongs':'belong')+' to '+(sch?'the 1:1 archive':'School Shadow')+' and '+(D.sessOther===1?'is':'are')+' not in this file.</p>':'')
     +((!n&&D.dbSess)?'<p style="font-size:.8rem;color:#a3392b;margin-bottom:6px">⚠ This client has '+D.dbSess+' session'+(D.dbSess===1?'':'s')+' in the binder in total, but none that belong to this archive inside these dates. Please check the dates before you clean up.</p>':'')
     +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px"><strong>Nothing has been removed from the binder.</strong> When you have opened the file and checked it, use <em>Clean up from an archive file…</em> (client menu or Admin) and choose this file.</p>'
@@ -150,7 +158,7 @@ function _arcChgInfo(F,N,D,changedDays){
     const f=Object.keys(fc).sort(function(a,b){return fc[b]-fc[a];}).slice(0,4).map(function(k){return k+' ×'+fc[k];});
     return label+': '+(diff?diff+' differ'+(f.length?' ('+f.join(', ')+')':''):'')+(diff&&gone?', ':'')+(gone?gone+' no longer there':'');
   };
-  const p=[part('sessions',F.sessions,N.sessions),part('behavior logs',F.behaviors,N.behaviors),part('ABC',F.abc,N.abc)].filter(Boolean);
+  const p=[part('sessions',F.sessions,N.sessions),part('behavior logs',F.behaviors,N.behaviors),part('ABC',F.abc,N.abc),part('toilet trips',F.toilet,N.toilet)].filter(Boolean);
   if(changedDays)p.push('school days: '+changedDays);
   if(D.noteRem&&D.noteRem.changed)p.push('notes: '+D.noteRem.changed);
   if(D.ftRem&&D.ftRem.changed)p.push('first-trial results: '+D.ftRem.changed);
@@ -160,7 +168,7 @@ function _arcChgDetail(D){return D.chg?'<p style="font-size:.74rem;color:var(--m
 async function _arcCleanPlanFile(F,cid,fname,scope){
   const isD=function(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);};
   if(!F||F.kind!=='care-binder-archive'||F.v!==2||(F.scope!=='oneone'&&F.scope!=='school')||!F.client||typeof F.client.id!=='string'||!isD(F.fromDate)||!isD(F.toDate)||F.fromDate>F.toDate
-    ||!Array.isArray(F.sessions)||!Array.isArray(F.behaviors)||!Array.isArray(F.abc)){_arcCleanStop('This is not a CARE archive file made by this version of the binder (older archives cannot be used for clean-up).');return;}
+    ||!Array.isArray(F.sessions)||!Array.isArray(F.behaviors)||!Array.isArray(F.abc)||(F.toilet!==undefined&&!Array.isArray(F.toilet))){_arcCleanStop('This is not a CARE archive file made by this version of the binder (older archives cannot be used for clean-up).');return;}
   if(scope&&F.scope!==scope){_arcCleanStop(F.scope==='school'?'This is a School Shadow archive. Use "Clean up School Shadow from a file…" for it.':'This is a 1:1 archive. Use "Clean up 1:1 data from a file…" for it.');return;}
   if(cid&&cid!==F.client.id){_arcCleanStop('This archive belongs to another client. Open Clean up from the page of the client the file is for, or from Admin.');return;}
   const c=DB.clients.find(function(x){return x.id===F.client.id;});
@@ -175,7 +183,8 @@ async function _arcCleanPlanFile(F,cid,fname,scope){
   const keepSame=function(fileRows,nowRows){const m={};(nowRows||[]).forEach(function(x){m[x.id]=x;});return (fileRows||[]).filter(function(x){return x&&typeof x.id==='string'&&m[x.id]&&same(x,m[x.id]);});};
   const D=Object.assign({},F);
   D.sessions=keepSame(F.sessions,N.sessions);D.behaviors=keepSame(F.behaviors,N.behaviors);D.abc=keepSame(F.abc,N.abc);
-  const changed=(F.sessions.length-D.sessions.length)+(F.behaviors.length-D.behaviors.length)+(F.abc.length-D.abc.length);
+  D.toilet=F.scope==='oneone'?keepSame(F.toilet||[],N.toilet||[]):[];   // v-FH: only trips that are in the file and exactly the same now
+  const changed=(F.sessions.length-D.sessions.length)+(F.behaviors.length-D.behaviors.length)+(F.abc.length-D.abc.length)+((F.toilet||[]).length-D.toilet.length);
   // School days: only days that are exactly the same in the file and in the binder now
   const fs=(F.client.schoolShadow&&typeof F.client.schoolShadow==='object')?F.client.schoolShadow:{},ns=(N.client&&N.client.schoolShadow)||{};
   const eqDays=function(a,b){const o={};Object.keys(a||{}).forEach(function(d){if(b&&b[d]&&same(a[d],b[d]))o[d]=a[d];});return o;};
@@ -207,6 +216,7 @@ function _arcLastDates(dates,K){var u=Array.from(new Set(dates.filter(Boolean)))
 // dates, it is in the archive file AND exactly the same in the database now (not edited since), and it is not among the newest 2 of its list now (all dates).
 // Notes are matched by their full content, so old notes without an id work too. Notes outside the dates, newer notes and the newest 2 always stay.
 const _ARC_NOTE_KEEP=2;
+const _ARC_TL_KEEP=14;   // v-FH: toilet trips: the last 14 days that have trips always stay (Songg, 19 Dec 2026)
 function _arcNoteLists(client,lessons,scope){
   const out=[],cl=client||{};
   const mapList=function(m){if(!m||typeof m!=='object')return [];if(Array.isArray(m))return m.filter(Boolean);return Object.keys(m).map(function(k){return {k:k,n:m[k]};}).filter(function(x){return x.n&&typeof x.n==='object';});};
@@ -215,6 +225,7 @@ function _arcNoteLists(client,lessons,scope){
     out.push({key:'gen',label:'Sup Notes',items:arr(cl.notes).map(function(n){return {n:n};})});
     out.push({key:'comm',label:'Team Notes',items:arr(cl.commNotes).map(function(n){return {n:n};})});
     out.push({key:'beh',label:'Behavior notes',items:arr(cl.behaviorNotes).map(function(n){return {n:n};})});
+    out.push({key:'tln',label:'Toilet program notes',items:arr(cl.toiletNotes).map(function(n){return {n:n};})});   // v-FH
     (lessons||[]).forEach(function(l){
       out.push({key:'lsn',lid:l.id,label:'Lesson notes',items:arr(l.supNotes).map(function(n){return {n:n};})});
       (l.sds||[]).forEach(function(sd){out.push({key:'sd',lid:l.id,sid:sd.id,label:'SD notes',items:arr(sd.notes).map(function(n){return {n:n};})});});
@@ -312,7 +323,10 @@ function _arcPlan(D){
   const remA=D.abc.filter(function(x){return !aKeep[dd(x)];});
   const remLog=logDays.filter(function(d){return !keep[d];}),remNet=netDays.filter(function(d){return !keep[d];});
   const nN=(D.noteRem&&D.noteRem.total)||0,nF=(D.ftRem&&D.ftRem.total)||0;
-  return {K:K,kept:kept,keep:keep,remS:remS,remB:remB,remA:remA,remLog:remLog,remNet:remNet,remN:nN,remF:nF,total:remS.length+remB.length+remA.length+remLog.length+remNet.length+nN+nF};
+  // v-FH: toilet trips (1:1 only): the last _ARC_TL_KEEP days that have trips stay
+  const tList=sch?[]:(D.toilet||[]),tKept=_arcLastDates(tList.map(dd),_ARC_TL_KEEP),tKeep={};tKept.forEach(function(d){tKeep[d]=1;});
+  const remT=tList.filter(function(x){return !tKeep[dd(x)];});
+  return {K:K,kept:kept,keep:keep,remS:remS,remB:remB,remA:remA,remT:remT,tKept:tKept,remLog:remLog,remNet:remNet,remN:nN,remF:nF,total:remS.length+remB.length+remA.length+remT.length+remLog.length+remNet.length+nN+nF};
 }
 function _arcCleanAsk(){
   const D=_arcPending;if(!D){closeModal();return;}
@@ -325,6 +339,7 @@ function _arcCleanAsk(){
   if(P.remS.length)rm.push(P.remS.length+(sch?' School session':' 1:1 session')+(P.remS.length===1?'':'s'));
   if(P.remB.length)rm.push(P.remB.length+(sch?' School ':' ')+'behavior log entr'+(P.remB.length===1?'y':'ies'));
   if(P.remA.length)rm.push(P.remA.length+(sch?' School ':' ')+'ABC entr'+(P.remA.length===1?'y':'ies'));
+  if(P.remT.length)rm.push(P.remT.length+' toilet trip'+(P.remT.length===1?'':'s'));
   if(P.remLog.length)rm.push(P.remLog.length+' school day'+(P.remLog.length===1?'':'s')+' of grid boxes');
   if(P.remNet.length)rm.push(P.remNet.length+' day'+(P.remNet.length===1?'':'s')+' of NET numbers');
   if(P.remN)rm.push(P.remN+' older note'+(P.remN===1?'':'s'));
@@ -333,8 +348,9 @@ function _arcCleanAsk(){
   modal('<div style="max-width:480px"><h3 style="margin-bottom:10px;color:#a3392b">Clean up the binder?</h3>'+_arcPcNote()
     +'<p style="font-size:.88rem;margin-bottom:8px">This removes <strong>'+rm.join(', ')+'</strong> ('+esc(D.from)+' to '+esc(D.to)+') from the database, for everyone. Everything removed is in the archive file. <strong>It cannot be undone.</strong></p>'
     +'<p style="font-size:.82rem;margin-bottom:6px">These days stay, so graphs and history carry on: <strong>'+(P.kept.length?P.kept.slice().reverse().map(fd).join(', '):'none')+'</strong> (the last '+P.K+_arcKeepWhy(D)+').</p>'
+    +(!sch&&(D.toilet||[]).length?'<p style="font-size:.82rem;margin-bottom:6px">Toilet trips: the last '+_ARC_TL_KEEP+' days with trips stay'+(P.tKept.length?' (from '+fd(P.tKept[0])+')':'')+'.</p>':'')
     +(D.changed?'<p style="font-size:.82rem;margin-bottom:6px;color:#8a6410">'+D.changed+' record'+(D.changed===1?'':'s')+', note'+(D.changed===1?'':'s')+' or school day'+(D.changed===1?'':'s')+' '+(D.changed===1?'was':'were')+' changed or added after the archive file was made. '+(D.changed===1?'It stays':'They stay')+' in the binder; make a new archive to include '+(D.changed===1?'it':'them')+'.</p>'+_arcChgDetail(D):'')
-    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Always stays: case info, lessons, SD and targets (also mastered and on hold), BIP plans'+(sch?', the timetable and School targets':'')+', the newest '+_ARC_NOTE_KEEP+' notes of every notes list, the newest '+P.K+' first-trial results of every target, and everything dated outside these dates.</p>'
+    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Always stays: case info, lessons, SD and targets (also mastered and on hold), BIP plans'+(sch?', the timetable and School targets':'')+', the toilet schedule history and toilet reinforcer list, the newest '+_ARC_NOTE_KEEP+' notes of every notes list, the newest '+P.K+' first-trial results of every target, and everything dated outside these dates.</p>'
     +(sch?'<div style="background:#f5f6f8;border:1px solid #e6e9ee;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:.84rem">'
       +'<div style="font-weight:700;margin-bottom:4px">What happens next?</div>'
       +'<label style="display:block;margin-bottom:4px"><input type="radio" name="arc-next" value="same" checked> Continue with the same schedule (next term of this academic year)</label>'
@@ -362,6 +378,10 @@ async function _arcCleanRun(){
     for(const x of P.remS){if(_arcSessIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('sessions',x.id))kS[x.id]=1;else bad++;}
     for(const x of P.remB){if(_arcIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('behaviors',x.id))kB[x.id]=1;else bad++;}
     for(const x of P.remA){if(_arcIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('abc_data',x.id))kA[x.id]=1;else bad++;}
+    // v-FH: toilet trips (1:1 only, setting therapy); the database must confirm each delete
+    var kT={};
+    for(const x of P.remT){if(sch||_arcIsSchool(x)){bad++;continue;}if(await _sbDel('toilet_trips',x.id))kT[x.id]=1;else bad++;}
+    if(Object.keys(kT).length){const tc=D.client.id;if(_tlRows[tc])_tlRows[tc]=_tlRows[tc].filter(function(x){return !kT[x.id];});Object.keys(kT).forEach(function(i){delete _recBaseline['toilet_trips:'+i];});}
     DB.sessions=DB.sessions.filter(function(x){return !kS[x.id];});
     DB.behaviors=(DB.behaviors||[]).filter(function(x){return !kB[x.id];});
     DB.abcData=(DB.abcData||[]).filter(function(x){return !kA[x.id];});
@@ -405,7 +425,7 @@ async function _arcCleanRun(){
         const fn=function(list){return _arcNoteCut(list,L.go);};
         let res='fail';
         try{
-          if(L.key==='gen'||L.key==='comm'||L.key==='beh')res=await _clientListEdit(c.id,{gen:'notes',comm:'commNotes',beh:'behaviorNotes'}[L.key],fn);
+          if(L.key==='gen'||L.key==='comm'||L.key==='beh'||L.key==='tln')res=await _clientListEdit(c.id,{gen:'notes',comm:'commNotes',beh:'behaviorNotes',tln:'toiletNotes'}[L.key],fn);
           else if(L.key==='lsn')res=await _lessonNoteEdit({kind:'lsn',ctx:{lid:L.lid}},fn);
           else if(L.key==='sd')res=await _lessonNoteEdit({kind:'sd',ctx:{lid:L.lid,sid:L.sid}},fn);
         }catch(e){res='fail';}
@@ -426,7 +446,9 @@ async function _arcCleanRun(){
     try{const eid=encodeURIComponent(D.client.id);
       const vr=await Promise.all(['sessions','behaviors','abc_data'].map(function(t){return _sbFetchAll(t,'select=id&client_id=eq.'+eid+'&order=id.asc');}));
       if(vr.some(function(a){return !Array.isArray(a);}))verifyFail=true;
-      else{const have={};vr.forEach(function(a){a.forEach(function(r){have[r.id]=1;});});[kS,kB,kA].forEach(function(m){Object.keys(m).forEach(function(i){if(have[i])stillN++;});});}
+      else{const have={};vr.forEach(function(a){a.forEach(function(r){have[r.id]=1;});});
+        if(P.remT.length){const tv=await _sbFetchAll('toilet_trips','select=id&client_id=eq.'+eid+'&order=id.asc');if(!Array.isArray(tv))verifyFail=true;else tv.forEach(function(r){have[r.id]=1;});}   // v-FH
+        [kS,kB,kA,kT].forEach(function(m){Object.keys(m).forEach(function(i){if(have[i])stillN++;});});}
     }catch(e){verifyFail=true;}
     // v-ED / v-EE: read the client and lessons again and count planned notes and first-trial results that are still there
     var noteStill=0,ftStill=0;
@@ -445,12 +467,12 @@ async function _arcCleanRun(){
         }
       }catch(e){verifyFail=true;}
     }
-    const tot=Object.keys(kS).length+Object.keys(kB).length+Object.keys(kA).length-stillN;
+    const tot=Object.keys(kS).length+Object.keys(kB).length+Object.keys(kA).length+Object.keys(kT).length-stillN;
     if(bad||gridState==='failed'||gridBad||stillN||verifyFail||noteStill||noteFail||ftStill||ftFail){
       toast('⚠ Clean-up only partly done: '+(bad?bad+' record'+(bad>1?'s':'')+' could not be removed. ':'')+(gridState==='failed'?'The School days could not be removed (connection), nothing was changed there. ':'')+(gridBad?gridBad+' school day'+(gridBad>1?'s':'')+' came back or could not be removed. ':'')+(stillN?stillN+' record'+(stillN>1?'s are':' is')+' STILL in the database although the delete was accepted (it was not removed). ':'')+(noteStill||noteFail?(noteStill||noteFail)+' old note'+((noteStill||noteFail)>1?'s were':' was')+' NOT removed. ':'')+(ftStill||ftFail?(ftStill||ftFail)+' first-trial result'+((ftStill||ftFail)>1?'s were':' was')+' NOT removed. ':'')+(verifyFail?'The check afterwards could not read the database, so please reload and look. ':'')+'Your archive file is safe and complete. Please reload, then use Clean up from an archive file again with the same file to finish.','error',14000);
     }else{
       try{showSaveStatus('saved','Clean-up done ✓');}catch(e){}
-      toast('✓ Clean-up done: '+tot+' record'+(tot===1?'':'s')+(P.remN?' and '+P.remN+' old note'+(P.remN===1?'':'s'):'')+(P.remF?' and '+P.remF+' first-trial result'+(P.remF===1?'':'s'):'')+(sch?' and '+(P.remLog.length+P.remNet.length)+' day-entr'+((P.remLog.length+P.remNet.length)===1?'y':'ies')+' of grid / NET':'')+' removed. The last '+P.K+' day'+(P.K===1?'':'s')+' stay.'+(sch&&next==='new'?' New academic year: please check the timetable.':''),'success',9000);
+      toast('✓ Clean-up done: '+tot+' record'+(tot===1?'':'s')+(P.remN?' and '+P.remN+' old note'+(P.remN===1?'':'s'):'')+(P.remF?' and '+P.remF+' first-trial result'+(P.remF===1?'':'s'):'')+(sch?' and '+(P.remLog.length+P.remNet.length)+' day-entr'+((P.remLog.length+P.remNet.length)===1?'y':'ies')+' of grid / NET':'')+' removed. The last '+P.K+' day'+(P.K===1?'':'s')+' stay'+(P.remT.length?' (toilet trips: the last '+_ARC_TL_KEEP+' days with trips)':'')+'.'+(sch&&next==='new'?' New academic year: please check the timetable.':''),'success',9000);
     }
   }finally{_arcBusy=false;}
   render();
@@ -539,7 +561,7 @@ function _arcViewer(D){
     var dl=C.driveLinks||{};var dk=Object.keys(dl);
     if(dk.length)h+=box('Linked files',dk.map(function(k){var v=dl[k];var u=typeof v==='string'?v:(v&&v.url)||'';return '<p>'+(lessonById[k]?E(lessonById[k].name)+': ':'')+E(u)+'</p>';}).join(''));
     h+=box('Breaks (sick / absent / holiday)',table(['Date','Label','Days since last session','Added by'],breaks.map(function(b){return [E(FD(b.date)),E(b.label||''),E(b.days!=null?b.days:''),E(b.by||'')];}))||none('No breaks.'));
-    var cnt=(D.scope==='school'?[['School days',D.schoolDays||0]]:[]).concat([['Sessions',sessions.length],['Behavior log entries',(D.behaviors||[]).length],['ABC entries',(D.abc||[]).length],['Lessons',lessons.length],['BIPs',(D.bips||[]).length]]);
+    var cnt=(D.scope==='school'?[['School days',D.schoolDays||0]]:[]).concat([['Sessions',sessions.length],['Behavior log entries',(D.behaviors||[]).length],['ABC entries',(D.abc||[]).length],['Toilet trips',(D.toilet||[]).length],['Lessons',lessons.length],['BIPs',(D.bips||[]).length]]);
     h+=box('What this archive holds',kv(cnt.map(function(r){return [r[0],String(r[1])];})));
     add('info','🗂 Case Info',h);})();
 
@@ -701,10 +723,28 @@ function _arcViewer(D){
     if(!days.length&&!nd.length&&!slots.length&&!(ss.targets||[]).length)return;
     add('school','🏫 School Shadow',h);})();
 
+  /* ── TOILET (v-FH): only when the record holds toilet data ── */
+  (function(){var tr=(D.toilet||[]).slice(),sch=mapList(C.toiletSched).filter(function(e){return e&&e.from;}).sort(function(a,b){return String(a.from).localeCompare(String(b.from))||String(a.ts||'').localeCompare(String(b.ts||''));});
+    var tnotes=(C.toiletNotes||[]).filter(Boolean),trf=(C.toiletReinforcers||[]).filter(Boolean);
+    if(!tr.length&&!sch.length&&!tnotes.length&&!trf.length)return;
+    var km=function(t){var x=String(t.kind==='accident'?t.accident:t.actual||t.checkin||'');return x||'99:99';};
+    tr.sort(function(a,b){return String(a.date).localeCompare(String(b.date))||km(a).localeCompare(km(b))||String(a.createdAt||'').localeCompare(String(b.createdAt||''));});
+    var h='<p class="muted">Toilet training. Trips and accidents are shown for the archive period; the schedule history, Program notes and reinforcer list are the whole record.</p>';
+    var ST={active:'Active',stopped:'Stopped',mastered:'Mastered'};
+    h+=box('Schedule history',table(['From','Status','Every (min)','Day start','Day end','Check-in','After an accident','Set by'],sch.map(function(e){return [E(FD(e.from)),E(ST[e.status||'active']||e.status),E(e.interval),E(e.dayStart),E(e.dayEnd),e.checkin?'On':'Off',E(e.afterAcc==='restart'?'Restart':'Keep planned times'),E(e.by||'')];}))||none('No schedule saved.'));
+    h+=box('Toilet reinforcers',table(['Reinforcer','Type','Note'],trf.map(function(r){return typeof r==='string'?[E(r),'','']:[E(r.name),E(r.type||''),E(r.note||'')];}))||none('None listed.'));
+    h+=box('Toilet program notes',tnotes.length?noteList(tnotes):none('No notes.'));
+    var days={};tr.forEach(function(t){var d=days[t.date]||(days[t.date]={S:0,P:0,Non:0,A:0});if(t.kind==='accident')d.A++;else if(d[t.result]!=null)d[t.result]++;});
+    var dk=Object.keys(days).sort();
+    h+=box('Day by day',table(['Date','S','P','Non','Accidents','Success'],dk.map(function(k){var d=days[k],n=d.S+d.P+d.Non;return [E(FD(k)),d.S,d.P,d.Non,d.A,n?Math.round((d.S+d.P)/n*100)+'%':'-'];}))||none('No trips in this period.'),'S + P of trips with a result');
+    var RS={S:'S',P:'P',Non:'Non',A:'Accident'};
+    h+=box('Trips and accidents',table(['Date','Planned','Check-in','Actual','Accident','Result','Before the accident','Remark','Therapist','How'],tr.map(function(t){return [E(FD(t.date)),E(t.planned),E(t.checkin+(t.checkinResult?' '+(t.checkinResult==='wet'?'Wet':'Dry'):'')),E(t.actual),E(t.accident),E(RS[t.result]||''),E(t.antecedent),E(t.remark),E(t.txName||who(t)),E((t.entryMode==='after'?'after session':'live')+(t.editedBy?' (edited)':''))];}))||none('No trips in this period.'));
+    add('toilet','🚽 Toilet',h);})();
+
   /* ── ALL NOTES (v-EC): every note of the record, whatever its date, for 1:1 and School Shadow, nothing filtered ── */
   (function(){var nl=function(arr,extra,rich){arr=(arr||[]).filter(Boolean);return arr.length?noteList(arr,extra,rich):none('No notes.');};
     var h='<p class="muted">Every note in the record, newest first, whatever its date. The other tabs show only the notes dated inside the archive period.</p>';
-    h+=box('Sup Notes',nl(C.notes,function(n){return n.cat==='parent'?'Parent':'';},1));h+=box('Team Notes',nl(C.commNotes));h+=box('Behavior notes',nl(C.behaviorNotes));
+    h+=box('Sup Notes',nl(C.notes,function(n){return n.cat==='parent'?'Parent':'';},1));h+=box('Team Notes',nl(C.commNotes));h+=box('Behavior notes',nl(C.behaviorNotes));if((C.toiletNotes||[]).length)h+=box('Toilet: Program notes',nl(C.toiletNotes));
     var ln='';
     lessons.forEach(function(l){var parts='';
       if((l.supNotes||[]).length)parts+='<h4>Supervisor notes</h4>'+noteList(l.supNotes);
@@ -814,14 +854,24 @@ async function _arcLoadPlan(D,cid,fname){
   if(cid&&cid!==id){_arcLoadStop('This archive belongs to another client ('+(D.client.name||'')+'). Open that client, or use Admin, and try again.');return;}
   const dOk=function(x){return /^\d{4}-\d\d-\d\d/.test(String(x||''));};let bad=false;
   ['sessions','behaviors','abc'].forEach(function(k){if(!Array.isArray(D[k])){bad=true;return;}D[k].forEach(function(r){if(!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||r.id.length>80||r.clientId!==id||!dOk(r.date))bad=true;});});
+  // v-FH: toilet trips (1:1 archives only); an old file has none
+  if(D.scope==='school')D.toilet=[];
+  if(D.toilet===undefined)D.toilet=[];
+  if(!Array.isArray(D.toilet))bad=true;
+  else D.toilet.forEach(function(r){if(!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||r.id.length>80||r.clientId!==id||!dOk(r.date)||_arcIsSchool(r))bad=true;});
   if(bad){_arcLoadStop('This file does not look like an unchanged archive of this client, so nothing was loaded.');return;}
   toast('Checking the archive against the binder…');
   const e=encodeURIComponent(id);let r;
   try{r=await Promise.all([_sbFetchAll('sessions','select=id&client_id=eq.'+e),_sbFetchAll('behaviors','select=id&client_id=eq.'+e),_sbFetchAll('abc_data','select=id&client_id=eq.'+e),sbFetch('clients','GET',null,'select=*&id=eq.'+e)]);}catch(x){r=null;}
   if(!r||r.some(function(x){return !Array.isArray(x);})||!r[3].length){_arcLoadStop('Could not read the binder just now, so nothing was loaded. Please check your connection and try again.');return;}
+  // v-FH: only read the toilet table when the file has toilet trips (an old file never fails because of it); a failed read = nothing loaded
+  let hT={};
+  if(D.toilet.length){let tr=null;try{tr=await _sbFetchAll('toilet_trips','select=id&client_id=eq.'+e);}catch(x){tr=null;}
+    if(!Array.isArray(tr)){_arcLoadStop('Could not read the toilet trips just now, so nothing was loaded. Please check your connection and try again.');return;}
+    tr.forEach(function(x){hT[x.id]=1;});}
   const have=function(rows){const m={};rows.forEach(function(x){m[x.id]=1;});return m;};
   const hS=have(r[0]),hB=have(r[1]),hA=have(r[2]);
-  const missS=D.sessions.filter(function(x){return !hS[x.id];}),missB=D.behaviors.filter(function(x){return !hB[x.id];}),missA=D.abc.filter(function(x){return !hA[x.id];});
+  const missS=D.sessions.filter(function(x){return !hS[x.id];}),missB=D.behaviors.filter(function(x){return !hB[x.id];}),missA=D.abc.filter(function(x){return !hA[x.id];}),missT=D.toilet.filter(function(x){return !hT[x.id];});
   // School days: only from a School archive, only inside its dates, only into dates that are empty now
   let missLog=[],missNet=[];
   if(D.scope==='school'){
@@ -829,13 +879,14 @@ async function _arcLoadPlan(D,cid,fname){
     missLog=Object.keys(fs.log||{}).filter(function(d){return inR(d)&&!(sv.log||{})[d]&&_arcCleanDay(fs.log[d],'cells');});
     missNet=Object.keys(fs.netLog||{}).filter(function(d){return inR(d)&&!(sv.netLog||{})[d]&&_arcCleanDay(fs.netLog[d],'data');});
   }
-  _arcLoadPending={D:D,id:id,missS:missS,missB:missB,missA:missA,missLog:missLog,missNet:missNet,fname:fname||''};
-  const sch=D.scope==='school',tot=missS.length+missB.length+missA.length+missLog.length+missNet.length;
-  const here=(D.sessions.length-missS.length)+(D.behaviors.length-missB.length)+(D.abc.length-missA.length);
+  _arcLoadPending={D:D,id:id,missS:missS,missB:missB,missA:missA,missT:missT,missLog:missLog,missNet:missNet,fname:fname||''};
+  const sch=D.scope==='school',tot=missS.length+missB.length+missA.length+missT.length+missLog.length+missNet.length;
+  const here=(D.sessions.length-missS.length)+(D.behaviors.length-missB.length)+(D.abc.length-missA.length)+(D.toilet.length-missT.length);
   const add=[];
   if(missS.length)add.push(missS.length+(sch?' School session':' 1:1 session')+(missS.length===1?'':'s'));
   if(missB.length)add.push(missB.length+' behavior log entr'+(missB.length===1?'y':'ies'));
   if(missA.length)add.push(missA.length+' ABC entr'+(missA.length===1?'y':'ies'));
+  if(missT.length)add.push(missT.length+' toilet trip'+(missT.length===1?'':'s'));
   if(missLog.length)add.push(missLog.length+' school day'+(missLog.length===1?'':'s')+' of grid boxes');
   if(missNet.length)add.push(missNet.length+' day'+(missNet.length===1?'':'s')+' of NET numbers');
   modal('<div style="max-width:480px"><h3 style="margin-bottom:10px">📂 Load this archive back?</h3>'
@@ -851,13 +902,16 @@ async function _arcLoadRun(){
   const c=DB.clients.find(function(x){return x.id===P.id;});if(!c){toast('Client not found.','error');return;}
   _arcBusy=true;_arcLoadPending=null;closeModal();
   toast('Adding the archived records back…');try{showSaveStatus('saving','Loading archive…');}catch(e){}
-  let nS=0,nB=0,nA=0,dup=0,bad=0,gridAdded=0,gridState='';
+  let nS=0,nB=0,nA=0,nT=0,dup=0,bad=0,gridAdded=0,gridState='';
   const loaded=_clientLoaded&&_clientLoaded[P.id];
   try{
     // 1) record rows: insert-only (ignore-duplicates), so an existing record can never be overwritten; the database must confirm each one
     for(const x of P.missS){const r=await sbUpsert('sessions',sessionToRow(x),{ignoreDup:true,quiet:true});if(r===null)bad++;else if(!r.length)dup++;else{nS++;if(loaded)DB.sessions.push(rowToSession(r[0]));}}
     for(const x of P.missB){const r=await sbUpsert('behaviors',_bipRow(x),{ignoreDup:true,quiet:true});if(r===null)bad++;else if(!r.length)dup++;else{nB++;if(loaded)(DB.behaviors=DB.behaviors||[]).push(rowToBehavior(r[0]));}}
     for(const x of P.missA){const r=await sbUpsert('abc_data',abcToRow(x),{ignoreDup:true,quiet:true});if(r===null)bad++;else if(!r.length)dup++;else{nA++;if(loaded)(DB.abcData=DB.abcData||[]).push(rowToABC(r[0]));}}
+    // v-FH: toilet trips, insert-only like the rows above; the Toilet tab re-reads the child's trips next time it opens
+    for(const x of (P.missT||[])){const r=await sbUpsert('toilet_trips',toiletToRow(x),{ignoreDup:true,quiet:true});if(r===null)bad++;else if(!r.length)dup++;else nT++;}
+    if(nT&&_tlState[P.id])_tlState[P.id].loaded=false;
     // 2) School days into empty dates, through the normal merged save (rolled back in memory if it fails)
     if(P.missLog.length||P.missNet.length){
       if(!c.schoolShadow||typeof c.schoolShadow!=='object')c.schoolShadow={slots:[],grid:{},targets:[],net:[],log:{},netLog:{}};
@@ -875,7 +929,7 @@ async function _arcLoadRun(){
           else gridState='unchecked';}catch(e){gridState='unchecked';}
       }
     }
-    const tot=nS+nB+nA;
+    const tot=nS+nB+nA+nT;
     if(bad||gridState==='failed'){
       toast('⚠ Only partly loaded: '+tot+' record'+(tot===1?'':'s')+' added'+(bad?', '+bad+' could not be added':'')+(gridState==='failed'?', the School days could not be saved (nothing changed there)':'')+'. Nothing that was already in the binder was changed. You can load the same file again to finish.','error',14000);
     }else{
