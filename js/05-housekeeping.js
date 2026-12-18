@@ -79,7 +79,7 @@ document.addEventListener('input',function(ev){try{var el=ev.target;if(_fdSkip(e
 // v-CL: note-text drafts (care_fd:*) are cleared after 3 days and on a MANUAL logout (never on the automatic end-of-day sign-out).
 // Unsaved SESSION / BIP / School Shadow / stimuli drafts are real data and are never cleared here.
 // v-CW: the note boxes that keep a typed-text copy (label + tab are used by the logout pop-up). Pop-up/edit boxes are NOT kept: they are short-lived and caused false "unsaved" warnings.
-var _FD_INFO={'note-t':{l:'General note',tab:'notes'},'comm-note-in':{l:'Team note',tab:'commlog'},'beh-note-in':{l:'Behavior note',tab:'behavior'},'ssn-note-in':{l:'School Shadow observation note',tab:'schoolshadow'},'ss-rec-in':{l:'School Shadow recommendation',tab:'schoolshadow'},'abc-narrative':{l:'ABC narrative',tab:'abc'},'si-notes':{l:'Case Info notes',tab:'schoolinfo'}};
+var _FD_INFO={'note-t':{l:'General note',tab:'notes'},'comm-note-in':{l:'Team note',tab:'commlog'},'beh-note-in':{l:'Behavior note',tab:'behavior'},'ssn-note-in':{l:'School Shadow observation note',tab:'schoolshadow'},'ss-rec-in':{l:'School Shadow recommendation',tab:'schoolshadow'},'abc-narrative':{l:'ABC narrative',tab:'abc'},'si-notes':{l:'Case Info notes',tab:'schoolinfo'},'tln-note-in':{l:'Toilet program note',tab:'toilet'}};
 function _fdTsGet(){try{return JSON.parse(localStorage.getItem('care_fd_ts'))||{};}catch(e){return {};}}
 function _fdTsSet(m){try{localStorage.setItem('care_fd_ts',JSON.stringify(m));}catch(e){}}
 function _fdTouch(k){var m=_fdTsGet();m[k]=Date.now();_fdTsSet(m);}

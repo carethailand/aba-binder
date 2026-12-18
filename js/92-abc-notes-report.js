@@ -137,34 +137,8 @@ function renderNotesTab(){
   const today=_todayLocal();
   const isSup=['supervisor','director'].includes(currentUser.role);
 
-  // ── Reinforcer list ──
-  const reinforcers=c.reinforcers||[];
-  const rItems=reinforcers.map((r,i)=>'<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #eef1f4">'
-    +'<span style="font-size:.9rem;flex:1">'+esc(_rfName(r))+'</span>'
-    +(r.type?'<span class="badge badge-gray" style="font-size:.72rem">'+esc(r.type)+'</span>':'')
-    +(r.note?'<span style="font-size:.78rem;color:var(--muted);flex:2">'+esc(r.note)+'</span>':'')
-    +(isSup?'<span class="rf-edit no-print"><button class="btn btn-xs btn-outline" title="Edit reinforcer" aria-label="Edit reinforcer" onclick="editReinforcer('+i+')">'+ic('pencil',14)+'</button><button class="btn btn-xs btn-danger" title="Delete reinforcer" aria-label="Delete reinforcer" onclick="deleteReinforcer('+i+')">✕</button></span>':'')
-    +'</div>').join('') || '<p style="color:var(--muted);font-size:.84rem;padding:8px 10px">No reinforcers added yet.</p>';
-
-  const rAddForm=isSup
-    ?'<div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-top:1px solid #e6e9ee;align-items:flex-end">'
-      +'<div class="fg"><label style="font-size:.78rem">Reinforcer name</label><input id="r-name" type="text" placeholder="e.g. iPad, bubbles, tickles" style="font-size:.84rem"></div>'
-      +'<div class="fg-sm"><label style="font-size:.78rem">Type</label>'
-      +'<select id="r-type" style="font-size:.84rem"><option value="">—</option>'
-      +'<option>Tangible</option><option>Social</option><option>Activity</option><option>Edible</option><option>Sensory</option></select></div>'
-      +'<div class="fg"><label style="font-size:.78rem">Notes (optional)</label><input id="r-note" type="text" placeholder="e.g. only effective when EO is high" style="font-size:.84rem"></div>'
-      +'<button class="btn btn-green btn-sm" onclick="saveReinforcer()">+ Add</button>'
-      +'</div>'
-    :'';
-
-  // v-EZ: the Reinforcer list sits UNDER the notes, folded, with its count (open / closed kept in memory only, _rfOpen)
-  const rCard='<details class="card rf-fold"'+(_rfOpen?' open':'')+' ontoggle="_rfOpen=this.open">'
-    +'<summary class="rf-sum"><span class="det-arrow">▶</span>'+ic('star',18)+'<span class="rf-tt">Reinforcer list</span><span class="sn-cnt sn-cnt-n">'+reinforcers.length+'</span>'
-    +(isSup?'<span class="rf-mg">Supervisor managed</span>':'')
-    +'</summary><div class="rf-body">'
-    +'<div class="rf-scroll" style="border:1px solid #e6e9ee;border-radius:8px">'+rItems+'</div>'
-    +rAddForm
-    +'</div></details>';
+  // ── Reinforcer list (v-FF: one card function, also used by the Toilet tab with its own list) ──
+  const rCard=_rfCardHtml(c,isSup,'reinforcers');
 
   // ── Sup Notes — supervisor notes only (therapist session notes live with their sessions / Team Notes) ──
   // v-DG: shared notes look (_noteFeed); v-EV: text styling drawn by _rtNote, style buttons + preview on the add box (rich)
@@ -175,8 +149,43 @@ function renderNotesTab(){
   if(isSup)setTimeout(_rtPrevAll,0); // a typed-text copy put back by render() shows its preview too (look only)
   return '<div class="card sn-card"><h2>'+ic('message',20)+' Sup Notes</h2>'+addForm+'<div id="sn-feed">'+_snFeedHtml(c)+'</div></div>'+rCard;
 }
+// v-FF: the Reinforcer list card, ONE function for two lists: 'reinforcers' (Sup Notes, the child's main list) and
+// 'toiletReinforcers' (Toilet tab, toilet-only list). Same look, same boxes (the two tabs are never on screen together),
+// same handlers given the list key. Open / closed is kept per list, in memory only (_rfOpen[key]).
+function _rfKey(k){return k==='toiletReinforcers'?k:'reinforcers';}
+function _rfCardHtml(c,isSup,key){
+  key=_rfKey(key);var K="'"+key+"'";
+  const reinforcers=(c&&c[key])||[];
+  const rItems=reinforcers.map((r,i)=>'<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #eef1f4">'
+    +'<span style="font-size:.9rem;flex:1">'+esc(_rfName(r))+'</span>'
+    +(r.type?'<span class="badge badge-gray" style="font-size:.72rem">'+esc(r.type)+'</span>':'')
+    +(r.note?'<span style="font-size:.78rem;color:var(--muted);flex:2">'+esc(r.note)+'</span>':'')
+    +(isSup?'<span class="rf-edit no-print"><button class="btn btn-xs btn-outline" title="Edit reinforcer" aria-label="Edit reinforcer" onclick="editReinforcer('+i+','+K+')">'+ic('pencil',14)+'</button><button class="btn btn-xs btn-danger" title="Delete reinforcer" aria-label="Delete reinforcer" onclick="deleteReinforcer('+i+','+K+')">✕</button></span>':'')
+    +'</div>').join('') || '<p style="color:var(--muted);font-size:.84rem;padding:8px 10px">No reinforcers added yet.</p>';
+
+  const rAddForm=isSup
+    ?'<div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-top:1px solid #e6e9ee;align-items:flex-end">'
+      +'<div class="fg"><label style="font-size:.78rem">Reinforcer name</label><input id="r-name" type="text" placeholder="e.g. iPad, bubbles, tickles" style="font-size:.84rem"></div>'
+      +'<div class="fg-sm"><label style="font-size:.78rem">Type</label>'
+      +'<select id="r-type" style="font-size:.84rem"><option value="">—</option>'
+      +'<option>Tangible</option><option>Social</option><option>Activity</option><option>Edible</option><option>Sensory</option></select></div>'
+      +'<div class="fg"><label style="font-size:.78rem">Notes (optional)</label><input id="r-note" type="text" placeholder="'+(key==='toiletReinforcers'?'e.g. only after an independent success':'e.g. only effective when EO is high')+'" style="font-size:.84rem"></div>'
+      +'<button class="btn btn-green btn-sm" onclick="saveReinforcer('+K+')">+ Add</button>'
+      +'</div>'
+    :'';
+
+  // v-EZ: the Reinforcer list sits UNDER the notes, folded, with its count (open / closed kept in memory only, _rfOpen)
+  return '<details class="card rf-fold"'+(_rfOpen[key]?' open':'')+' ontoggle="_rfOpen['+K+']=this.open">'
+    +'<summary class="rf-sum"><span class="det-arrow">▶</span>'+ic('star',18)+'<span class="rf-tt">Reinforcer list</span><span class="sn-cnt sn-cnt-n">'+reinforcers.length+'</span>'
+    +(isSup?'<span class="rf-mg">Supervisor managed</span>':'')
+    +'</summary><div class="rf-body">'
+    +(key==='toiletReinforcers'?'<p class="tl-rfnote">This list is only for the toileting program: reinforcers to use for toilet trips. The child\'s main reinforcer list stays in Sup Notes.</p>':'')
+    +'<div class="rf-scroll" style="border:1px solid #e6e9ee;border-radius:8px">'+rItems+'</div>'
+    +rAddForm
+    +'</div></details>';
+}
 // ── v-EZ: Sup Notes by day (look + one label on new notes) ──
-var _snCatSel='g',_snFilt='all',_snOpen={},_snShow={},_rfOpen=false;
+var _snCatSel='g',_snFilt='all',_snOpen={},_snShow={},_rfOpen={};
 function _snCatOf(n){return n&&n.cat==='parent'?'p':'g';}   // no label (every note before v-EZ) = General
 function _snCatLab(k){return k==='p'?'Parent':'General';}
 function _snKindLab(k){return ({clinic:'Clinic visit',overlap:'1:1 Overlap',school:'School observation',session:'Session'})[k]||'';}
@@ -230,14 +239,15 @@ function _snFeedHtml(c){
 window.addEventListener('beforeprint',function(){Array.prototype.forEach.call(document.querySelectorAll('details.sn-day:not([open]),details.rf-fold:not([open])'),function(d){d.open=true;d.setAttribute('data-pc','1');});});
 window.addEventListener('afterprint',function(){Array.prototype.forEach.call(document.querySelectorAll('details.sn-day[data-pc],details.rf-fold[data-pc]'),function(d){d.removeAttribute('data-pc');d.open=false;});});
 
-function saveReinforcer(){
+function saveReinforcer(key){
+  key=_rfKey(key);
   if(!requireActiveSession())return;
   const name=(document.getElementById('r-name').value||'').trim();
   if(!name){toast('Enter a reinforcer name','error');return;}
   const c=DB.clients.find(x=>x.id===selectedClientId);
-  if(!c.reinforcers)c.reinforcers=[];
-  c.reinforcers.push({name,type:document.getElementById('r-type').value,note:(document.getElementById('r-note').value||'').trim()});
-  saveData();toast('Reinforcer added ✓');render();
+  if(!c[key])c[key]=[];
+  c[key].push({name,type:document.getElementById('r-type').value,note:(document.getElementById('r-note').value||'').trim()});
+  _rfOpen[key]=true;saveData();toast('Reinforcer added ✓');render();
 }
 
 // ── v-ET: edit a reinforcer (same people and same rule as Add: supervisor / director with a visit or session on this case) ──
@@ -246,12 +256,13 @@ function saveReinforcer(){
 var _rfEd=null;
 function _rfName(r){return typeof r==='string'?r:((r&&r.name)||'');}
 function _rfSame(a,b){return JSON.stringify(a)===JSON.stringify(b);}
-function editReinforcer(idx){
+function editReinforcer(idx,key){
+  key=_rfKey(key);
   if(!['supervisor','director'].includes(currentUser&&currentUser.role))return;
   if(!requireActiveSession())return;
-  const c=DB.clients.find(x=>x.id===selectedClientId);const r=c&&(c.reinforcers||[])[idx];if(r==null)return;
+  const c=DB.clients.find(x=>x.id===selectedClientId);const r=c&&(c[key]||[])[idx];if(r==null)return;
   const o=typeof r==='string'?{name:r}:r;
-  _rfEd={cid:c.id,idx:idx,orig:JSON.parse(JSON.stringify(r))};
+  _rfEd={cid:c.id,idx:idx,key:key,orig:JSON.parse(JSON.stringify(r))};
   const types=['Tangible','Social','Activity','Edible','Sensory'];
   modal('<div style="width:100%;max-width:440px"><h3 style="margin-bottom:12px">Edit reinforcer</h3>'
     +'<label style="font-size:.82rem">Reinforcer name<input id="rfe-name" type="text" value="'+esc(o.name||'')+'"></label>'
@@ -270,7 +281,7 @@ async function saveEditReinforcer(){
   if(_o.name===nv.name&&(_o.type||'')===nv.type&&(_o.note||'')===nv.note){closeModal();return;} // nothing changed
   const b=document.getElementById('rfe-save');if(b)b.disabled=true;
   // find the same reinforcer in the fresh list: same place first, else the first exact match; gone if someone changed or removed it
-  const res=await _clientListEdit(ed.cid,'reinforcers',function(list){
+  const res=await _clientListEdit(ed.cid,_rfKey(ed.key),function(list){
     var i=(ed.idx<list.length&&_rfSame(list[ed.idx],orig))?ed.idx:list.findIndex(function(x){return _rfSame(x,orig);});
     if(i<0)return false;
     var keep=typeof list[i]==='object'&&list[i]?list[i]:{};
@@ -281,10 +292,10 @@ async function saveEditReinforcer(){
   if(b)b.disabled=false;
   toast('\u26A0 Could not save the reinforcer. Nothing was changed. Please check your connection and try again.','error',6000);
 }
-function deleteReinforcer(idx){if(!requireActiveSession())return;
+function deleteReinforcer(idx,key){key=_rfKey(key);if(!requireActiveSession())return;
   const c=DB.clients.find(x=>x.id===selectedClientId);
-  if(!c.reinforcers)return;
-  c.reinforcers.splice(idx,1);
+  if(!c[key])return;
+  c[key].splice(idx,1);
   saveData();render();
 }
 

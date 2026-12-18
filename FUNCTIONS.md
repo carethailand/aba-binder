@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-17-FE: toilet tab data (js/94, new file); Updated for v2026-12-17-FD: one running session, no other child; Updated for v2026-12-17-FC: session draft guards; Updated for v2026-12-17-FA: Add BIP start choice; Updated for v2026-12-17-EZ: Sup Notes by day; Updated for v2026-12-17-EY: same-day Baseline / Intervention split; Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-18-FF: Toilet tab screen (js/94), shared Reinforcer card (js/92); Updated for v2026-12-17-FE: toilet tab data (js/94, new file); Updated for v2026-12-17-FD: one running session, no other child; Updated for v2026-12-17-FC: session draft guards; Updated for v2026-12-17-FA: Add BIP start choice; Updated for v2026-12-17-EZ: Sup Notes by day; Updated for v2026-12-17-EY: same-day Baseline / Intervention split; Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -236,6 +236,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_ftStepEval` | js/82-save-mastery.js |
 | `_ftStepStart` | js/82-save-mastery.js |
 | `_ftStrip` | js/80-session-entry.js |
+| `_grid` | js/87-maint-checklist.js |
 | `_hasFocusedField` | js/05-housekeeping.js |
 | `_hasNoteDrafts` | js/05-housekeeping.js |
 | `_hideStaleBanner` | js/10-data-layer.js |
@@ -255,6 +256,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_lessonCovUpdate` | js/80-session-entry.js |
 | `_lessonDriveHtml` | js/85-lessons-view.js |
 | `_lessonNoteEdit` | js/85-lessons-view.js |
+| `_loginErr` | js/50-login-shell.js |
 | `_logoutClick` | js/05-housekeeping.js |
 | `_logoutGo` | js/05-housekeeping.js |
 | `_logPhase` | js/86-lesson-actions.js |
@@ -293,6 +295,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_noteSaveEdit` | js/85-lessons-view.js |
 | `_nxCat` | js/85-lessons-view.js |
 | `_orderedSDs` | js/86-lesson-actions.js |
+| `_parseCol` | js/10-data-layer.js |
 | `_pbGroups` | js/40-reports-print.js |
 | `_phaseX` | js/90-behavior.js |
 | `_pkBoxes` | js/81-pick-sheet.js |
@@ -335,6 +338,8 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_restoreEditSession` | js/20-state-sessions.js |
 | `_restoreFieldDrafts` | js/05-housekeeping.js |
 | `_retryClientLoad` | js/10-data-layer.js |
+| `_rfCardHtml` | js/92-abc-notes-report.js |
+| `_rfKey` | js/92-abc-notes-report.js |
 | `_rfName` | js/92-abc-notes-report.js |
 | `_rfSame` | js/92-abc-notes-report.js |
 | `_rtBar` | js/85-lessons-view.js |
@@ -386,9 +391,11 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_snCatOf` | js/92-abc-notes-report.js |
 | `_snDow` | js/92-abc-notes-report.js |
 | `_snFeedHtml` | js/92-abc-notes-report.js |
+| `_snGo` | js/05-housekeeping.js |
 | `_snKindLab` | js/92-abc-notes-report.js |
 | `_snMore` | js/92-abc-notes-report.js |
 | `_snRedraw` | js/92-abc-notes-report.js |
+| `_snScan` | js/05-housekeeping.js |
 | `_snSetCat` | js/92-abc-notes-report.js |
 | `_snSetFilt` | js/92-abc-notes-report.js |
 | `_ssActive` | js/70-school-shadow.js |
@@ -607,28 +614,89 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_svcRowHtml` | js/72-school-info.js |
 | `_svgChart` | js/40-reports-print.js |
 | `_taRows` | js/99-helpers.js |
+| `_tlAddDays` | js/94-toilet.js |
+| `_tlAddLive` | js/94-toilet.js |
 | `_tlAdopt` | js/94-toilet.js |
+| `_tlAFClose` | js/94-toilet.js |
+| `_tlAFDraw` | js/94-toilet.js |
+| `_tlAFPlan` | js/94-toilet.js |
+| `_tlAFSave` | js/94-toilet.js |
+| `_tlAFSch` | js/94-toilet.js |
+| `_tlAFSet` | js/94-toilet.js |
+| `_tlAfterOpen` | js/94-toilet.js |
+| `_tlAllOpen` | js/94-toilet.js |
+| `_tlAsk` | js/94-toilet.js |
+| `_tlAskGo` | js/94-toilet.js |
 | `_tlBaseKey` | js/94-toilet.js |
+| `_tlCanDel` | js/94-toilet.js |
+| `_tlCanEdit` | js/94-toilet.js |
+| `_tlCanRecord` | js/94-toilet.js |
+| `_tlCanSetup` | js/94-toilet.js |
+| `_tlCardHtml` | js/94-toilet.js |
+| `_tlCk` | js/94-toilet.js |
+| `_tlClient` | js/94-toilet.js |
 | `_tlDateOk` | js/94-toilet.js |
 | `_tlDay` | js/94-toilet.js |
+| `_tlDayCard` | js/94-toilet.js |
+| `_tlDayGo` | js/94-toilet.js |
+| `_tlDayLab` | js/94-toilet.js |
+| `_tlDel` | js/94-toilet.js |
 | `_tlDelete` | js/94-toilet.js |
 | `_tlDirty` | js/94-toilet.js |
+| `_tlDiscard` | js/94-toilet.js |
+| `_tlDraftKey` | js/94-toilet.js |
+| `_tlDraftRestore` | js/94-toilet.js |
+| `_tlDraftSave` | js/94-toilet.js |
 | `_tlDup` | js/94-toilet.js |
+| `_tlFind` | js/94-toilet.js |
+| `_tlFirst` | js/94-toilet.js |
 | `_tlFromMin` | js/94-toilet.js |
+| `_tlHistRows` | js/94-toilet.js |
+| `_tlHistShow` | js/94-toilet.js |
+| `_tlIsNew` | js/94-toilet.js |
+| `_tlIsSup` | js/94-toilet.js |
 | `_tlKey` | js/94-toilet.js |
 | `_tlList` | js/94-toilet.js |
+| `_tlLiveOk` | js/94-toilet.js |
 | `_tlLoad` | js/94-toilet.js |
 | `_tlLoadDay` | js/94-toilet.js |
+| `_tlMark` | js/94-toilet.js |
+| `_tlMe` | js/94-toilet.js |
 | `_tlMin` | js/94-toilet.js |
 | `_tlNew` | js/94-toilet.js |
 | `_tlNext` | js/94-toilet.js |
+| `_tlNotesCard` | js/94-toilet.js |
+| `_tlNowHM` | js/94-toilet.js |
+| `_tlPeBtn` | js/94-toilet.js |
+| `_tlPeRow` | js/94-toilet.js |
+| `_tlPeSheet` | js/94-toilet.js |
+| `_tlPick` | js/94-toilet.js |
+| `_tlPkClose` | js/94-toilet.js |
+| `_tlPkOpen` | js/94-toilet.js |
+| `_tlPlanFor` | js/94-toilet.js |
+| `_tlRefresh` | js/94-toilet.js |
 | `_tlReset` | js/94-toilet.js |
+| `_tlRetry` | js/94-toilet.js |
+| `_tlSave` | js/94-toilet.js |
+| `_tlSchedCard` | js/94-toilet.js |
 | `_tlSchedList` | js/94-toilet.js |
 | `_tlSchedNew` | js/94-toilet.js |
 | `_tlSchedOn` | js/94-toilet.js |
+| `_tlSchedOpen` | js/94-toilet.js |
+| `_tlSchedPut` | js/94-toilet.js |
+| `_tlSchedSave` | js/94-toilet.js |
+| `_tlSchedTxt` | js/94-toilet.js |
+| `_tlSet` | js/94-toilet.js |
+| `_tlShadowNow` | js/94-toilet.js |
 | `_tlSort` | js/94-toilet.js |
+| `_tlStaff` | js/94-toilet.js |
+| `_tlStamp` | js/94-toilet.js |
 | `_tlStatus` | js/94-toilet.js |
+| `_tlStatusAsk` | js/94-toilet.js |
+| `_tlStatusSet` | js/94-toilet.js |
+| `_tlStLab` | js/94-toilet.js |
 | `_tlSum` | js/94-toilet.js |
+| `_tlTabOn` | js/94-toilet.js |
 | `_tlTime` | js/94-toilet.js |
 | `_todayLocal` | js/05-housekeeping.js |
 | `_trCol` | js/81-pick-sheet.js |
@@ -655,6 +723,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `addSDNote` | js/86-lesson-actions.js |
 | `addSDTarget` | js/86-lesson-actions.js |
 | `addTarget` | js/86-lesson-actions.js |
+| `addToiletNote` | js/94-toilet.js |
 | `adjustTally` | js/80-session-entry.js |
 | `advancePhase` | js/86-lesson-actions.js |
 | `applyBIPImplement` | js/90-behavior.js |
@@ -668,6 +737,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `bipValForMeas` | js/90-behavior.js |
 | `buildAndPrintReport` | js/40-reports-print.js |
 | `buildBIPRows` | js/20-state-sessions.js |
+| `buildLessonRows` | js/20-state-sessions.js |
 | `buildOfflineArchiveHTML` | js/15-archive-export.js |
 | `calcDtPct` | js/80-session-entry.js |
 | `calcPct` | js/80-session-entry.js |
@@ -681,8 +751,10 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `clearSessionDraft` | js/82-save-mastery.js |
 | `clearSessState` | js/20-state-sessions.js |
 | `clearSupState` | js/30-supervision.js |
+| `clGroup` | js/55-client-list-view.js |
 | `clientToRow` | js/10-data-layer.js |
 | `closeModal` | js/99-helpers.js |
+| `clRow` | js/55-client-list-view.js |
 | `confirmCancelSupervision` | js/30-supervision.js |
 | `confirmChangePassword` | js/95-admin.js |
 | `confirmDeactivate` | js/95-admin.js |
@@ -760,6 +832,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `normFTCol` | js/99-helpers.js |
 | `openPrintBIP` | js/40-reports-print.js |
 | `openReportBuilder` | js/40-reports-print.js |
+| `ping` | js/10-data-layer.js |
 | `printBIP` | js/40-reports-print.js |
 | `printSupPDF` | js/30-supervision.js |
 | `reactivateUser` | js/95-admin.js |
@@ -794,6 +867,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `renderSupLocked` | js/60-stimuli-router.js |
 | `renderTab` | js/60-stimuli-router.js |
 | `renderTargetSessionEntry` | js/80-session-entry.js |
+| `renderToiletTab` | js/94-toilet.js |
 | `requireActiveSession` | js/55-client-list-view.js |
 | `restoreSessionDraft` | js/82-save-mastery.js |
 | `retrySaveSession` | js/82-save-mastery.js |
@@ -805,6 +879,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `rowToSession` | js/10-data-layer.js |
 | `rowToToilet` | js/94-toilet.js |
 | `rowToUser` | js/10-data-layer.js |
+| `run` | js/50-login-shell.js |
 | `runArchive` | js/15-archive-export.js |
 | `saveAddSDTarget` | js/86-lesson-actions.js |
 | `saveAddTarget` | js/86-lesson-actions.js |

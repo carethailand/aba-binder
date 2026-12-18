@@ -3,7 +3,7 @@
 // ════════════════════════════════════════════════
 function renderLessonsView(){
   const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId).slice().sort((a,b)=>a.name.localeCompare(b.name));
-  const addBtn=['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-green btn-sm no-print" onclick="showAddLesson()">+ Add Lesson</button>':'';
+  const addBtn=(['supervisor','director'].includes(currentUser.role)?_tlPeBtn():'')+(['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-green btn-sm no-print" onclick="showAddLesson()">+ Add Lesson</button>':''); // v-FF: Toilet training button (js/94, only before it is set up)
   const active=lessons.filter(l=>l.phase!=='maintenance'&&l.phase!=='hold'&&l.phase!=='archived');
   active.sort(function(a,b){var sa=_isStarred(a.id)?0:1,sb=_isStarred(b.id)?0:1;return sa-sb||a.name.localeCompare(b.name);});
   const maint=lessons.filter(l=>l.phase==='maintenance');
@@ -16,7 +16,7 @@ function renderLessonsView(){
               +section(ic('archive',14)+' Archived','#6b7280',archived))
               ||'<div class="empty-state">No lessons yet.</div>';
 
-  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><h2 style="flex:1">Lessons</h2>'+addBtn+'</div>'+cards+'<div id="modal-area"></div>';
+  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap"><h2 style="flex:1">Lessons</h2>'+addBtn+'</div>'+_tlPeRow()+cards+'<div id="modal-area"></div>'; // v-FF: _tlPeRow = the Toilet training row (js/94), empty until it is set up
 }
 
 function renderMasteredSection(lesson,sd,si,supView){
@@ -267,6 +267,7 @@ function _noteList(r){
   if(r.kind==='gen')return c.notes||[];
   if(r.kind==='beh')return c.behaviorNotes||[];
   if(r.kind==='comm')return c.commNotes||[];
+  if(r.kind==='tln')return c.toiletNotes||[]; // v-FF: Toilet tab Program notes
   var l=DB.lessons.find(function(x){return x.id===(r.ctx&&r.ctx.lid);});if(!l)return [];
   if(r.kind==='lsn')return l.supNotes||[];
   if(r.kind==='sd'){var sd=(l.sds||[]).find(function(x){return x.id===r.ctx.sid;});return sd?(sd.notes||[]):[];}
@@ -469,7 +470,7 @@ async function _noteApply(r,mode,newText,cat){
     if(mode==='del')list.splice(i,1);
     else{list[i].text=newText;list[i].editedBy=currentUser.name;list[i].editedDate=_todayLocal();if(cat&&r.kind==='gen')list[i].cat=cat;} // v-EZ: cat only for Sup Notes, only when changed
     return true;};
-  if(r.kind==='gen'||r.kind==='beh'||r.kind==='comm')return await _clientListEdit(r.ctx.cid,{gen:'notes',beh:'behaviorNotes',comm:'commNotes'}[r.kind],fn);
+  if(r.kind==='gen'||r.kind==='beh'||r.kind==='comm'||r.kind==='tln')return await _clientListEdit(r.ctx.cid,{gen:'notes',beh:'behaviorNotes',comm:'commNotes',tln:'toiletNotes'}[r.kind],fn);
   return await _lessonNoteEdit(r,fn);
 }
 async function _clientListEdit(cid,key,fn){

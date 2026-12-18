@@ -176,6 +176,10 @@ function renderClientView(){
   if((!isSup||_supSessMode)&&(selectedTab==='lessons'||selectedTab==='report'))selectedTab='checklist';
   if(_stimHasAny()){var _stI=tabs.findIndex(function(t){return t.id==='lessons';});if(_stI<0)_stI=tabs.findIndex(function(t){return t.id==='session';});if(_stI<0)_stI=tabs.findIndex(function(t){return t.id==='behavior';});tabs=tabs.slice(0,_stI+1).concat([{id:'stimuli',i:'tag',l:'Stimuli Checklist'}],tabs.slice(_stI+1));}
   else if(selectedTab==='stimuli')selectedTab='checklist';
+  // v-FF: Toilet tab, only while the supervisor has toilet training Active and not in a School Shadow session / school visit;
+  // right after Program Edit (supervisor list) or Session (therapist list), so BEFORE Stimuli Checklist
+  if(_tlTabOn(c)){var _tlI=tabs.findIndex(function(t){return t.id==='lessons';});if(_tlI<0)_tlI=tabs.findIndex(function(t){return t.id==='session';});if(_tlI<0)_tlI=tabs.findIndex(function(t){return t.id==='behavior';});tabs=tabs.slice(0,_tlI+1).concat([{id:'toilet',i:'toilet-paper',l:'Toilet'}],tabs.slice(_tlI+1));}
+  else if(selectedTab==='toilet')selectedTab='checklist';
   const tabHtml=tabs.map(t=>'<button class="tab unlock-exempt '+(selectedTab===t.id?'active':'')+'" onclick="setTab(\''+t.id+'\')">'+ic(t.i,16)+'<span>'+t.l+'</span>'+(t.x||'')+'</button>').join('');
   // Session sticky bar — TX only, always visible (red=idle, green=active)
   let stickyBar='';

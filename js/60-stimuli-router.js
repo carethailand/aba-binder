@@ -236,6 +236,7 @@ function renderTab(){
   if(selectedTab==='commlog')return renderCommLog();
   if(selectedTab==='notes')return renderNotesTab();
   if(selectedTab==='report')return renderReport();
+  if(selectedTab==='toilet')return renderToiletTab(); // v-FF (js/94)
   return '';
 }
 function renderSupLocked(tabName){

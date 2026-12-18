@@ -188,3 +188,507 @@ function _tlDateOk(date,today,isSup){
   var min=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
   return date>=min;
 }
+// After-session planned time: the previous trip that day (before this actual time) + the interval, or the day start.
+// With the after-accident rule 'restart', a later accident (still before this actual time) restarts the clock. Pure (unit-tested).
+function _tlPlanFor(dayTrips,sch,actual,skipId){
+  sch=sch||{};var a=_tlMin(actual),base=null;
+  (dayTrips||[]).forEach(function(t){if(t.id===skipId||t.kind==='accident')return;var m=_tlMin(t.actual);if(m!=null&&(a==null||m<a)&&(base==null||m>base))base=m;});
+  if(sch.afterAcc==='restart')(dayTrips||[]).forEach(function(t){if(t.id===skipId||t.kind!=='accident')return;var m=_tlMin(t.accident);if(m!=null&&(a==null||m<a)&&(base==null||m>base))base=m;});
+  if(base==null)return _tlTime(sch.dayStart);
+  var iv=+sch.interval||0;return iv?_tlFromMin(base+iv):'';
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// v-FF: Toilet tab, part 2 = THE TAB (recording). Look = mock-up approved 17 Dec (Program notes, toilet-only
+// Reinforcer list, Schedule, the day card with trip / accident cards, After session panel).
+// Who may do what (ONE gate function each, used by the screen AND by every handler):
+//  _tlTabOn(c)          the tab shows: toilet training Active today, staff (admin sees it view-only), not during a
+//                       School Shadow session or a school visit (1:1 only; every row is saved with setting 'therapy')
+//  _tlLiveOk()          Live recording: a running 1:1 session on this child (a supervisor runs it as therapist)
+//  _tlCanRecord(m,date) a NEW entry: live = running session + the session date; after = _tlDateOk (therapists / QCD
+//                       today + 2 days back, supervisors / directors any past date, never the future)
+//  _tlCanEdit(t)        change an entry: supervisors / directors any (not on a cover-only case); therapists / QCD
+//                       their own (tx_id), on any date; an unsaved new entry: whoever started it
+//  _tlCanDel(t)         delete a saved entry: supervisor / director, asks first
+//  _tlCanSetup()        schedule, status, Program notes: supervisor / director, case not view-only, not cover-only
+// Saving: ONE entry at a time with its own Save button (sbSaveTrip); the card changes to "saved" only after the
+// database confirms; a failed save keeps the boxes and a copy on this device (_tlDraftSave, per user + child);
+// unsaved entries are never thrown away by a refresh (_tlAdopt keeps them). Nothing here goes through saveData.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+var _tlDayOf={},_tlOpen={},_tlBusy={},_tlDupOk={},_tlWet={},_tlAF=null,_tlPkId=null,_tlAskFn=null;
+function _tlIsSup(){return !!currentUser&&['supervisor','director'].includes(currentUser.role);}
+function _tlStaff(){return !!currentUser&&['junior','senior','qcd','supervisor','director'].includes(currentUser.role);}
+function _tlMe(){return (currentUser&&currentUser.id)||'';}
+function _tlClient(cid){return DB.clients.find(function(x){return x.id===(cid||selectedClientId);})||null;}
+function _tlShadowNow(){
+  try{var ss=getSessState();if(ss&&ss.started&&ss.clientId===selectedClientId&&ss.setting==='shadow')return true;
+    var sv=getSupState();if(sv&&sv.started&&sv.clientId===selectedClientId&&sv.supType==='school')return true;}catch(e){}
+  return false;
+}
+function _tlTabOn(c){
+  if(!c||!currentUser)return false;
+  if(!_tlStaff()&&currentUser.role!=='admin')return false;
+  if(_tlStatus(c,_todayLocal())!=='active')return false;
+  return !_tlShadowNow();
+}
+function _tlLiveOk(){
+  if(!_tlStaff()||isViewOnly())return false;
+  var ss=getSessState();return !!(ss&&ss.started&&ss.clientId===selectedClientId&&(ss.setting||'therapy')!=='shadow');
+}
+function _tlCanRecord(mode,date){
+  if(!_tlStaff()||isViewOnly())return false;
+  if(mode==='live')return _tlLiveOk()&&date===_workDate();
+  return _tlDateOk(date,_todayLocal(),_tlIsSup()&&!_coverSupLimited());
+}
+function _tlIsNew(t){return !_recBaseline[_tlBaseKey(t)];}
+function _tlCanEdit(t){
+  if(!t||!_tlStaff()||isViewOnly())return false;
+  var own=(t.txId||'')===_tlMe();
+  if(_tlIsNew(t))return own;
+  if(_tlIsSup()&&!_coverSupLimited())return true;
+  return own;
+}
+function _tlCanDel(t){return !!t&&!_tlIsNew(t)&&_tlIsSup()&&!isViewOnly()&&!_coverSupLimited();}
+function _tlCanSetup(){return _tlIsSup()&&!isViewOnly()&&!_coverSupLimited();}
+function _tlFind(id){var L=_tlList(selectedClientId);for(var i=0;i<L.length;i++){if(L[i].id===id)return L[i];}return null;}
+function _tlNowHM(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
+function _tlFirst(n){return String(n||'').trim().split(' ')[0];}
+function _tlDayLab(d){try{var x=new Date(d+'T00:00:00');return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]+' '+fmtDateShort(d);}catch(e){return d;}}
+function _tlStamp(iso){try{var x=new Date(iso);if(isNaN(x))return '';return ('0'+x.getDate()).slice(-2)+'.'+('0'+(x.getMonth()+1)).slice(-2)+' '+('0'+x.getHours()).slice(-2)+':'+('0'+x.getMinutes()).slice(-2);}catch(e){return '';}}
+function _tlAddDays(d,n){var x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2);}
+
+// ── unsaved entries: a copy on THIS device, per user + child (never written to the database; removed once saved / discarded) ──
+function _tlDraftKey(cid){return 'care_tl:'+_tlMe()+':'+cid;}
+function _tlDraftSave(cid){
+  try{var m={},n=0;_tlList(cid).forEach(function(t){if(_tlDirty(t)){m[t.id]=t;n++;}});
+    if(n)localStorage.setItem(_tlDraftKey(cid),JSON.stringify(m));else localStorage.removeItem(_tlDraftKey(cid));}catch(e){}
+}
+function _tlDraftRestore(cid){
+  try{var m=JSON.parse(localStorage.getItem(_tlDraftKey(cid))||'null');if(!m||typeof m!=='object')return;
+    var L=_tlRows[cid]||(_tlRows[cid]=[]);
+    Object.keys(m).forEach(function(id){var d=m[id];if(!d||d.id!==id||d.clientId!==cid||!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date||'')))return;
+      var i=L.findIndex(function(x){return x.id===id;});if(i>=0)L[i]=d;else L.push(d);});
+  }catch(e){}
+}
+function _tlMark(id){var t=_tlFind(id);var el=document.querySelector('[data-tl="'+id+'"]');if(t&&el)el.classList.toggle('tl-dirty',_tlDirty(t));}
+
+// ── the tab ──
+function renderToiletTab(){
+  var c=_tlClient();if(!c)return '';
+  var cid=c.id,st=_tlState[cid];
+  var top=_tlNotesCard(c)+_rfCardHtml(c,_tlIsSup(),'toiletReinforcers')+_tlSchedCard(c);
+  if(!st||(!st.loaded&&!st.err)){
+    if(!st||!st.p)_tlLoad(cid).then(function(ok){if(ok)_tlDraftRestore(cid);if(selectedTab==='toilet'&&selectedClientId===cid)render();});
+    return top+'<div class="card tl-card"><p class="tl-wait">Loading toilet trips…</p></div>';
+  }
+  if(st.err)return top+'<div class="card tl-card"><div class="tl-err">'+ic('alert-triangle',18)+'<span><b>Toilet trips could not be loaded.</b> Nothing is lost. Check the connection and press Retry. Every other tab works as normal.</span></div><button type="button" class="btn btn-outline btn-sm unlock-exempt" onclick="_tlRetry()">'+ic('refresh',15)+' Retry</button></div>';
+  return top+_tlDayCard(c);
+}
+function _tlRetry(){var cid=selectedClientId;_tlLoad(cid,true).then(function(ok){if(ok)_tlDraftRestore(cid);else toast('⚠ Still could not load the toilet trips. Please try again later.','error',5000);render();});render();}
+
+// ── 1. Program notes (the shared notes list, like Behavior Notes; supervisors write, therapists read) ──
+function _tlNotesCard(c){
+  var sup=_tlCanSetup();
+  var list=_noteFeed((c.toiletNotes||[]).map(function(n,k){return {n:n,i:k,btns:_noteBtns('tln',n,{cid:c.id})};}));
+  var add=sup?_noteAddBox('tln-note-in','Add a program note for the team...','onclick="addToiletNote()"'):'';
+  return '<div class="card sn-card tl-notes"><h2>'+ic('file-text',20)+' Program notes</h2><p class="tl-sub">'+(sup?'How this toilet program is run. The whole team reads these notes; therapists write what they see in the Remark on each trip.':'Read only. Write what you see in the Remark on each trip.')+'</p>'+add+list+'</div>';
+}
+function addToiletNote(){
+  if(!_tlCanSetup()){toast('Only supervisors can add program notes.');return;}
+  var el=document.getElementById('tln-note-in');var txt=el?el.value.trim():'';if(!txt){toast('Type a note first');return;}
+  var c=_tlClient();if(!c)return;if(!c.toiletNotes)c.toiletNotes=[];
+  c.toiletNotes.push({id:uid(),kind:_workKind(),date:_workDate(),authorId:currentUser.id,authorName:currentUser.name,text:txt});
+  _noteSaved(sbSaveClient(c));_clearFieldDraft('tln-note-in');render();
+}
+
+// ── 3. Schedule (supervisor edits through the set-up pop-up; every change = a new dated entry) ──
+function _tlSchedTxt(e){
+  if(!e)return '';
+  return 'Every '+(+e.interval||0)+' min · day '+esc(e.dayStart||'--:--')+'–'+esc(e.dayEnd||'--:--')+' · check-in '+(e.checkin?'on':'off')+' · after an accident: '+(e.afterAcc==='restart'?'restart':'keep');
+}
+function _tlStLab(s){return {active:'Active',stopped:'Stopped',mastered:'Mastered'}[s||'active']||'Active';}
+function _tlHistRows(c){
+  var L=_tlSchedList(c);
+  return L.map(function(e,i){var nx=L[i+1],until=!nx?'now':(nx.from>e.from?fmtDateShort(_tlAddDays(nx.from,-1)):'same day');
+    return '<tr'+(!nx?' class="tl-cur"':'')+'><td>'+(e.status&&e.status!=='active'?'<b>'+_tlStLab(e.status)+'</b> · ':'')+_tlSchedTxt(e)+'<small>'+esc(_tlFirst(e.by))+'</small></td><td>'+fmtDateShort(e.from)+'</td><td>'+until+'</td></tr>';
+  }).reverse().join('');
+}
+function _tlSchedCard(c){
+  var cur=_tlSchedOn(c,_todayLocal());if(!cur)return '';
+  var sup=_tlCanSetup();
+  return '<div class="card tl-card tl-sched"><div class="tl-sh"><h2>'+ic('clock',20)+' Schedule</h2><span class="tl-sub">set by the supervisor</span></div>'
+    +'<div class="tl-row"><span class="tl-pill">Every '+(+cur.interval||0)+' min</span><span class="tl-sub">since '+fmtDateShort(cur.from)+' · day starts '+esc(cur.dayStart||'--:--')+' · ends '+esc(cur.dayEnd||'--:--')+'</span>'
+    +(sup?'<button type="button" class="btn btn-outline btn-sm no-print" onclick="_tlSchedOpen()">'+ic('pencil',15)+' Change schedule</button>':'')+'</div>'
+    +'<div class="tl-row tl-sub">'+(cur.checkin?'Check-in at half the interval (time + Dry / Wet).':'No check-in.')+' After an accident: '+(cur.afterAcc==='restart'?'<b>restart</b>, the next trip = accident time + interval.':'<b>keep</b> the planned times, the child still goes at the next planned time.')+'</div>'
+    +'<details class="tl-hist"><summary>Schedule history ('+_tlSchedList(c).length+')</summary><table class="tl-ht"><tr><th>Setting</th><th>From</th><th>Until</th></tr>'+_tlHistRows(c)+'</table></details></div>';
+}
+function _tlSchedOpen(){
+  if(!_tlCanSetup())return;
+  if(!requireActiveSession())return;
+  var c=_tlClient();if(!c)return;var L=_tlSchedList(c);
+  var prev=_tlSchedOn(c,_todayLocal())||L[L.length-1]||null;
+  var v=prev||{interval:60,dayStart:'09:00',dayEnd:'15:00',checkin:false,afterAcc:'keep'};
+  var today=_todayLocal(),wd=_workDate();
+  modal('<div style="width:100%;max-width:460px" class="tl-sm-modal"><h3 style="margin-bottom:6px">'+ic('toilet-paper',20)+' Toilet training'+(prev?' schedule':'')+'</h3>'
+    +'<p class="tl-sub" style="margin-bottom:10px">'+(prev?'Every change is saved with its start date, so the history stays visible.':'Saving switches the Toilet tab on for this child. No lesson card is made, so lessons and mastery rules are not touched.')+'</p>'
+    +'<label style="font-size:.82rem">From<input id="tls-from" type="date" max="'+today+'" value="'+(wd>today?today:wd)+'"></label>'
+    +'<label style="font-size:.82rem;margin-top:8px">Interval (minutes)<input id="tls-iv" type="number" min="5" max="480" step="5" value="'+(+v.interval||60)+'"></label>'
+    +'<div style="display:flex;gap:8px;margin-top:8px"><label style="font-size:.82rem;flex:1">Day starts<input id="tls-ds" type="time" value="'+esc(v.dayStart||'09:00')+'"></label><label style="font-size:.82rem;flex:1">Day ends<input id="tls-de" type="time" value="'+esc(v.dayEnd||'15:00')+'"></label></div>'
+    +'<label class="tl-chk"><input id="tls-ck" type="checkbox"'+(v.checkin?' checked':'')+'><span>Check-in at half the interval (time + Dry / Wet). Untick if this program has none.</span></label>'
+    +'<label style="font-size:.82rem;margin-top:8px">After an accident<select id="tls-aa"><option value="keep"'+(v.afterAcc!=='restart'?' selected':'')+'>Keep the planned times: the child still goes at the next planned time</option><option value="restart"'+(v.afterAcc==='restart'?' selected':'')+'>Restart: next trip = accident time + interval</option></select></label>'
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button id="tls-save" class="btn btn-primary" onclick="_tlSchedSave()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
+}
+async function _tlSchedPut(c,e){
+  if(!c.toiletSched||typeof c.toiletSched!=='object'||Array.isArray(c.toiletSched))c.toiletSched={};
+  c.toiletSched[e.id]=e;
+  var ok=false;try{ok=(await sbSaveClient(c))===true;}catch(x){ok=false;}
+  if(!ok&&c.toiletSched)delete c.toiletSched[e.id];   // not saved: the screen stays as it was
+  return ok;
+}
+async function _tlSchedSave(){
+  if(!_tlCanSetup())return;
+  if(!requireActiveSession())return;
+  var c=_tlClient();if(!c)return;var L=_tlSchedList(c);var prev=_tlSchedOn(c,_todayLocal())||L[L.length-1]||null;
+  var g=function(id){var el=document.getElementById(id);return el?el.value:'';};
+  var from=g('tls-from'),iv=Math.round(+g('tls-iv')),ds=_tlTime(g('tls-ds')),de=_tlTime(g('tls-de'));
+  var ck=!!(document.getElementById('tls-ck')||{}).checked,aa=g('tls-aa')==='restart'?'restart':'keep';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||from>_todayLocal()){toast('Choose a From date (today or earlier).','error');return;}
+  if(!(iv>=5&&iv<=480)){toast('The interval must be 5 to 480 minutes.','error');return;}
+  if(!ds||!de||_tlMin(ds)>=_tlMin(de)){toast('The day start must be before the day end.','error');return;}
+  if(prev&&prev.from===from&&+prev.interval===iv&&prev.dayStart===ds&&prev.dayEnd===de&&!!prev.checkin===ck&&prev.afterAcc===aa){closeModal();return;} // nothing changed
+  var e=_tlSchedNew(prev,{from:from,interval:iv,dayStart:ds,dayEnd:de,checkin:ck,afterAcc:aa,status:prev?(prev.status||'active'):'active'});
+  var b=document.getElementById('tls-save');if(b)b.disabled=true;
+  if(await _tlSchedPut(c,e)){closeModal();toast(prev?'Schedule saved ✓':'Toilet training is on ✓ The Toilet tab is now on this child.');render();return;}
+  if(b)b.disabled=false;
+  toast('⚠ Could not save the schedule. Nothing was changed. Please check your connection and try again.','error',6000);
+}
+// Active / Stopped / Mastered (each = a new dated entry with the same settings; nothing else is touched or removed)
+function _tlStatusAsk(st){
+  if(!_tlCanSetup())return;
+  if(!requireActiveSession())return;
+  var c=_tlClient();if(!c)return;var L=_tlSchedList(c);var prev=_tlSchedOn(c,_todayLocal())||L[L.length-1]||null;if(!prev)return;
+  if((prev.status||'active')===st)return;
+  var txt={active:'The Toilet tab shows again for everyone, with all trips, notes and the reinforcer list as they were.',
+    stopped:'The Toilet tab disappears for everyone. Trips, Program notes, the toilet reinforcer list and the schedule history stay saved; Start again brings it all back.',
+    mastered:'Marked Mastered today. The Toilet tab disappears; all toilet data stays saved until the routine 1:1 archive.'}[st];
+  _tlAsk({active:'Start toilet training again?',stopped:'Stop toilet training?',mastered:'Mark toilet training Mastered?'}[st],txt,{active:'Start again',stopped:'Stop',mastered:'Mark Mastered'}[st],function(){_tlStatusSet(st);});
+}
+async function _tlStatusSet(st){
+  if(!_tlCanSetup())return;
+  var c=_tlClient();if(!c)return;var L=_tlSchedList(c);var prev=_tlSchedOn(c,_todayLocal())||L[L.length-1]||null;if(!prev)return;
+  var ch={status:st,from:_workDate()>_todayLocal()?_todayLocal():_workDate()};
+  if(st==='mastered'){ch.masteredDate=_workDate();ch.masteredKind=_workKind();}
+  var e=_tlSchedNew(prev,ch);
+  if(await _tlSchedPut(c,e)){closeModal();toast({active:'Toilet training is on again ✓',stopped:'Toilet training stopped ✓ Everything stays saved.',mastered:'Toilet training marked Mastered ✓'}[st]);render();return;}
+  toast('⚠ Could not save. Nothing was changed. Please check your connection and try again.','error',6000);
+}
+// a small "are you sure?" pop-up (the function to run is kept in memory, never in the page)
+function _tlAsk(title,text,btn,fn,danger){
+  _tlAskFn=fn;
+  modal('<div style="width:100%;max-width:440px"><h3 style="margin-bottom:8px">'+esc(title)+'</h3><p style="font-size:.86rem;color:var(--muted);margin-bottom:14px">'+esc(text)+'</p><div style="display:flex;gap:8px"><button class="btn '+(danger?'btn-danger':'btn-primary')+'" onclick="_tlAskGo()">'+esc(btn)+'</button><button class="btn btn-outline" onclick="_tlAskFn=null;closeModal()">Cancel</button></div></div>');
+}
+function _tlAskGo(){var f=_tlAskFn;_tlAskFn=null;closeModal();if(typeof f==='function')f();}
+
+// ── Program Edit: "Toilet training" button (before it is set up) and the row (after) ──
+function _tlPeBtn(){
+  var c=_tlClient();if(!c||!_tlIsSup()||_tlSchedList(c).length)return '';
+  return '<button class="btn btn-outline btn-sm no-print" onclick="_tlSchedOpen()">'+ic('toilet-paper',15)+' Toilet training</button>';
+}
+function _tlPeRow(){
+  var c=_tlClient();if(!c)return '';var L=_tlSchedList(c);if(!L.length)return '';
+  var cur=_tlSchedOn(c,_todayLocal())||L[L.length-1],st=cur.status||'active';
+  var key={active:'active',stopped:'hold',mastered:'maint'}[st]||'active',lab=_tlStLab(st),icn={active:'player-play',stopped:'pause',mastered:'circle-check'}[st]||'player-play';
+  var ctl=_tlIsSup()
+    ?'<button type="button" class="lc-pill lc-p-'+key+' no-print" onclick="_tlPeSheet(\'status\')" title="Change status" aria-label="Status: '+lab+'. Tap to change">'+ic(icn,15)+'<span>'+lab+'</span>'+ic('chevron-down',14)+'</button><span class="print-only badge badge-gray">'+lab+'</span>'
+      +'<button type="button" class="btn btn-outline btn-sm lc-edit no-print" onclick="_tlSchedOpen()">'+ic('pencil',15)+' Edit</button><button type="button" class="btn btn-outline btn-sm lc-more no-print" onclick="_tlPeSheet(\'more\')" title="More" aria-label="More">'+ic('dots',18)+'</button>'
+    :'<span class="badge badge-gray">'+lab+'</span>';
+  return '<div class="lesson-card tl-pe"><div class="tl-pe-s">'+ic('toilet-paper',20)+'<div class="tl-pe-t"><h3>Toilet training</h3><small>'+_tlSchedTxt(cur)+(st==='mastered'&&cur.masteredDate?' · mastered '+fmtDateShort(cur.masteredDate):'')+'</small></div><span class="lc-ctl">'+ctl+'</span></div></div>';
+}
+function _tlPeSheet(kind){
+  if(!_tlIsSup())return;var c=_tlClient();if(!c)return;var L=_tlSchedList(c);if(!L.length)return;
+  var cur=(_tlSchedOn(c,_todayLocal())||L[L.length-1]).status||'active';
+  var host=document.getElementById('lc-sheet');if(!host){host=document.createElement('div');host.id='lc-sheet';document.body.appendChild(host);}
+  var st=function(k,icn,lab,sub){var on=cur===k;return _lcRow(icn,lab,sub,on?'':"_lcClose();_tlStatusAsk('"+k+"')",on?'cur':'');};
+  var body,sl;
+  if(kind==='status'){sl='Change status';
+    body=st('active','player-play',cur==='active'?'Active':'Start again','The Toilet tab shows for the team')+st('stopped','pause','Stopped','The tab disappears; everything stays saved')+st('mastered','circle-check','Mastered','Stamped today; the tab disappears; data stays until the 1:1 archive');}
+  else{sl='More';
+    body=(cur==='active'?_lcRow('arrow-right','Open the Toilet tab','Trips, notes and schedule',"_lcClose();setTab('toilet')"):'')+_lcRow('clock','Schedule history','Every change with its start date',"_lcClose();_tlHistShow()");}
+  host.className='unlock-exempt on';
+  host.innerHTML='<div class="pk-bk" onclick="_lcClose()"></div><div class="pk-pan" role="dialog" aria-label="Toilet training"><div class="pk-pt"><span>Toilet training</span><button type="button" class="pk-x" onclick="_lcClose()" aria-label="Close">'+ic('x',18)+'</button></div><div class="pk-sl">'+sl+'</div>'+body+'</div>';
+}
+function _tlHistShow(){var c=_tlClient();if(!c)return;modal('<div style="width:100%;max-width:560px"><h3 style="margin-bottom:10px">Toilet training · schedule history</h3><div style="max-height:60vh;overflow:auto"><table class="tl-ht"><tr><th>Setting</th><th>From</th><th>Until</th></tr>'+_tlHistRows(c)+'</table></div><div style="margin-top:12px"><button class="btn btn-outline" onclick="closeModal()">Close</button></div></div>');}
+
+// ── 4. The day card (per DAY, not per session: every session that day shares the list) ──
+function _tlDayCard(c){
+  var cid=c.id,today=_todayLocal(),wd=_workDate(),live=_tlLiveOk();
+  var date=_tlDayOf[cid]||(wd>today?today:wd);if(date>today)date=today;
+  var day=_tlDay(cid,date),sch=_tlSchedOn(c,date)||_tlSchedOn(c,today)||{};
+  var isWork=date===wd,staff=_tlStaff()&&!isViewOnly(),sup=_tlIsSup();
+  var h='<div class="card tl-card tl-day"><div class="tl-dh"><h2>'+ic('toilet-paper',20)+' '+(date===today?'Today':'Day')+' · '+_tlDayLab(date)+'</h2>'
+    +'<span class="tl-nav"><input type="date" class="unlock-exempt" aria-label="Show another day" max="'+today+'" value="'+date+'" onchange="_tlDayGo(this.value)">'
+    +'<button type="button" class="tl-fc unlock-exempt" onclick="_tlRefresh()" title="Load the latest trips for this day">'+ic('refresh',14)+' Refresh</button>'
+    +'<button type="button" class="tl-fc unlock-exempt" onclick="_tlAllOpen(true)">Open all</button><button type="button" class="tl-fc unlock-exempt" onclick="_tlAllOpen(false)">Close all</button></span></div>';
+  // Next trip due (only on the session / today date)
+  if(isWork){
+    var nx=_tlNext(day,sch),open=null;day.forEach(function(t){if(t.kind!=='accident'&&!t.actual&&!t.result)open=t;});
+    var due=(open&&open.planned)||nx.planned||'--:--',why;
+    if(open&&open.planned)why='planned time of the open trip';
+    else why=nx.from==='start'?'day start':(nx.from==='accident'?'accident '+nx.base+' (restart)':'last actual '+nx.base)+(nx.from!=='start'&&sch.interval?' + '+sch.interval+' min':'');
+    if(sch.afterAcc!=='restart'&&day.some(function(t){return t.kind==='accident';}))why+=' · an accident does not move the plan';
+    if(nx.checkinDue&&!open)why+=' · check-in due '+nx.checkinDue;
+    if(nx.late&&!open)why+=' · after the day end ('+esc(sch.dayEnd||'')+')';
+    h+='<div class="tl-due"><div><small>Next trip due</small><div class="tl-t">'+esc(due)+'</div><small>'+esc(why)+'</small></div><div class="tl-dueb">'
+      +(live?'<button type="button" class="btn btn-primary tl-big" onclick="_tlAddLive(\'trip\')">'+ic('plus',16)+' New trip</button><button type="button" class="btn tl-big tl-accb" onclick="_tlAddLive(\'accident\')">'+ic('plus',16)+' Accident</button>':'')
+      +(staff?'<button type="button" class="btn btn-outline tl-big unlock-exempt" onclick="_tlAfterOpen()">'+ic('clock',16)+' Add after session</button>':'')+'</div></div>';
+    if(staff&&!live)h+='<div class="tl-hint">'+(sup?'Therapists record trips live during their session (a supervisor can too, when running the session as therapist). You can add or fix entries with <b>Add after session</b>.':'No running 1:1 session, so <b>New trip</b> and <b>Accident</b> are off. Use <b>Add after session</b>: it needs no running session (today or up to 2 days back).')+'</div>';
+  }else if(staff){
+    h+='<div class="tl-due tl-due-past"><small>An earlier day: Next trip due is not shown.</small><div class="tl-dueb"><button type="button" class="btn btn-outline tl-big unlock-exempt" onclick="_tlAfterOpen()">'+ic('clock',16)+' Add after session</button></div></div>';
+  }
+  // unsaved entries (this day and other days)
+  var dirty=_tlList(cid).filter(_tlDirty);
+  if(dirty.length){
+    var other={};dirty.forEach(function(t){if(t.date!==date)other[t.date]=1;});
+    h+='<div class="tl-uw">'+ic('alert-triangle',16)+'<span><b>'+dirty.length+' entr'+(dirty.length===1?'y':'ies')+' not saved yet.</b> Press Save on each card marked "not saved".'
+      +(Object.keys(other).length?' Also on: '+Object.keys(other).sort().map(function(d){return '<button type="button" class="tl-fc unlock-exempt" onclick="_tlDayGo(\''+d+'\')">'+fmtDateShort(d)+'</button>';}).join(' '):'')+'</span></div>';
+  }
+  // summary chips
+  var s=_tlSum(day);
+  h+='<div class="tl-sum"><span class="tl-c-S">S '+s.S+'</span><span class="tl-c-P">P '+s.P+'</span><span class="tl-c-Non">Non '+s.Non+'</span><span class="tl-c-A">A '+s.A+'</span>'
+    +'<span class="tl-c-x">Success (S+P) '+(s.success==null?'-':s.success+'%')+' of '+s.trips+' trip'+(s.trips===1?'':'s')+(s.indep==null?'':' · independent (S) '+s.indep+'%')+'</span></div>';
+  // cards
+  var no=0;
+  h+=day.length?day.map(function(t){if(t.kind!=='accident')no++;return _tlCardHtml(c,t,no,sch);}).join(''):'<p class="tl-empty">No trips on this day yet.</p>';
+  h+='<div class="tl-cheat"><span><b>S</b> success (no prompt)</span><span><b>P</b> success with prompt</span><span><b>Non</b> not successful (sat, no void)</span><span><b>A</b> accident</span><span class="tl-sub">Success = S + P. An accident is its own entry and never replaces a planned trip.</span></div>';
+  return h+'</div>';
+}
+function _tlDayGo(d){var today=_todayLocal();if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d||'')))return;if(d>today)d=today;_tlDayOf[selectedClientId]=d;render();}
+function _tlRefresh(){
+  var cid=selectedClientId,c=_tlClient(cid);if(!c)return;var today=_todayLocal(),wd=_workDate();var d=_tlDayOf[cid]||(wd>today?today:wd);
+  _tlLoadDay(cid,d).then(function(ok){toast(ok?'Up to date ✓':'⚠ Could not refresh. Your entries on this screen are kept. Try again in a moment.',ok?'info':'error',ok?2000:5000);if(selectedTab==='toilet')render();});
+}
+function _tlAllOpen(v){var cid=selectedClientId,today=_todayLocal(),wd=_workDate();var d=_tlDayOf[cid]||(wd>today?today:wd);_tlDay(cid,d).forEach(function(t){_tlOpen[t.id]=v;});render();}
+
+// one trip / accident card (folds; open = still waiting for its result, or not saved)
+function _tlCardHtml(c,t,no,sch){
+  var ed=_tlCanEdit(t),acc=t.kind==='accident',isNew=_tlIsNew(t),dirty=_tlDirty(t),busy=!!_tlBusy[t.id];
+  var open=(t.id in _tlOpen)?_tlOpen[t.id]:(isNew||dirty||(acc?!t.accident:!(t.actual||t.result)));
+  var showCk=!acc&&(!!(sch&&sch.checkin)||!!t.checkin||!!t.checkinResult);
+  var nowOk=ed&&_tlLiveOk()&&t.date===_workDate();
+  var I="'"+t.id+"'";
+  var after=t.entryMode==='after'?'<span class="tl-tg">after session</span>':'';
+  var rm=t.remark?'<span class="tl-rm">'+esc(t.remark)+'</span>':'';
+  var uns='<span class="tl-uns">'+ic('alert-triangle',13)+' not saved</span>';
+  var sum=acc
+    ?'<span class="tl-no">Accident</span><span class="tl-rb tl-c-A">A</span><span class="tl-sm">'+esc(t.accident||'--:--')+(t.txName?' · '+esc(_tlFirst(t.txName)):'')+'</span>'+after+uns+rm
+    :'<span class="tl-no">Trip '+no+'</span><span class="tl-sm">planned '+esc(t.planned||'--:--')+(t.actual?' · actual '+esc(t.actual):'')+'</span>'+(t.result?'<span class="tl-rb tl-c-'+esc(t.result)+'">'+esc(t.result)+'</span>':'<span class="tl-rb tl-c-o">open</span>')+(t.checkinResult?'<span class="tl-sm">'+(t.checkinResult==='wet'?'wet':'dry')+' at check-in</span>':'')+after+uns+rm;
+  var meta='<div class="tl-hd">'
+    +(acc?'<span class="tl-sub">Extra entry: the planned trips are not changed.</span>':'<span class="tl-sub">Planned '+((ed&&_tlIsSup())?'<input type="time" class="tl-pl" value="'+esc(t.planned||'')+'" onchange="_tlSet('+I+',\'planned\',this.value,1)" title="A supervisor can move this planned time">':'<b>'+esc(t.planned||'--:--')+'</b>')+'</span>'+(t.plannedMovedBy?'<span class="tl-tg">moved by '+esc(_tlFirst(t.plannedMovedBy))+'</span>':''))
+    +(t.txName?'<span class="tl-sub">· '+esc(_tlFirst(t.txName))+'</span>':'')
+    +(t.entryMode==='after'?'<span class="tl-tg">added after session'+(t.createdAt?' · '+esc(_tlStamp(t.createdAt)):'')+'</span>':'')
+    +(t.editedAt?'<span class="tl-sub">(edited'+(t.editedBy?' by '+esc(_tlFirst(t.editedBy)):'')+')</span>':'')+'</div>';
+  var fld=function(lab,f,v,now){return '<div class="tl-f"><label>'+lab+'</label><div class="tl-in"><input type="time" value="'+esc(v||'')+'" onchange="_tlSet('+I+',\''+f+'\',this.value)">'+(now?'<button type="button" class="tl-now" onclick="_tlSet('+I+',\''+f+'\',_tlNowHM(),1)">Now</button>':'')+'</div></div>';};
+  var txt=function(lab,f,v,cls){return '<div class="tl-f '+(cls||'')+'"><label>'+lab+'</label><input type="text" maxlength="500" value="'+esc(v||'')+'" oninput="_tlSet('+I+',\''+f+'\',this.value)"></div>';};
+  var ro=function(lab,v,cls){return '<div class="tl-f '+(cls||'')+'"><label>'+lab+'</label><div class="tl-v">'+(v?esc(v):'<span class="tl-sub">-</span>')+'</div></div>';};
+  var body;
+  if(ed){
+    if(acc)body=fld('Accident time','accident',t.accident,nowOk)+'<div class="tl-f"><label>Result</label><button type="button" class="tl-res tl-c-A" disabled>A</button></div>'+txt('What happened before (antecedent)','antecedent',t.antecedent,'tl-w2')+txt('Remark','remark',t.remark,'tl-w2');
+    else body=(showCk?fld('Check-in','checkin',t.checkin,nowOk)+'<div class="tl-f"><label>Check-in result</label><div class="tl-dw"><button type="button" class="'+(t.checkinResult==='dry'?'on dry':'')+'" onclick="_tlCk('+I+',\'dry\')">Dry</button><button type="button" class="'+(t.checkinResult==='wet'?'on wet':'')+'" onclick="_tlCk('+I+',\'wet\')">Wet</button></div></div>':'')
+      +fld('Actual (at toilet)','actual',t.actual,nowOk)+'<div class="tl-f"><label>Result</label><button type="button" class="tl-res'+(t.result?' tl-c-'+esc(t.result):'')+'" onclick="_tlPkOpen('+I+')">'+(t.result?esc(t.result):'Choose')+'</button></div>'+txt('Remark','remark',t.remark,'tl-full');
+    var act='<div class="tl-act">'+(_tlDupOk[t.id]?'<span class="tl-warn">Another entry that day has the same time. Check it is not the same one typed twice.</span>':'')
+      +'<button type="button" class="btn btn-primary btn-sm" '+(busy?'disabled':'')+' onclick="_tlSave('+I+')">'+(busy?'Saving…':(_tlDupOk[t.id]?'Save anyway':'Save'))+'</button>'
+      +((isNew||dirty)&&!busy?'<button type="button" class="btn btn-outline btn-sm" onclick="_tlDiscard('+I+')">'+(isNew?'Discard':'Undo changes')+'</button>':'')
+      +(_tlCanDel(t)&&!busy?'<button type="button" class="btn btn-outline btn-sm tl-del" onclick="_tlDel('+I+')">'+ic('trash',14)+' Delete</button>':'')+'</div>';
+    body='<div class="tl-grid">'+body+'</div>'+act;
+  }else{
+    if(acc)body=ro('Accident time',t.accident)+ro('What happened before',t.antecedent,'tl-w2')+ro('Remark',t.remark,'tl-full');
+    else body=(showCk?ro('Check-in',t.checkin)+ro('Check-in result',t.checkinResult==='wet'?'Wet':t.checkinResult==='dry'?'Dry':''):'')+ro('Actual (at toilet)',t.actual)+ro('Result',t.result)+ro('Remark',t.remark,'tl-full');
+    body='<div class="tl-grid">'+body+'</div>';
+  }
+  return '<details class="tl-trip'+(acc?' tl-acc':'')+(dirty?' tl-dirty':'')+(ed?' tl-free':'')+'" data-tl="'+t.id+'"'+(open?' open':'')+' ontoggle="_tlOpen[this.dataset.tl]=this.open"><summary>'+sum+'</summary>'+meta+body+'</details>';
+}
+
+// ── changing an entry on screen (memory + the copy on this device; the database only on Save) ──
+function _tlSet(id,f,v,redraw){
+  var t=_tlFind(id);if(!t||!_tlCanEdit(t))return;
+  if(['planned','checkin','actual','accident'].indexOf(f)>=0){
+    var raw=String(v==null?'':v).trim();v=_tlTime(raw);
+    if(raw&&!v){toast('Type the time as HH:MM (for example 10:40).','error');render();return;}
+    if(f==='planned'){if(!_tlIsSup()||t.kind==='accident')return;if(v===t.planned)return;t.plannedMovedBy=currentUser.name;}
+    delete _tlDupOk[id];
+  }else if(f==='remark'||f==='antecedent'){v=String(v||'').slice(0,500);if(f==='antecedent'&&t.kind!=='accident')return;}
+  else return;
+  t[f]=v;_tlDraftSave(t.clientId);_tlMark(id);
+  if(redraw)render();
+}
+function _tlCk(id,v){
+  var t=_tlFind(id);if(!t||!_tlCanEdit(t)||t.kind==='accident')return;
+  var nv=t.checkinResult===v?'':v;
+  if(nv==='wet'&&!_tlTime(t.checkin)){
+    if(_tlLiveOk()&&t.date===_workDate())t.checkin=_tlNowHM();
+    else{toast('Type the check-in time first.','error');return;}
+  }
+  t.checkinResult=nv;
+  var L=_tlRows[t.clientId]||(_tlRows[t.clientId]=[]);
+  if(nv==='wet'&&!_tlWet[id]){
+    // Wet at check-in = an accident entry at the check-in time (its own card, saved with its own Save)
+    var a=_tlNew(t.clientId,t.date,'accident',t.entryMode);a.accident=t.checkin;a.remark='Wet at check-in';
+    L.push(a);_tlWet[id]=a.id;_tlOpen[a.id]=true;
+    toast('Wet at check-in: an accident entry was added. Check it and press Save on it too.','info',5000);
+  }else if(nv!=='wet'&&_tlWet[id]){
+    var aid=_tlWet[id],ac=L.find(function(x){return x.id===aid;});
+    if(ac&&_tlIsNew(ac)&&ac.remark==='Wet at check-in'){_tlRows[t.clientId]=L.filter(function(x){return x.id!==aid;});}
+    delete _tlWet[id];
+  }
+  _tlDraftSave(t.clientId);render();
+}
+function _tlPkOpen(id){
+  var t=_tlFind(id);if(!t||!_tlCanEdit(t)||t.kind==='accident')return;_tlPkId=id;
+  var host=document.getElementById('pk-sheet');if(!host){host=document.createElement('div');host.id='pk-sheet';document.body.appendChild(host);}
+  var chip=function(v,cls){return '<button type="button" class="pk-chip '+cls+'" onclick="_tlPick(\''+v+'\')">'+v+'</button>';};
+  host.className='unlock-exempt on';
+  host.innerHTML='<div class="pk-bk" onclick="_tlPkClose()"></div><div class="pk-pan" role="dialog" aria-label="Result"><div class="pk-pt"><span>Toilet trip result</span><button type="button" class="pk-x" onclick="_tlPkClose()" aria-label="Close">'+ic('x',18)+'</button></div><div class="pk-sl">Result</div><div class="pk-sg c3">'+chip('S','bC')+chip('P','bP')+chip('Non','bNR')+'</div><button type="button" class="pk-chip clr" onclick="_tlPick(\'\')">Clear</button><div class="tl-pkk"><b>S</b> success (no prompt) · <b>P</b> success with prompt · <b>Non</b> sat, no void</div></div>';
+}
+function _tlPkClose(){var host=document.getElementById('pk-sheet');if(host){host.className='unlock-exempt';host.innerHTML='';}_tlPkId=null;}
+function _tlPick(v){var id=_tlPkId;_tlPkClose();var t=_tlFind(id);if(!t||!_tlCanEdit(t))return;if(v&&_TL_RES.indexOf(v)<0)return;t.result=v;_tlDraftSave(t.clientId);render();}
+
+// ── Live: + New trip / + Accident (needs the running 1:1 session; dated with the session date) ──
+function _tlAddLive(kind){
+  var c=_tlClient();if(!c)return;var date=_workDate();
+  if(!_tlCanRecord('live',date)){toast('⚠ Start a 1:1 session first to record live. To type trips from your sheet, use Add after session.','error',5000);return;}
+  var t=_tlNew(c.id,date,kind,'live');
+  if(t.kind!=='accident')t.planned=_tlNext(_tlDay(c.id,date),_tlSchedOn(c,date)||{}).planned||'';
+  (_tlRows[c.id]||(_tlRows[c.id]=[])).push(t);
+  _tlDayOf[c.id]=date;_tlOpen[t.id]=true;_tlDraftSave(c.id);render();
+}
+
+// ── Save ONE entry (true only when the database confirmed) ──
+async function _tlSave(id){
+  var t=_tlFind(id);if(!t||_tlBusy[id])return;
+  if(!_tlCanEdit(t)){toast("You can't change this entry.",'error');return;}
+  var cid=t.clientId,isNew=_tlIsNew(t),acc=t.kind==='accident',bad=function(m){toast(m,'error',5000);};
+  if(isNew&&!_tlCanRecord(t.entryMode,t.date)){
+    // a live entry whose session has ended is kept as "added after session" when that date is still allowed
+    if(t.entryMode==='live'&&_tlCanRecord('after',t.date)){t.entryMode='after';toast('The session has ended, so this entry is saved as "added after session".','info',4000);}
+    else return bad(t.entryMode==='live'?'⚠ This live entry needs a running 1:1 session.':'⚠ This date is outside what you can add (therapists: today or up to 2 days back).');
+  }
+  if(acc){if(!_tlTime(t.accident))return bad('Type the accident time (HH:MM).');}
+  else{
+    if(!_tlTime(t.actual)&&!_tlTime(t.checkin))return bad('Type the actual time at the toilet'+((t.checkin||t.checkinResult)?'':' (or the check-in time)')+'.');
+    if(t.result&&!_tlTime(t.actual))return bad('A result needs the actual time at the toilet.');
+    if(_tlTime(t.actual)&&!t.result)return bad('Choose the result: S, P or Non.');
+    if(t.checkinResult&&!_tlTime(t.checkin))return bad('Dry / Wet needs the check-in time.');
+  }
+  var d=_tlDup(_tlDay(cid,t.date),t);
+  if(d&&!_tlDupOk[id]){_tlDupOk[id]=true;_tlOpen[id]=true;render();return bad('This day already has an entry at '+(acc?t.accident:t.actual)+'. Check it is not the same one typed twice, then press Save anyway.');}
+  if(!isNew){t.editedBy=currentUser.name;t.editedAt=new Date().toISOString();}
+  t.setting='therapy';
+  _tlBusy[id]=true;render();
+  var ok=false;try{ok=await sbSaveTrip(t);}catch(e){ok=false;}
+  _tlBusy[id]=false;_tlDraftSave(cid);
+  if(!ok){toast('⚠ Could not save this entry. It is still here, marked "not saved". Check your connection and press Save again.','error',7000);if(selectedTab==='toilet')render();return;}
+  delete _tlDupOk[id];if(!acc&&t.result)_tlOpen[id]=false;else if(acc)_tlOpen[id]=false;
+  toast(isNew?(acc?'Accident saved ✓':'Trip saved ✓'):'Change saved ✓');
+  if(selectedTab==='toilet')render();
+  _tlLoadDay(cid,t.date).then(function(r){if(r&&selectedTab==='toilet'&&selectedClientId===cid)render();});
+}
+function _tlDiscard(id){
+  var t=_tlFind(id);if(!t)return;var isNew=_tlIsNew(t);
+  _tlAsk(isNew?'Discard this entry?':'Undo the changes?',isNew?'It was never saved, so it is removed from this screen.':'The entry goes back to how it was last saved.',isNew?'Discard':'Undo changes',function(){
+    var cid=t.clientId,L=_tlRows[cid]||[];
+    if(_tlIsNew(t))_tlRows[cid]=L.filter(function(x){return x.id!==id;});
+    else{var b=_recBaseline[_tlBaseKey(t)];try{var r=rowToToilet(JSON.parse(b));_tlRows[cid]=L.map(function(x){return x.id===id?r:x;});}catch(e){}}
+    Object.keys(_tlWet).forEach(function(k){if(k===id||_tlWet[k]===id)delete _tlWet[k];});
+    delete _tlDupOk[id];_tlDraftSave(cid);render();
+  });
+}
+function _tlDel(id){
+  var t=_tlFind(id);if(!t||!_tlCanDel(t))return;
+  var what=t.kind==='accident'?'accident at '+(t.accident||'--:--'):'trip, actual '+(t.actual||'--:--')+(t.result?', result '+t.result:'');
+  _tlAsk('Delete this entry?',fmtDateShort(t.date)+': '+what+'. This cannot be undone.','Delete',async function(){
+    if(!_tlCanDel(t))return;
+    var ok=false;try{ok=await _tlDelete(t);}catch(e){ok=false;}
+    if(!ok){toast('⚠ Could not delete. Nothing was changed. Please check your connection and try again.','error',6000);return;}
+    _tlDraftSave(t.clientId);toast('Entry deleted ✓');render();
+  },true);
+}
+
+// ── After session: type the times from the sheet (no running session needed). One panel, outside the page ──
+function _tlAfterOpen(){
+  var c=_tlClient();if(!c||!_tlStaff()||isViewOnly())return;
+  var today=_todayLocal(),wd=_workDate();var d=_tlDayOf[c.id]||(wd>today?today:wd);if(!_tlCanRecord('after',d))d=today;
+  _tlAF={cid:c.id,date:d,kind:'trip',planned:'',plT:false,checkin:'',ck:'',actual:'',result:'',antecedent:'',remark:'',dup:false,busy:false};
+  _tlAFPlan();_tlAFDraw();
+}
+function _tlAFSch(){var c=_tlClient(_tlAF&&_tlAF.cid);return c?(_tlSchedOn(c,_tlAF.date)||_tlSchedOn(c,_todayLocal())||{}):{};}
+function _tlAFPlan(){var a=_tlAF;if(!a||a.plT||a.kind!=='trip')return;a.planned=_tlPlanFor(_tlDay(a.cid,a.date),_tlAFSch(),a.actual,null)||'';}
+function _tlAFClose(){var h=document.getElementById('tl-sheet');if(h){h.className='';h.innerHTML='';}_tlAF=null;}
+function _tlAFDraw(){
+  var a=_tlAF;if(!a)return;
+  var host=document.getElementById('tl-sheet');if(!host){host=document.createElement('div');host.id='tl-sheet';document.body.appendChild(host);}
+  var today=_todayLocal(),supAny=_tlIsSup()&&!_coverSupLimited(),acc=a.kind==='accident',ck=!acc&&!!_tlAFSch().checkin;
+  var dctl=supAny?'<input type="date" max="'+today+'" value="'+a.date+'" onchange="_tlAFSet(\'date\',this.value,1)">'
+    :'<select onchange="_tlAFSet(\'date\',this.value,1)">'+[0,1,2].map(function(n){var d=_tlAddDays(today,-n);return '<option value="'+d+'"'+(a.date===d?' selected':'')+'>'+_tlDayLab(d)+(n===0?' (today)':n===1?' (yesterday)':' (2 days back)')+'</option>';}).join('')+'</select>';
+  var tm=function(lab,k){return '<div class="tl-f"><label>'+lab+'</label><input type="time" id="tlaf-'+k+'" value="'+esc(a[k]||'')+'" onchange="_tlAFSet(\''+k+'\',this.value)"></div>';};
+  var seg=function(k,opts){return '<div class="tl-seg">'+opts.map(function(o){return '<button type="button" class="'+o[2]+(a[k]===o[0]?' on':'')+'" onclick="_tlAFSet(\''+k+'\',\''+o[0]+'\',1)">'+o[1]+'</button>';}).join('')+'</div>';};
+  var h='<div class="pk-bk" onclick="_tlAFClose()"></div><div class="pk-pan tl-afp" role="dialog" aria-label="Add after session"><div class="pk-pt"><span>Add after session</span><button type="button" class="pk-x" onclick="_tlAFClose()" aria-label="Close">'+ic('x',18)+'</button></div>'
+    +'<p class="tl-sub" style="margin-bottom:10px">'+(supAny?'Supervisor: any past date.':'Today or up to 2 days back.')+' No running session needed. Type the times from your sheet. The entry is tagged "added after session" with who typed it and when.</p>'
+    +'<div class="tl-g2"><div class="tl-f"><label>Date</label>'+dctl+'</div><div class="tl-f"><label>What</label>'+seg('kind',[['trip','Trip',''],['accident','Accident','A']])+'</div>';
+  if(!acc){
+    h+=tm('Planned','planned')+(ck?tm('Check-in','checkin'):'<div></div>');
+    if(ck)h+='<div class="tl-f tl-full"><label>Check-in result</label>'+seg('ck',[['dry','Dry','dry'],['wet','Wet','wet']])+'</div>';
+    h+=tm('Actual (at toilet)','actual')+'<div class="tl-f"><label>Result</label>'+seg('result',[['S','S','S'],['P','P','P'],['Non','Non','Non']])+'</div>';
+  }else{
+    h+=tm('Accident time','actual')+'<div class="tl-f"><label>Result</label><div class="tl-seg"><button type="button" class="A on" disabled>A</button></div></div>'
+      +'<div class="tl-f tl-full"><label>What happened before (antecedent)</label><input type="text" maxlength="500" value="'+esc(a.antecedent)+'" oninput="_tlAF&&(_tlAF.antecedent=this.value)"></div>';
+  }
+  h+='<div class="tl-f tl-full"><label>Remark</label><input type="text" maxlength="500" value="'+esc(a.remark)+'" oninput="_tlAF&&(_tlAF.remark=this.value)"></div></div>';
+  if(!acc)h+='<p class="tl-sub" style="margin-top:6px">Planned is filled from the previous trip that day + the interval (or the day start). Change it if your sheet says different.'+(ck&&a.ck==='wet'?' Wet at check-in also adds an accident entry at the check-in time.':'')+'</p>';
+  if(a.dup)h+='<div class="tl-warn tl-wb">This day already has an entry at '+esc(a.actual)+'. Check it is not the same one typed twice, or press Save anyway.</div>';
+  h+='<div class="tl-act"><button type="button" class="btn btn-outline" onclick="_tlAFClose()">Cancel</button><button type="button" class="btn btn-primary" '+(a.busy?'disabled':'')+' onclick="_tlAFSave()">'+(a.busy?'Saving…':(a.dup?'Save anyway':'Save'))+'</button></div></div>';
+  host.className='unlock-exempt on';host.innerHTML=h;
+}
+function _tlAFSet(k,v,redraw){
+  var a=_tlAF;if(!a)return;
+  if(k==='date'){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v||'')))return;if(!_tlCanRecord('after',v)){toast('⚠ That date is outside what you can add.','error');_tlAFDraw();return;}a.date=v;}
+  else if(k==='kind'){a.kind=v==='accident'?'accident':'trip';if(a.kind==='accident'){a.result='';a.ck='';}}
+  else if(k==='planned'||k==='checkin'||k==='actual'){var raw=String(v||'').trim();v=_tlTime(raw);if(raw&&!v){toast('Type the time as HH:MM (for example 10:40).','error');}a[k]=v;if(k==='planned')a.plT=!!v;}
+  else if(k==='ck'){a.ck=a.ck===v?'':v;}
+  else if(k==='result'){if(_TL_RES.indexOf(v)<0)return;a.result=a.result===v?'':v;}
+  else return;
+  a.dup=false;
+  if(k!=='planned'){var before=a.planned;_tlAFPlan();if(!redraw&&before!==a.planned){var el=document.getElementById('tlaf-planned');if(el)el.value=a.planned;}}
+  if(redraw)_tlAFDraw();
+}
+async function _tlAFSave(){
+  var a=_tlAF;if(!a||a.busy)return;var c=_tlClient(a.cid);if(!c)return;
+  var acc=a.kind==='accident',bad=function(m){toast(m,'error',5000);};
+  if(!_tlCanRecord('after',a.date))return bad('⚠ That date is outside what you can add (therapists: today or up to 2 days back, never a future date).');
+  if(!_tlTime(a.actual))return bad(acc?'Type the accident time (HH:MM).':'Type the actual time at the toilet (HH:MM).');
+  if(!acc&&!a.result)return bad('Choose the result: S, P or Non.');
+  if(!acc&&a.ck&&!_tlTime(a.checkin))return bad('Dry / Wet needs the check-in time.');
+  if(!a.dup&&_tlDup(_tlDay(a.cid,a.date),{id:'',kind:acc?'accident':'trip',actual:a.actual,accident:a.actual})){a.dup=true;_tlAFDraw();return;}
+  var t=_tlNew(a.cid,a.date,acc?'accident':'trip','after');
+  if(acc){t.accident=a.actual;t.antecedent=String(a.antecedent||'').slice(0,500);}
+  else{t.planned=a.planned||_tlPlanFor(_tlDay(a.cid,a.date),_tlAFSch(),a.actual,null)||'';t.actual=a.actual;t.result=a.result;if(_tlAFSch().checkin){t.checkin=a.checkin;t.checkinResult=a.ck;}}
+  t.remark=String(a.remark||'').slice(0,500);
+  var wet=null;if(!acc&&t.checkinResult==='wet'&&t.checkin){wet=_tlNew(a.cid,a.date,'accident','after');wet.accident=t.checkin;wet.remark='Wet at check-in';}
+  a.busy=true;_tlAFDraw();
+  var ok=false;try{ok=await sbSaveTrip(t);}catch(e){ok=false;}
+  var L=_tlRows[a.cid]||(_tlRows[a.cid]=[]);
+  _tlDayOf[a.cid]=a.date;
+  if(!ok){
+    // nothing lost: the entry goes into that day's list as "not saved" (with a copy on this device); press Save on it
+    if(!L.some(function(x){return x.id===t.id;}))L.push(t);_tlOpen[t.id]=true;
+    if(wet){L.push(wet);_tlOpen[wet.id]=true;}
+    _tlDraftSave(a.cid);_tlAFClose();
+    toast('⚠ Could not save. Nothing is lost: the entry is in the list for '+fmtDateShort(t.date)+', marked "not saved". Press Save on it when the connection is back.','error',8000);
+    render();return;
+  }
+  var msg='Saved to '+fmtDateShort(t.date)+' ✓ (added after session)';
+  if(wet){var ok2=false;try{ok2=await sbSaveTrip(wet);}catch(e){ok2=false;}
+    if(!ok2){L.push(wet);_tlOpen[wet.id]=true;_tlDraftSave(a.cid);msg='Trip saved ✓ but the Wet-at-check-in accident is not saved yet: press Save on it.';}}
+  _tlAFClose();toast(msg,msg.indexOf('not saved')<0?'info':'error',6000);render();
+  _tlLoadDay(a.cid,t.date).then(function(r){if(r&&selectedTab==='toilet')render();});
+}
+try{document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(_tlPkId)_tlPkClose();else if(_tlAF)_tlAFClose();}});}catch(e){}
