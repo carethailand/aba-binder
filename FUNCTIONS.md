@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-18-FF: Toilet tab screen (js/94), shared Reinforcer card (js/92); Updated for v2026-12-17-FE: toilet tab data (js/94, new file); Updated for v2026-12-17-FD: one running session, no other child; Updated for v2026-12-17-FC: session draft guards; Updated for v2026-12-17-FA: Add BIP start choice; Updated for v2026-12-17-EZ: Sup Notes by day; Updated for v2026-12-17-EY: same-day Baseline / Intervention split; Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-18-FG: Toilet tab summary + Remark log (js/94); Updated for v2026-12-18-FF: Toilet tab screen (js/94), shared Reinforcer card (js/92); Updated for v2026-12-17-FE: toilet tab data (js/94, new file); Updated for v2026-12-17-FD: one running session, no other child; Updated for v2026-12-17-FC: session draft guards; Updated for v2026-12-17-FA: Add BIP start choice; Updated for v2026-12-17-EZ: Sup Notes by day; Updated for v2026-12-17-EY: same-day Baseline / Intervention split; Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -627,6 +627,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_tlAllOpen` | js/94-toilet.js |
 | `_tlAsk` | js/94-toilet.js |
 | `_tlAskGo` | js/94-toilet.js |
+| `_tlBandOf` | js/94-toilet.js |
 | `_tlBaseKey` | js/94-toilet.js |
 | `_tlCanDel` | js/94-toilet.js |
 | `_tlCanEdit` | js/94-toilet.js |
@@ -660,6 +661,9 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_tlLiveOk` | js/94-toilet.js |
 | `_tlLoad` | js/94-toilet.js |
 | `_tlLoadDay` | js/94-toilet.js |
+| `_tlLogCard` | js/94-toilet.js |
+| `_tlLogRows` | js/94-toilet.js |
+| `_tlLogSet` | js/94-toilet.js |
 | `_tlMark` | js/94-toilet.js |
 | `_tlMe` | js/94-toilet.js |
 | `_tlMin` | js/94-toilet.js |
@@ -675,9 +679,11 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_tlPkOpen` | js/94-toilet.js |
 | `_tlPlanFor` | js/94-toilet.js |
 | `_tlRefresh` | js/94-toilet.js |
+| `_tlReloadAll` | js/94-toilet.js |
 | `_tlReset` | js/94-toilet.js |
 | `_tlRetry` | js/94-toilet.js |
 | `_tlSave` | js/94-toilet.js |
+| `_tlSavedList` | js/94-toilet.js |
 | `_tlSchedCard` | js/94-toilet.js |
 | `_tlSchedList` | js/94-toilet.js |
 | `_tlSchedNew` | js/94-toilet.js |
@@ -698,6 +704,11 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_tlSum` | js/94-toilet.js |
 | `_tlTabOn` | js/94-toilet.js |
 | `_tlTime` | js/94-toilet.js |
+| `_tlWeekCard` | js/94-toilet.js |
+| `_tlWeekData` | js/94-toilet.js |
+| `_tlWeekRefresh` | js/94-toilet.js |
+| `_tlWinDays` | js/94-toilet.js |
+| `_tlWkDay` | js/94-toilet.js |
 | `_todayLocal` | js/05-housekeeping.js |
 | `_trCol` | js/81-pick-sheet.js |
 | `_trLab` | js/81-pick-sheet.js |

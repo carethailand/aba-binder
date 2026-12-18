@@ -282,7 +282,7 @@ function renderToiletTab(){
     return top+'<div class="card tl-card"><p class="tl-wait">Loading toilet trips…</p></div>';
   }
   if(st.err)return top+'<div class="card tl-card"><div class="tl-err">'+ic('alert-triangle',18)+'<span><b>Toilet trips could not be loaded.</b> Nothing is lost. Check the connection and press Retry. Every other tab works as normal.</span></div><button type="button" class="btn btn-outline btn-sm unlock-exempt" onclick="_tlRetry()">'+ic('refresh',15)+' Retry</button></div>';
-  return top+_tlDayCard(c);
+  return top+_tlDayCard(c)+_tlWeekCard(c)+_tlLogCard(c);
 }
 function _tlRetry(){var cid=selectedClientId;_tlLoad(cid,true).then(function(ok){if(ok)_tlDraftRestore(cid);else toast('⚠ Still could not load the toilet trips. Please try again later.','error',5000);render();});render();}
 
@@ -690,5 +690,95 @@ async function _tlAFSave(){
     if(!ok2){L.push(wet);_tlOpen[wet.id]=true;_tlDraftSave(a.cid);msg='Trip saved ✓ but the Wet-at-check-in accident is not saved yet: press Save on it.';}}
   _tlAFClose();toast(msg,msg.indexOf('not saved')<0?'info':'error',6000);render();
   _tlLoadDay(a.cid,t.date).then(function(r){if(r&&selectedTab==='toilet')render();});
+}
+
+// ── v-FG: Toilet tab, part 3 = SUMMARY + REMARK LOG (screen only: it READS the saved trips, writes nothing) ──
+// The last 7 days = today and the 6 days before (Thailand date, _todayLocal()). Only SAVED entries are counted
+// (an entry with an unsaved change on this device is left out until it is saved). Success = S + P of the trips with a
+// result; independent = S only; an accident is counted apart. Trips come from _tlRows (the whole child is loaded
+// when the tab opens), so no new database read is needed; Refresh re-reads the whole child (_tlLoad force).
+var _tlLogF='all';   // Remark log filter: 'all' | 'A' (screen only)
+function _tlWinDays(today){var o=[];for(var i=6;i>=0;i--)o.push(_tlAddDays(today,-i));return o;}
+// Time-of-day bands by the clock time of the trip (actual) or the accident: morning before 11:00, lunch 11:00-13:59, afternoon from 14:00.
+var _TL_BANDS=[{k:'morning',lab:'Morning',sub:'before 11:00'},{k:'lunch',lab:'Lunch',sub:'11:00 to 13:59'},{k:'afternoon',lab:'Afternoon',sub:'from 14:00'}];
+function _tlBandOf(min){return min==null?'':(min<660?'morning':(min<840?'lunch':'afternoon'));}
+// list = saved entries of ONE child. Returns {days:[{date,S,P,Non,A,trips,success,indep}], bands:{k:{S,P,Non,A,trips,success}}, acc, trips, noTime}
+function _tlWeekData(list,today){
+  var days=_tlWinDays(today),by={},bands={},out={days:[],bands:bands,acc:0,trips:0,noTime:0};
+  days.forEach(function(d){by[d]=[];});
+  _TL_BANDS.forEach(function(b){bands[b.k]=[];});
+  (list||[]).forEach(function(t){
+    if(!by[t.date])return;
+    by[t.date].push(t);
+    var m=_tlMin(t.kind==='accident'?t.accident:t.actual),b=_tlBandOf(m);
+    if(b)bands[b].push(t);
+    else if(t.kind==='accident'||t.result==='S'||t.result==='P'||t.result==='Non')out.noTime++;
+  });
+  days.forEach(function(d){var s=_tlSum(by[d]);s.date=d;out.days.push(s);out.acc+=s.A;out.trips+=s.trips;});
+  _TL_BANDS.forEach(function(b){bands[b.k]=_tlSum(bands[b.k]);});
+  return out;
+}
+// the remark rows: every saved entry of the last 7 days with a remark, newest first. filter 'A' = accidents only.
+function _tlLogRows(list,today,filter){
+  var win={};_tlWinDays(today).forEach(function(d){win[d]=1;});
+  var rows=(list||[]).filter(function(t){return win[t.date]&&String(t.remark||'').trim();});
+  rows.sort(function(a,b){
+    var ka=_tlFromMin(_tlMin(a.kind==='accident'?a.accident:(a.actual||a.checkin))||0),kb=_tlFromMin(_tlMin(b.kind==='accident'?b.accident:(b.actual||b.checkin))||0);
+    return String(b.date).localeCompare(String(a.date))||kb.localeCompare(ka)||String(b.createdAt||'').localeCompare(String(a.createdAt||''))||String(b.id).localeCompare(String(a.id));
+  });
+  return filter==='A'?rows.filter(function(t){return t.kind==='accident';}):rows;
+}
+function _tlSavedList(cid){return _tlList(cid).filter(function(t){return !_tlDirty(t);});}
+function _tlWkDay(d,today){var x=new Date(d+'T00:00:00');return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]+'<br>'+d.slice(8)+'.'+d.slice(5,7);}
+function _tlWeekCard(c){
+  var cid=c.id,today=_todayLocal(),all=_tlList(cid),saved=_tlSavedList(cid),W=_tlWeekData(saved,today),unsaved=all.length-saved.length;
+  var bars=W.days.map(function(x){
+    var has=x.success!=null,hS=has?x.success:0,hI=has&&x.success>0?Math.round(x.indep/x.success*100):0;
+    var tip=has?('Success (S+P) '+x.success+'% of '+x.trips+' trip'+(x.trips===1?'':'s')+', independent (S) '+x.indep+'%'+(x.A?', accidents '+x.A:'')):(x.A?'No trips with a result, accidents '+x.A:'No trips');
+    return '<div class="tl-bc'+(x.date===today?' tl-bc-now':'')+'" title="'+esc(tip)+'"><div class="tl-bv">'+(has?x.success+'%':'-')+'</div>'
+      +'<div class="tl-bt"><div class="tl-bs'+(has?'':' tl-bs0')+'" style="height:'+hS+'%"><div class="tl-bi" style="height:'+hI+'%"></div></div></div>'
+      +'<div class="tl-bl">'+_tlWkDay(x.date,today)+'</div>'
+      +'<div class="tl-bn">'+(x.trips?x.trips+' trip'+(x.trips===1?'':'s'):'&nbsp;')+'</div><div class="tl-bn tl-bna">'+(x.A?x.A+' acc.':'&nbsp;')+'</div></div>';
+  }).join('');
+  var bd=_TL_BANDS.map(function(b){var s=W.bands[b.k];
+    return '<div class="tl-bd"><b>'+b.lab+'</b><small>'+b.sub+'</small><span class="tl-bdv">'+(s.success==null?'-':s.success+'%')+'</span><small>'+(s.trips?s.trips+' trip'+(s.trips===1?'':'s'):'no trips')+(s.A?' · '+s.A+' accident'+(s.A===1?'':'s'):'')+'</small></div>';}).join('');
+  return '<div class="card tl-card tl-wk"><div class="tl-dh"><h2>'+ic('chart-line',20)+' Last 7 days</h2><span class="tl-nav"><button type="button" class="tl-fc unlock-exempt" onclick="_tlWeekRefresh()" title="Load the latest trips for this child">'+ic('refresh',14)+' Refresh</button></span></div>'
+    +'<div class="tl-sub" style="margin-bottom:6px">Success % (S + P) per day. The darker part is independent (S only). "-" = no trips with a result that day.</div>'
+    +'<div class="tl-bars">'+bars+'</div>'
+    +'<div class="tl-sum" style="margin-top:10px"><span class="tl-c-A">Accidents this week: '+W.acc+'</span><span class="tl-c-x">'+W.trips+' trip'+(W.trips===1?'':'s')+' with a result</span></div>'
+    +'<div class="tl-sh" style="margin:6px 0 4px"><b>By time of day</b><span class="tl-sub">success % (S + P), all 7 days together</span></div>'
+    +'<div class="tl-bds">'+bd+'</div>'
+    +(W.noTime?'<div class="tl-sub" style="margin-top:6px">'+W.noTime+' entr'+(W.noTime===1?'y has':'ies have')+' no clock time, so it is not in a time-of-day box.</div>':'')
+    +(unsaved?'<div class="tl-sub" style="margin-top:6px">'+unsaved+' entr'+(unsaved===1?'y is':'ies are')+' not saved yet and not counted here.</div>':'')
+    +'</div>';
+}
+// Re-read ALL trips of this child. Unlike _tlLoad(force) a failed read here changes nothing on screen (the tab is not
+// swapped for the Retry card, unsaved entries stay); it only tells the person.
+async function _tlReloadAll(cid){
+  if(!cid)return false;
+  try{
+    var rows=await _sbFetchAll('toilet_trips','select=*&client_id=eq.'+encodeURIComponent(cid)+'&order=trip_date.asc,id.asc');
+    if(rows===null)return false;
+    _tlAdopt(cid,rows,null);return true;
+  }catch(e){return false;}
+}
+function _tlWeekRefresh(){
+  var cid=selectedClientId;if(!cid)return;
+  _tlReloadAll(cid).then(function(ok){toast(ok?'Up to date ✓':'⚠ Could not refresh. What is on this screen is kept. Try again in a moment.',ok?'info':'error',ok?2000:5000);if(selectedTab==='toilet'&&selectedClientId===cid)render();});
+}
+function _tlLogSet(f){_tlLogF=(f==='A')?'A':'all';render();}
+function _tlLogCard(c){
+  var cid=c.id,today=_todayLocal(),saved=_tlSavedList(cid),rows=_tlLogRows(saved,today,'all'),nA=rows.filter(function(t){return t.kind==='accident';}).length;
+  var shown=_tlLogF==='A'?rows.filter(function(t){return t.kind==='accident';}):rows;
+  var chips='<div class="tl-chips unlock-exempt"><button type="button" class="tl-fc'+(_tlLogF==='all'?' on':'')+'" onclick="_tlLogSet(\'all\')">All '+rows.length+'</button><button type="button" class="tl-fc'+(_tlLogF==='A'?' on':'')+'" onclick="_tlLogSet(\'A\')">Accidents '+nA+'</button></div>';
+  var list=shown.length?shown.map(function(t){
+    var acc=t.kind==='accident',tm=acc?t.accident:(t.actual||t.checkin),res=acc?'A':t.result;
+    return '<div class="tl-lg"><div class="tl-lw"><b>'+esc(fmtDateShort(t.date))+'</b>'+esc(tm||'--:--')+(t.txName?' · '+esc(_tlFirst(t.txName)):'')+'</div>'
+      +'<span class="tl-rb '+(res?'tl-c-'+esc(res):'tl-c-o')+'">'+(res?esc(res):'open')+'</span>'
+      +'<div class="tl-lt">'+esc(t.remark)+(acc&&t.antecedent?'<small>Before: '+esc(t.antecedent)+'</small>':'')+(t.entryMode==='after'?' <span class="tl-tg">after session</span>':'')+'</div></div>';
+  }).join(''):'<p class="tl-empty">'+(_tlLogF==='A'?'No accident remarks in the last 7 days.':'No remarks in the last 7 days.')+'</p>';
+  return '<div class="card tl-card tl-lgc"><div class="tl-dh"><h2>'+ic('message',20)+' Remark log · last 7 days</h2></div>'
+    +'<div class="tl-sub" style="margin-bottom:8px">Every remark written on a trip or an accident, newest first. Older remarks stay in the day list (use the date box on the day card).</div>'
+    +chips+'<div class="tl-lgb">'+list+'</div></div>';
 }
 try{document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(_tlPkId)_tlPkClose();else if(_tlAF)_tlAFClose();}});}catch(e){}
