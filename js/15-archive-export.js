@@ -98,6 +98,15 @@ async function _arcCollect(cid,fromVal,toVal,scope){
     sessions:inS.filter(mineS),sessOther:inS.filter(function(x){return !mineS(x);}).length,dbSess:r[3].length,behaviors:r[4].map(rowToBehavior).filter(inR).filter(mine),abc:r[5].map(rowToABC).filter(inR).filter(mine),toilet:tl};
 }
 
+// v-FM: the Toilet success graph in the offline viewer uses the SAME code as the binder (_svgChart and the _tlGraph... functions of js/94),
+// copied into the page as text, so the graph looks and counts the same everywhere. The viewer has no breaks list of its own for it
+// (_arcBrk is filled by the viewer). If any piece is missing the viewer simply shows no graph (the Day by day table is always there).
+function _arcChartJs(){
+  try{
+    const fns=[esc,_mmmD,_brkTxt,_brkApply,_svgChart,_tlAddDays,_tlSum,_tlSchedList,_tlGraphLab,_tlPhaseMarks,_tlGraphCols,_tlGraphHtml];
+    return 'var _arcBrk=[];function _brkList(){return _arcBrk;}function ic(){return "";}\n'+fns.map(function(f){return f.toString();}).join('\n')+'\n';
+  }catch(e){return '';}
+}
 // v-DC: the archive file = the complete record (as data) + a read-only viewer that shows every tab, offline.
 function buildOfflineArchiveHTML(D){
   const json=JSON.stringify(D).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
@@ -105,7 +114,7 @@ function buildOfflineArchiveHTML(D){
   return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title></head><body>'
     +'<div id="arc-root"><p style="font-family:sans-serif;padding:20px">Opening the archive… If nothing appears, open this file in Safari or Chrome.</p></div>'
     +'<script type="application/json" id="arc-data">'+json+'<\/script>'
-    +'<script>'+_arcViewer.toString()+'\ntry{_arcViewer(JSON.parse(document.getElementById("arc-data").textContent));}catch(e){document.getElementById("arc-root").innerHTML="<p style=\\"font-family:sans-serif;color:#b23a2a;padding:20px\\">This archive could not be shown ("+String(e&&e.message||e).replace(/</g,"&lt;")+"). The complete record is still saved inside this file.</p>";}<\/script>'
+    +'<script>'+_arcChartJs()+_arcViewer.toString()+'\ntry{_arcViewer(JSON.parse(document.getElementById("arc-data").textContent));}catch(e){document.getElementById("arc-root").innerHTML="<p style=\\"font-family:sans-serif;color:#b23a2a;padding:20px\\">This archive could not be shown ("+String(e&&e.message||e).replace(/</g,"&lt;")+"). The complete record is still saved inside this file.</p>";}<\/script>'
     +'</body></html>';
 }
 
@@ -730,6 +739,13 @@ function _arcViewer(D){
     var km=function(t){var x=String(t.kind==='accident'?t.accident:t.actual||t.checkin||'');return x||'99:99';};
     tr.sort(function(a,b){return String(a.date).localeCompare(String(b.date))||km(a).localeCompare(km(b))||String(a.createdAt||'').localeCompare(String(b.createdAt||''));});
     var h='<p class="muted">Toilet training. Trips and accidents are shown for the archive period; the schedule history, Program notes and reinforcer list are the whole record.</p>';
+    // v-FM: success graph with schedule-change lines (the binder's own graph code, see _arcChartJs): the archive period, at most the last 12 weeks
+    try{if(typeof _tlGraphHtml==='function'&&tr.length){
+      var gTo=(D.toDate&&String(D.toDate)<'9999')?String(D.toDate).slice(0,10):String(tr[tr.length-1].date),gFrom=String(D.fromDate||'').slice(0,10);
+      var gDays=gFrom?Math.round((new Date(gTo+'T00:00:00')-new Date(gFrom+'T00:00:00'))/864e5)+1:28;if(!(gDays>=7))gDays=28;if(gDays>84)gDays=84;
+      _arcBrk=breaks.slice();
+      h+=box('Success graph',_tlGraphHtml(tr,C,gTo,{days:gDays,maxPts:100}),'S + P of trips with a result, with the independent part (S only)');
+    }}catch(x){}
     var ST={active:'Active',stopped:'Stopped',mastered:'Mastered'};
     h+=box('Schedule history',table(['From','Status','Every (min)','First trip','Check-in','After an accident','Set by'],sch.map(function(e){return [E(FD(e.from)),E(ST[e.status||'active']||e.status),E(e.interval),E(e.dayStart),e.checkin?'On':'Off',E(e.afterAcc==='restart'?'Restart':'Keep planned times'),E(e.by||'')];}))||none('No schedule saved.'));
     h+=box('Toilet reinforcers',table(['Reinforcer','Type','Note'],trf.map(function(r){return typeof r==='string'?[E(r),'','']:[E(r.name),E(r.type||''),E(r.note||'')];}))||none('None listed.'));

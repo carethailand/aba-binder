@@ -15,7 +15,7 @@ function _brkApply(points){
     if(idx<1)return;
     var hasBefore=false;for(var j=0;j<idx;j++){if(out[j]&&!out[j].brk){hasBefore=true;break;}}
     if(!hasBefore)return;
-    if(out[idx-1]&&out[idx-1].brk){out[idx-1]=Object.assign({},out[idx-1],{label:_brkTxt(b)});return;}
+    if(out[idx-1]&&out[idx-1].brk&&!out[idx-1].ph){out[idx-1]=Object.assign({},out[idx-1],{label:_brkTxt(b)});return;}
     out.splice(idx,0,{brk:true,label:_brkTxt(b)});
   });
   return out;

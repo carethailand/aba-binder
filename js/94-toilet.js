@@ -282,7 +282,7 @@ function renderToiletTab(){
     return top+'<div class="card tl-card"><p class="tl-wait">Loading toilet trips…</p></div>';
   }
   if(st.err)return top+'<div class="card tl-card"><div class="tl-err">'+ic('alert-triangle',18)+'<span><b>Toilet trips could not be loaded.</b> Nothing is lost. Check the connection and press Retry. Every other tab works as normal.</span></div><button type="button" class="btn btn-outline btn-sm unlock-exempt" onclick="_tlRetry()">'+ic('refresh',15)+' Retry</button></div>';
-  return top+_tlDayCard(c)+_tlWeekCard(c)+_tlLogCard(c);
+  return top+_tlDayCard(c)+_tlWeekCard(c)+_tlGraphCard(c)+_tlLogCard(c);
 }
 function _tlRetry(){var cid=selectedClientId;_tlLoad(cid,true).then(function(ok){if(ok)_tlDraftRestore(cid);else toast('⚠ Still could not load the toilet trips. Please try again later.','error',5000);render();});render();}
 
@@ -702,7 +702,7 @@ function _tlWinDays(today){var o=[];for(var i=6;i>=0;i--)o.push(_tlAddDays(today
 var _TL_BANDS=[{k:'morning',lab:'Morning',sub:'before 11:00'},{k:'lunch',lab:'Lunch',sub:'11:00 to 13:59'},{k:'afternoon',lab:'Afternoon',sub:'from 14:00'}];
 function _tlBandOf(min){return min==null?'':(min<660?'morning':(min<840?'lunch':'afternoon'));}
 // list = saved entries of ONE child. Returns {days:[{date,S,P,Non,A,trips,success,indep}], bands:{k:{S,P,Non,A,trips,success}}, acc, trips, noTime}
-function _tlWeekData(list,today){
+function _tlWeekData(list,today,marks){
   var days=_tlWinDays(today),by={},bands={},out={days:[],bands:bands,acc:0,trips:0,noTime:0};
   days.forEach(function(d){by[d]=[];});
   _TL_BANDS.forEach(function(b){bands[b.k]=[];});
@@ -713,7 +713,8 @@ function _tlWeekData(list,today){
     if(b)bands[b].push(t);
     else if(t.kind==='accident'||t.result==='S'||t.result==='P'||t.result==='Non')out.noTime++;
   });
-  days.forEach(function(d){var s=_tlSum(by[d]);s.date=d;out.days.push(s);out.acc+=s.A;out.trips+=s.trips;});
+  var _pm={};(marks||[]).forEach(function(m){_pm[m.date]=m;});   // v-FM: a day with a schedule change gets ph = the short text (days without one have no ph)
+  days.forEach(function(d){var s=_tlSum(by[d]);s.date=d;if(_pm[d])s.ph=_pm[d].title;out.days.push(s);out.acc+=s.A;out.trips+=s.trips;});
   _TL_BANDS.forEach(function(b){bands[b.k]=_tlSum(bands[b.k]);});
   return out;
 }
@@ -730,11 +731,12 @@ function _tlLogRows(list,today,filter){
 function _tlSavedList(cid){return _tlList(cid).filter(function(t){return !_tlDirty(t);});}
 function _tlWkDay(d,today){var x=new Date(d+'T00:00:00');return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getDay()]+'<br>'+d.slice(8)+'.'+d.slice(5,7);}
 function _tlWeekCard(c){
-  var cid=c.id,today=_todayLocal(),all=_tlList(cid),saved=_tlSavedList(cid),W=_tlWeekData(saved,today),unsaved=all.length-saved.length;
+  var cid=c.id,today=_todayLocal(),all=_tlList(cid),saved=_tlSavedList(cid),W=_tlWeekData(saved,today,_tlPhaseMarks(c)),unsaved=all.length-saved.length;
   var bars=W.days.map(function(x){
     var has=x.success!=null,hS=has?x.success:0,hI=has&&x.success>0?Math.round(x.indep/x.success*100):0;
     var tip=has?('Success (S+P) '+x.success+'% of '+x.trips+' trip'+(x.trips===1?'':'s')+', independent (S) '+x.indep+'%'+(x.A?', accidents '+x.A:'')):(x.A?'No trips with a result, accidents '+x.A:'No trips');
-    return '<div class="tl-bc'+(x.date===today?' tl-bc-now':'')+'" title="'+esc(tip)+'"><div class="tl-bv">'+(has?x.success+'%':'-')+'</div>'
+    if(x.ph)tip+=' · Schedule changed: '+x.ph;
+    return '<div class="tl-bc'+(x.date===today?' tl-bc-now':'')+(x.ph?' tl-bch':'')+'" title="'+esc(tip)+'">'+(x.ph?'<div class="tl-bph"></div>':'')+'<div class="tl-bv">'+(has?x.success+'%':'-')+'</div>'
       +'<div class="tl-bt"><div class="tl-bs'+(has?'':' tl-bs0')+'" style="height:'+hS+'%"><div class="tl-bi" style="height:'+hI+'%"></div></div></div>'
       +'<div class="tl-bl">'+_tlWkDay(x.date,today)+'</div>'
       +'<div class="tl-bn">'+(x.trips?x.trips+' trip'+(x.trips===1?'':'s'):'&nbsp;')+'</div><div class="tl-bn tl-bna">'+(x.A?x.A+' acc.':'&nbsp;')+'</div></div>';
@@ -744,6 +746,7 @@ function _tlWeekCard(c){
   return '<div class="card tl-card tl-wk"><div class="tl-dh"><h2>'+ic('chart-line',20)+' Last 7 days</h2><span class="tl-nav"><button type="button" class="tl-fc unlock-exempt" onclick="_tlWeekRefresh()" title="Load the latest trips for this child">'+ic('refresh',14)+' Refresh</button></span></div>'
     +'<div class="tl-sub" style="margin-bottom:6px">Success % (S + P) per day. The darker part is independent (S only). "-" = no trips with a result that day.</div>'
     +'<div class="tl-bars">'+bars+'</div>'
+    +(W.days.some(function(x){return x.ph;})?'<div class="tl-sub tl-bphl"><b>Green dashed line</b> = the supervisor changed the schedule that day: '+W.days.filter(function(x){return x.ph;}).map(function(x){return esc(_tlDayLab(x.date))+' '+esc(x.ph);}).join(' · ')+'</div>':'')
     +'<div class="tl-sum" style="margin-top:10px"><span class="tl-c-A">Accidents this week: '+W.acc+'</span><span class="tl-c-x">'+W.trips+' trip'+(W.trips===1?'':'s')+' with a result</span></div>'
     +'<div class="tl-sh" style="margin:6px 0 4px"><b>By time of day</b><span class="tl-sub">success % (S + P), all 7 days together</span></div>'
     +'<div class="tl-bds">'+bd+'</div>'
@@ -811,6 +814,7 @@ function _tlReportSec(c,D,KO){
     if(before)h+='<p style="color:#6b7280">Before: '+line(before)+'</p>';
     else h+='<p style="color:#6b7280">Toilet training started.</p>';
   }
+  h+=_tlReportGraph(c,D);   // v-FM
   if(U.notes.length)h+='<div class="lesson-title">Program notes</div><div class="ldet">'+U.notes.map(function(n){return '<div style="margin-bottom:6px">'+_drParas(n.text)+'</div>';}).join('')+'</div>';
   var rf=((c&&c.toiletReinforcers)||[]).filter(Boolean);
   if(rf.length)h+='<div class="lesson-title">Toilet reinforcers</div><ul>'+rf.map(function(r){return typeof r==='string'?'<li>'+esc(r)+'</li>':'<li>'+esc(r.name||'')+(r.type?' ('+esc(r.type)+')':'')+(r.note?' - '+esc(r.note):'')+'</li>';}).join('')+'</ul>';
@@ -833,3 +837,95 @@ function _tlSupChanges(snapT,c){
   return out;
 }
 
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// v-FM: success graph with phase lines (Songg, 19 Dec 2026). READ-ONLY: nothing here saves, merges or writes. The same graph is on the
+// Toilet tab, in the printed Day report toilet section and in the offline archive viewer (its code is copied into that page as text by
+// _arcChartJs in js/15, so everything from _tlAddDays to _tlGraphHtml below must only use functions listed there).
+// One point per DAY = success % (S + P of the trips with a result, same as _tlSum) plus the independent % (S only); a day with no trip
+// with a result has no point. Window = the last 4 weeks, or since toilet training started when that is shorter. A green dashed PHASE
+// LINE on every day the supervisor changed the schedule (every entry of _tlSchedList except the very first one, which is the start,
+// not a change), several changes on one day = one line with a combined label. There is NO automatic moving between schedules:
+// every line is a dated entry the supervisor made through Change schedule / status.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// what changed from schedule entry prev to entry e, as short parts (prev empty = the first entry)
+function _tlGraphLab(prev,e){
+  var p=[],ps=prev?(prev.status||'active'):'active',es=e.status||'active';
+  if(!prev)return ['Started'];
+  if(ps!==es)p.push(es==='stopped'?'Stopped':es==='mastered'?'Mastered':'Started again');
+  if((+prev.interval||0)!==(+e.interval||0))p.push('every '+(+e.interval||0)+' min');
+  if(String(prev.dayStart||'')!==String(e.dayStart||''))p.push(e.dayStart?'first trip '+e.dayStart:'first trip typed daily');
+  if(!!prev.checkin!==!!e.checkin)p.push('check-in '+(e.checkin?'on':'off'));
+  if((prev.afterAcc==='restart')!==(e.afterAcc==='restart'))p.push('after accident: '+(e.afterAcc==='restart'?'restart':'keep'));
+  return p;
+}
+// one mark per day with a schedule change: [{date, parts, title (all parts), label (1 or 2 lines for the graph)}], oldest first
+function _tlPhaseMarks(c){
+  var L=_tlSchedList(c),by={},out=[];
+  L.forEach(function(e,i){
+    if(!i)return;
+    var parts=_tlGraphLab(L[i-1],e);if(!parts.length)parts=['Schedule updated'];
+    var m=by[e.from];if(!m){m=by[e.from]={date:e.from,parts:[]};out.push(m);}
+    parts.forEach(function(x){if(m.parts[m.parts.length-1]!==x)m.parts.push(x);});
+  });
+  out.forEach(function(m){
+    m.title=m.parts.join(', ');
+    m.label=(m.parts.length>2?[m.parts[0],m.parts[1]+' +'+(m.parts.length-2)+' more']:m.parts).join('\n');
+  });
+  return out;
+}
+// trips = SAVED trips of ONE child; end = last day of the window. Returns {cols (for _svgChart: points + phase columns), n (days with a point), start, end}
+function _tlGraphCols(trips,c,end,days){
+  var L=_tlSchedList(c),start=_tlAddDays(end,-((days||28)-1)),lo=L.length?L[0].from:'';
+  (trips||[]).forEach(function(t){if(t&&t.date&&(!lo||t.date<lo))lo=t.date;});
+  if(lo&&lo>start)start=lo;   // training started inside the window: the graph starts there
+  if(start>end)start=end;     // a day before training started: an empty window, never one that runs backwards
+  var by={},ev=[],n=0;
+  (trips||[]).forEach(function(t){if(t&&t.date>=start&&t.date<=end)(by[t.date]=by[t.date]||[]).push(t);});
+  Object.keys(by).sort().forEach(function(d){var s=_tlSum(by[d]);if(s.trips){ev.push({k:1,date:d,p:{date:d,y:s.success,y2:s.indep}});n++;}});
+  _tlPhaseMarks(c).forEach(function(m){if(m.date>=start&&m.date<=end)ev.push({k:0,date:m.date,p:{brk:true,ph:true,label:m.label,title:m.title}});});
+  ev.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.k-b.k;});   // the line comes before that day's point: the change counts from that day
+  return {cols:ev.map(function(x){return x.p;}),n:n,start:start,end:end};
+}
+// the graph + legend + one line of text (inline styles: it is used on the screen, on paper and in the archive file)
+function _tlGraphHtml(trips,c,end,o){
+  o=o||{};var days=o.days||28,G=_tlGraphCols(trips,c,end,days);
+  var f=function(d){var q=String(d||'').split('-');return q.length<3?String(d||''):q[2]+'.'+q[1];};
+  var sub='font-size:.78rem;color:#6b7280;margin:2px 0 0';
+  if(!G.n)return '<p style="'+sub+'">No trips with a result between '+f(G.start)+' and '+f(G.end)+', so there is no graph yet.</p>';
+  var sw=function(col,dash,dot){return '<svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true" style="vertical-align:middle;margin-right:4px"><line x1="1" y1="5" x2="25" y2="5" stroke="'+col+'" stroke-width="2"'+(dash?' stroke-dasharray="5,3"':'')+'/>'+(dot?'<circle cx="13" cy="5" r="3" fill="'+col+'" stroke="white" stroke-width="1"/>':'')+'</svg>';};
+  var ch=_svgChart(G.cols,{min:0,max:100,ticks:[0,50,100],suffix:'%',color:'#1f8ec4',color2:'#1b4f6e',phFit:1,maxPts:o.maxPts||31,scroll:!!o.scroll,readable:!!o.readable});
+  return '<div style="font-size:.78rem;color:#374151;display:flex;flex-wrap:wrap;gap:3px 14px;margin:2px 0 2px"><span>'+sw('#1f8ec4',0,1)+'Success % (S + P)</span><span>'+sw('#1b4f6e',0,1)+'Independent % (S only)</span><span>'+sw('#2f6b2c',1,0)+'Schedule changed</span></div>'
+    +ch+'<p style="'+sub+'">'+f(G.start)+' to '+f(G.end)+' · '+G.n+' day'+(G.n===1?'':'s')+' with a point. A day with no trips with a result has no point. Success = S + P of the trips with a result.</p>';
+}
+// Toilet tab card (after Last 7 days). Only SAVED trips count, like the 7-day card.
+function _tlGraphCard(c){
+  var cid=c.id,all=_tlList(cid),saved=_tlSavedList(cid),unsaved=all.length-saved.length;
+  return '<div class="card tl-card tl-gc"><div class="tl-dh"><h2>'+ic('chart-line',20)+' Success graph · last 4 weeks</h2></div>'
+    +'<div class="tl-sub" style="margin-bottom:6px">One point per day. A green dashed line is a day the supervisor changed the schedule; it says what changed.</div>'
+    +_tlGraphHtml(saved,c,_todayLocal(),{days:28,scroll:true,readable:true})
+    +(unsaved?'<div class="tl-sub" style="margin-top:6px">'+unsaved+' entr'+(unsaved===1?'y is':'ies are')+' not saved yet and not counted here.</div>':'')
+    +'</div>';
+}
+// printed Day report: the same graph ending on the report day. Trips are loaded per child (_tlEnsure runs before printing); if they are
+// not loaded the page says so instead of drawing an empty graph.
+function _tlReportGraph(c,D){
+  var g;
+  try{
+    if(typeof _svgChart!=='function'||!_tlSchedOn(c,D))return '';   // no graph for a day before toilet training started
+    if(!(_tlState[c.id]&&_tlState[c.id].loaded))g='<p style="color:#6b7280">The success graph is not shown: the toilet trips could not be loaded just now. Please check the connection and print again.</p>';
+    else g=_tlGraphHtml(_tlSavedList(c.id),c,D,{days:28,maxPts:31});
+  }catch(e){return '';}
+  return '<div class="lesson-title">Success graph · last 4 weeks</div><div class="ldet">'+g+'</div>';
+}
+// make sure this child's trips are loaded before a report is built (never throws; false = could not load).
+// A FIRST load here also puts back this person's unsaved trip copies from the device (_tlDraftRestore), exactly like the Toilet tab
+// does: otherwise the tab (which only restores when IT loads) would skip them and the next edit would overwrite the device copy.
+async function _tlEnsure(cid){
+  try{
+    if(!cid)return false;
+    var was=!!(_tlState[cid]&&_tlState[cid].loaded),ok=!!(await _tlLoad(cid));
+    if(ok&&!was)_tlDraftRestore(cid);
+    return ok;
+  }catch(e){return false;}
+}

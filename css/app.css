@@ -1172,3 +1172,8 @@ details.tl-trip[open]>summary .tl-rm{display:none;}
 .tl-lw{min-width:92px;font-size:.76rem;color:var(--muted);}.tl-lw b{display:block;color:var(--text);font-size:.84rem;}
 .tl-lt{flex:1;min-width:0;font-size:.86rem;word-break:break-word;}.tl-lt small{display:block;color:var(--muted);font-size:.76rem;}
 @media(max-width:520px){.tl-bds{grid-template-columns:1fr;}.tl-lw{min-width:78px;}}
+/* v-FM Toilet tab: success graph + schedule-change marks on the 7-day bars */
+.tl-bch{position:relative;}
+.tl-bph{position:absolute;left:-4px;top:0;bottom:0;border-left:2px dashed #2f6b2c;pointer-events:none;}
+.tl-bph::before{content:'';position:absolute;left:-5px;top:0;width:8px;height:8px;border-radius:50%;background:#2f6b2c;}
+.tl-bphl{margin-top:8px;color:#2f6b2c;}.tl-bphl b{font-weight:800;}

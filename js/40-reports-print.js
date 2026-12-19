@@ -5,7 +5,8 @@ function _svgChart(points,opts){
   // v-ES (supervisor feedback 16 Dec 2026): a printed graph keeps the newest 15 data points (paper cannot scroll); older points and the
   // break lines among them drop off with them. opts.scroll (screen): every point, drawn wider in a box that opens at the newest end.
   var _dN=points.filter(function(p){return !p.brk;}).length;
-  if(!opts.scroll&&_dN>15){var _c=0,_cut=0;for(var _k=points.length-1;_k>=0;_k--){if(!points[_k].brk&&++_c===15){_cut=_k;break;}}points=points.slice(_cut);}
+  const _mp=opts.maxPts||15; // v-FM: the toilet graph prints up to 4 weeks (maxPts); every other graph keeps 15
+  if(!opts.scroll&&_dN>_mp){var _c=0,_cut=0;for(var _k=points.length-1;_k>=0;_k--){if(!points[_k].brk&&++_c===_mp){_cut=_k;break;}}points=points.slice(_cut);}
   const _f=(opts.scroll&&_dN>15)?_dN/15:1;
   const W=Math.round(680*_f),H=130,pad=36;
   const min=opts.min!=null?opts.min:0,max=(opts.max!=null?opts.max:100);
@@ -18,17 +19,25 @@ function _svgChart(points,opts){
   // A break column ({brk:true,label}) ends the line; the next point starts a new piece (BIP breaks, v-BQ)
   var segs=[],cur=[];points.forEach(function(p,i){if(p.brk){if(cur.length)segs.push(cur);cur=[];}else cur.push((pad+i*xStep).toFixed(1)+','+yS(p.y).toFixed(1));});if(cur.length)segs.push(cur);
   const poly=segs.filter(function(sg){return sg.length>1;}).map(function(sg){return '<polyline points="'+sg.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/>';}).join('');
+  // v-FM: optional second line (opts.color2): the value p.y2 of each point (toilet graph: independent S next to success S + P). Without color2 nothing changes.
+  var poly2='',dots2='';if(opts.color2){var segs2=[],cur2=[];points.forEach(function(p,i){if(p.brk){if(cur2.length)segs2.push(cur2);cur2=[];}else if(p.y2!=null)cur2.push((pad+i*xStep).toFixed(1)+','+yS(p.y2).toFixed(1));else{if(cur2.length)segs2.push(cur2);cur2=[];}});if(cur2.length)segs2.push(cur2);
+    poly2=segs2.filter(function(sg){return sg.length>1;}).map(function(sg){return '<polyline points="'+sg.join(' ')+'" fill="none" stroke="'+opts.color2+'" stroke-width="2" stroke-linejoin="round"/>';}).join('');
+    dots2=points.map(function(p,i){if(p.brk||p.y2==null)return '';return '<circle cx="'+(pad+i*xStep).toFixed(1)+'" cy="'+yS(p.y2).toFixed(1)+'" r="2.5" fill="'+opts.color2+'" stroke="white" stroke-width="1.5"/>';}).join('');}
   const brks=points.map(function(p,i){if(!p.brk)return '';var x=(pad+i*xStep).toFixed(1);
+    if(p.ph&&(opts.phFit||String(p.label||'').indexOf('\n')>=0)){ // v-FM: phase label on one or two lines (\n); phFit keeps it inside the graph at the left / right edge; p.title = full text on hover
+      var _ln=String(p.label||'Plan implemented').split('\n').slice(0,2),_xv=+x,_an='middle',_dx=0;
+      if(opts.phFit){if(_xv<pad+52){_an='start';_dx=3;}else if(_xv>W-pad-52){_an='end';_dx=-3;}}
+      return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#2f6b2c" stroke-width="1.8" stroke-dasharray="6,4"/>'+_ln.map(function(t,q){return '<text x="'+(_xv+_dx).toFixed(1)+'" y="'+(pad-12-(_ln.length-1-q)*9)+'" text-anchor="'+_an+'" font-size="9" font-weight="700" fill="#2f6b2c">'+(q===0&&p.title?'<title>'+esc(p.title)+'</title>':'')+esc(t)+'</text>';}).join('');}
     if(p.ph)return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#2f6b2c" stroke-width="1.8" stroke-dasharray="6,4"/><text x="'+x+'" y="'+(pad-12)+'" text-anchor="middle" font-size="9" font-weight="700" fill="#2f6b2c">'+esc(p.label||'Plan implemented')+'</text>'; // v-EX
     return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#9aa3ad" stroke-width="1.5" stroke-dasharray="2,3"/><text x="'+x+'" y="'+(pad-12)+'" text-anchor="middle" font-size="9" fill="#6b7280">\u27CB '+esc(p.label||'break')+'</text>';}).join('');
   const dots=points.map(function(p,i){if(p.brk)return '';return '<circle cx="'+(pad+i*xStep).toFixed(1)+'" cy="'+yS(p.y).toFixed(1)+'" r="3" fill="'+(p.color||color)+'" stroke="white" stroke-width="1.5"/>';}).join('');
-  const stp=Math.max(1,Math.ceil(n/(9*_f)));
+  const stp=(opts.readable&&xStep>=30)?1:Math.max(1,Math.ceil(n/(9*_f))); // v-FM: readable graph = a date under every point when there is room
   const labels=points.map(function(p,i){if(p.brk)return '';if(n<=6||i===0||i===n-1||i%stp===0){return '<text x="'+(pad+i*xStep).toFixed(1)+'" y="'+(H-9)+'" text-anchor="middle" font-size="9" fill="#6b7280">'+esc(_mmmD(p.date))+'</text>';}return'';}).join('');
-  const _svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:auto;display:block;margin:6px 0"><rect width="'+W+'" height="'+H+'" fill="#f9fafb" rx="4"/>'+grid+mastery+brks+poly+dots+labels+'</svg>';
-  if(_f===1)return _svg;
+  const _svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:auto;display:block;margin:6px 0"><rect width="'+W+'" height="'+H+'" fill="#f9fafb" rx="4"/>'+grid+mastery+brks+poly+poly2+dots+dots2+labels+'</svg>';
+  if(_f===1&&!opts.readable)return _svg;   // v-FM: opts.readable (Toilet tab on a phone) = never smaller than its own size, the box scrolls sideways (newest end first)
   // the left axis numbers stay in view while the graph scrolls (same scale: viewBox width pad = pad/680 of the box)
-  const _yax='<svg class="chw-yax" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+pad+' '+H+'" preserveAspectRatio="none" style="width:'+(Math.round(pad/680*10000)/100)+'%;height:auto;display:block;margin:6px 0" aria-hidden="true"><rect width="'+pad+'" height="'+H+'" fill="#f9fafb"/>'+ticks.map(function(v){var y=yS(v).toFixed(1);var lab=opts.tickLabel?opts.tickLabel(v):(v+suffix);return '<text x="'+(pad-4)+'" y="'+y+'" text-anchor="end" dominant-baseline="middle" font-size="9" fill="#94a0ae">'+lab+'</text>';}).join('')+'</svg>';
-  return '<div class="chw-box"><div class="chw-scroll"><div class="chw-in" style="width:'+(Math.round(_f*1000)/10)+'%">'+_svg+'</div></div>'+_yax+'</div><div class="chw-hint no-print">'+ic('chevron-left',12)+' Newest 15 of '+_dN+' shown, scroll back for older</div>';
+  const _yax='<svg class="chw-yax" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+pad+' '+H+'" preserveAspectRatio="none" style="width:'+(opts.readable?'max('+pad+'px,'+(Math.round(pad/680*10000)/100)+'%)':(Math.round(pad/680*10000)/100)+'%')+';height:auto;display:block;margin:6px 0" aria-hidden="true"><rect width="'+pad+'" height="'+(opts.readable?H-pad+8:H)+'" fill="#f9fafb"/>'+ticks.map(function(v){var y=yS(v).toFixed(1);var lab=opts.tickLabel?opts.tickLabel(v):(v+suffix);return '<text x="'+(pad-4)+'" y="'+y+'" text-anchor="end" dominant-baseline="middle" font-size="9" fill="#94a0ae">'+lab+'</text>';}).join('')+'</svg>';
+  return '<div class="chw-box"><div class="chw-scroll"><div class="chw-in" style="width:'+(Math.round(_f*1000)/10)+'%'+(opts.readable?';min-width:'+W+'px':'')+'">'+_svg+'</div></div>'+_yax+'</div><div class="chw-hint no-print">'+ic('chevron-left',12)+(opts.readable?' On a small screen slide sideways, the newest days are at the right':' Newest 15 of '+_dN+' shown, scroll back for older')+'</div>';
 }
 function _printHtml(html,pdfName){
   let _pf=document.getElementById('_print_frame');if(_pf)_pf.remove();
@@ -226,7 +235,7 @@ function openReportBuilder(){
    +'<div id="rb-ss-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-ss"> Include School Shadow data &amp; graphs <span style="font-size:.72rem;color:#94a0ae">(that day + 4 weeks, with dashboard)</span></label></div>'
    +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-maint"> Include maintenance probes &amp; stimuli checklist <span style="font-size:.72rem;color:#94a0ae">(last 3 probes; stimuli that day)</span></label></div>'
    +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-reinf"> Add reinforcer list <span style="font-size:.72rem;color:#94a0ae">(whole list)</span></label></div>'
-   +((typeof _tlPrintHas==='function'&&_tlPrintHas(c))?'<div id="rb-tl-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-tl" data-auto="1" onchange="this.dataset.auto=0"'+(_tlPrintAuto(c,today,'overlap')?' checked':'')+'> Include toilet training <span style="font-size:.72rem;color:#94a0ae">(schedule, that day\u2019s changes and Program notes, toilet reinforcers; ticked by itself when changed that day)</span></label></div>':'')
+   +((typeof _tlPrintHas==='function'&&_tlPrintHas(c))?'<div id="rb-tl-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-tl" data-auto="1" onchange="this.dataset.auto=0"'+(_tlPrintAuto(c,today,'overlap')?' checked':'')+'> Include toilet training <span style="font-size:.72rem;color:#94a0ae">(schedule, that day\u2019s changes and Program notes, toilet reinforcers, 4-week success graph; ticked by itself when changed that day)</span></label></div>':'')
    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="buildAndPrintReport()">Preview / Print</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>'
    +'</div>');
   // In a visit: preselect its type (Clinic / Overlap / School) so the report shows that visit's updates
@@ -561,6 +570,7 @@ async function buildAndPrintReport(){
   const gc=function(id){const e=document.getElementById(id);return e?e.checked:false;};
   const opts={date:gv('rb-date')||_todayLocal(),time:gv('rb-time'),tx:gv('rb-tx'),type:gv('rb-type')||'overlap',withData:gc('rb-lgraph'),updData:gc('rb-lupd'),ssData:gv('rb-type')!=='school'&&gc('rb-ss'),maint:gc('rb-maint'),reinf:gc('rb-reinf'),toilet:gv('rb-type')!=='school'&&gc('rb-tl')};
   if(opts.withData||opts.updData){toast('Getting the latest sessions…');await _drFetchNewSessions(selectedClientId);}
+  if(opts.toilet&&typeof _tlEnsure==='function')await _tlEnsure(selectedClientId);   // v-FM: the toilet success graph needs this child's trips
   const r=_dayReportHtml(opts);
   if(!r)return;
   closeModal();
