@@ -58,6 +58,7 @@ function snapshotClient(){
     clientNotes:c.notes||[],
     reinforcers:c.reinforcers||[],
     school:_ssSnap(c),
+    toilet:(typeof _tlSnap==='function')?_tlSnap(c):null,   // v-FL
     lessons:lessons.map(l=>({
       id:l.id,name:l.name,phase:l.phase,supNotes:l.supNotes||[],
       sds:l.sds.map(sd=>({id:sd.id,notes:JSON.parse(JSON.stringify(sd.notes||[])),targets:sd.targets.map(t=>({
@@ -172,6 +173,8 @@ async function finishSupervision(){
   // ── School Shadow (v-CD): notes, subject notes, recommendations, target notes, target changes ──
   // Only when the visit's snapshot has a school part (a visit started on an older version is skipped, not miscounted).
   try{if(snap&&snap.school){const _sc=_ssSupChanges(snap.school,now.school,c);if(_sc.length)changes.push({section:'School Shadow',items:_sc});}}catch(e){console.warn('school changes skipped',e);}
+  // ── Toilet training (v-FL): schedule / status entries, Program notes and the toilet reinforcer list changed in this visit ──
+  try{if(snap&&snap.toilet&&!_isSchoolSup&&typeof _tlSupChanges==='function'){const _tc=_tlSupChanges(snap.toilet,c);if(_tc.length)changes.push({section:'Toilet training',items:_tc});}}catch(e){console.warn('toilet changes skipped',e);}
 
   // ── Lessons ──
   const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId);
@@ -343,6 +346,7 @@ async function printSupPDF(){
   // Set TX notification
   if(c&&totalChanges){
     c.supNotif={date:sv.date,supType:sv.supType||'overlap',count:totalChanges,by:currentUser.name};
+    if((changes||[]).some(function(s){return s.section==='Toilet training';}))c.supNotif.toilet=true;   // v-FL: banner says 'incl. toilet program'
     saveData();
   }
   // Retry any pending BIP logs from this supervision visit

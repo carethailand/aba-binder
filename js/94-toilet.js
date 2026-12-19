@@ -817,3 +817,19 @@ function _tlReportSec(c,D,KO){
   return '<div class="sec-title">Toilet training</div>'+h;
 }
 
+// v-FL: toilet changes made DURING a supervision visit count in the visit's "N changes" and the therapist bell banner.
+// Snapshot at the visit start (js/30 snapshotClient) -> compare at Finish. A visit started on an older version has no
+// snapshot part and is skipped (not miscounted), like School Shadow. Read-only.
+function _tlSnap(c){
+  return {sched:Object.keys((c&&c.toiletSched)||{}),notes:((c&&c.toiletNotes)||[]).map(function(n){return n&&n.id;}).filter(Boolean),
+    rf:JSON.stringify(((c&&c.toiletReinforcers)||[]).filter(Boolean))};
+}
+function _tlSupChanges(snapT,c){
+  if(!snapT||!c)return [];
+  var out=[],had={},hn={};(snapT.sched||[]).forEach(function(k){had[k]=1;});(snapT.notes||[]).forEach(function(k){hn[k]=1;});
+  _tlSchedList(c).forEach(function(e){if(!had[e.id])out.push({label:'Schedule'+(e.status&&e.status!=='active'?' ('+_tlStLab(e.status)+')':''),value:_tlSchedTxt(e).replace(/<[^>]*>/g,'')});});
+  ((c.toiletNotes)||[]).forEach(function(n){if(n&&n.id&&!hn[n.id])out.push({label:'Program note',value:String(n.text||'')});});
+  if(JSON.stringify(((c.toiletReinforcers)||[]).filter(Boolean))!==String(snapT.rf==null?'[]':snapT.rf))out.push({label:'Toilet reinforcer list',value:'changed'});
+  return out;
+}
+
