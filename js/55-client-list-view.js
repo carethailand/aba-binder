@@ -195,7 +195,7 @@ function renderClientView(){
       const _lastSess=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date))[0];
       const _isTxRole=['junior','senior','qcd'].includes(currentUser&&currentUser.role);
       const _lastSessBtns=(_lastSess&&_isTxRole)?
-        '<button style="background:#4f46e5;color:#fff;border:none;padding:6px 14px;border-radius:7px;font-weight:700;font-size:.83rem;cursor:pointer;margin-left:4px" onclick="editLastSession()" title="Edit the most recent session data">✏ Edit Last</button>'
+        '<button style="background:#4f46e5;color:#fff;border:none;padding:6px 14px;border-radius:7px;font-weight:700;font-size:.83rem;cursor:pointer;margin-left:4px" onclick="editLastSession()" title="Edit the most recent session data">'+ic('pencil',14)+' Edit Last</button>'
         
         :'';
       stickyBar='<div id="sess-sticky" class="sb sb-idle sb-tx '+(_ssSetting==='shadow'?'sb-ms':'sb-m1')+'">'

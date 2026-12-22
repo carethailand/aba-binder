@@ -3,7 +3,7 @@
 // from `readFrom` until then they can read it (read-only). Access switches itself off the day after the last cover day.
 function _cvRow(r){return{id:r.id,clientId:r.client_id,userId:r.user_id,date:r.cover_date,readFrom:r.read_from,grantedBy:r.granted_by||''};}
 function _cvAdd(d,n){var p=d.split('-');var t=new Date(+p[0],+p[1]-1,+p[2]+n);return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2);}
-function _cvFmt(d){var p=d.split('-');var m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return (+p[2])+' '+m[+p[1]-1];}
+function _cvFmt(d){var p=d.split('-');return ('0'+(+p[2])).slice(-2)+'.'+('0'+(+p[1])).slice(-2);}   // v-FN: 22.12 (was '22 Dec'), the app's date style
 // 'record' = today is a cover day; 'read' = inside the read-ahead window before a cover day; '' = no cover
 function _coverMode(cid,uid){uid=uid||(currentUser&&currentUser.id);if(!uid||!cid)return '';var t=_todayLocal(),m='';(DB.cover||[]).forEach(function(r){if(r.clientId!==cid||r.userId!==uid)return;if(r.date===t)m='record';else if(m!=='record'&&r.readFrom<=t&&t<r.date)m='read';});return m;}
 function _coverNext(cid,uid){var t=_todayLocal(),best='';(DB.cover||[]).forEach(function(r){if(r.clientId===cid&&r.userId===uid&&r.date>t&&(!best||r.date<best))best=r.date;});return best;}
@@ -25,7 +25,7 @@ function _cvAdminHtml(){
         +'<div style="font-size:.75rem;color:var(--muted)">'+(r.readFrom&&r.readFrom<r.date?'reads from '+_cvFmt(r.readFrom):'')+'</div>'
         +'<button class="btn btn-outline btn-sm unlock-exempt" style="color:#d84a3a;border-color:#eba99d" title="Remove this cover day" onclick="_cvRemove(\''+r.id+'\')">Remove</button></div>';
     }).join('');
-    return '<div style="margin-bottom:14px"><div style="font-weight:700;font-size:.9rem;margin-bottom:2px">'+(d===t?'Today · ':'')+_cvFmt(d)+' <span style="font-weight:400;color:var(--muted);font-size:.78rem">'+d.slice(0,4)+'</span></div>'+items+'</div>';
+    return '<div style="margin-bottom:14px"><div style="font-weight:700;font-size:.9rem;margin-bottom:2px">'+(d===t?'Today · ':'')+_cvFmt(d)+'.'+d.slice(2,4)+'</div>'+items+'</div>';
   }).join('');
   return '<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Cover</h3>'
     +'<button class="btn btn-outline btn-sm unlock-exempt" onclick="_cvReload()" title="Fetch the latest cover days">'+ic('refresh',14)+' Refresh</button>'

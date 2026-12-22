@@ -222,7 +222,7 @@ function openReportBuilder(){
   const c=DB.clients.find(function(x){return x.id===selectedClientId;});if(!c)return;
   const today=_workDate(); // a visit for an earlier day opens that day's report
   modal('<div style="max-width:480px">'
-   +'<h3 style="margin-bottom:6px">🖨 Day report — '+esc(c.name)+'</h3>'
+   +'<h3 style="margin-bottom:6px">'+ic('printer',18)+' Day report — '+esc(c.name)+'</h3>'
    +'<p style="font-size:.8rem;color:#6b7280;margin-bottom:14px;line-height:1.5">Prints the notes, behavior and the lessons the supervisor changed on the chosen date (no lesson graphs unless ticked below). Supervisor updates are filtered by Type (e.g. Clinic only); School observation prints the School part only.</p>'
    +'<div style="display:grid;grid-template-columns:88px 1fr;gap:9px 10px;align-items:center;font-size:.85rem;margin-bottom:14px">'
      +'<label style="color:#6b7280">Date</label><input id="rb-date" type="date" value="'+today+'" onchange="_rbDateChanged(this)">'
@@ -235,7 +235,7 @@ function openReportBuilder(){
    +'<div id="rb-ss-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-ss"> Include School Shadow data &amp; graphs <span style="font-size:.72rem;color:#94a0ae">(that day + 4 weeks, with dashboard)</span></label></div>'
    +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-maint"> Include maintenance probes &amp; stimuli checklist <span style="font-size:.72rem;color:#94a0ae">(last 3 probes; stimuli that day)</span></label></div>'
    +'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-reinf"> Add reinforcer list <span style="font-size:.72rem;color:#94a0ae">(whole list)</span></label></div>'
-   +((typeof _tlPrintHas==='function'&&_tlPrintHas(c))?'<div id="rb-tl-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-tl" data-auto="1" onchange="this.dataset.auto=0"'+(_tlPrintAuto(c,today,'overlap')?' checked':'')+'> Include toilet training <span style="font-size:.72rem;color:#94a0ae">(schedule, that day\u2019s changes and Program notes, toilet reinforcers, 4-week success graph; ticked by itself when changed that day)</span></label></div>':'')
+   +((typeof _tlPrintHas==='function'&&_tlPrintHas(c))?'<div id="rb-tl-row" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f4"><label style="flex:1;display:flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer"><input type="checkbox" id="rb-tl" data-auto="1" onchange="this.dataset.auto=0"'+(_tlPrintAuto(c,today,'overlap')?' checked':'')+'> <span>Include toilet training <span style="font-size:.72rem;color:#94a0ae">(schedule, that day\u2019s changes and Program notes, toilet reinforcers, 4-week success graph; ticked by itself when changed that day)</span></span></label></div>':'')
    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" onclick="buildAndPrintReport()">Preview / Print</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>'
    +'</div>');
   // In a visit: preselect its type (Clinic / Overlap / School) so the report shows that visit's updates
@@ -340,7 +340,10 @@ function _dayReportHtml(o){
         if(ftAll.length)sdi+='<p style="margin:2px 0 6px"><strong>First trial (last '+Math.min(4,ftAll.length)+'):</strong> '+ftAll.slice(-4).map(function(f){var c=_trCol(f.r,f.nr);return '<span style="display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;color:'+c.c+';background:'+c.bg+'">'+esc(f.lab||f.r)+'</span> <span style="color:#6b7280">'+_drFmtD(f.date)+'</span>';}).join(' · ')+'</p>';
       });
       // 2+ SDs: group this SD's updates under an 'SD#:' heading so notes are not mixed up between SDs
-      if(sdi)inner+=multiSD?'<div style="margin:8px 0 2px"><strong>SD'+(si+1)+':</strong> '+esc(sd.sd||'')+'</div><div class="ldet">'+sdi+'</div>':sdi;
+      // v-FN: the R (response) prints under the SD, like on the screen (Songg 22 Dec). One SD: its SD / R line shows when lesson data prints.
+      const _sdR=sd.response?'<div style="margin:0 0 2px"><strong>R:</strong> '+esc(sd.response)+'</div>':'';
+      if(sdi)inner+=multiSD?'<div style="margin:8px 0 2px"><strong>SD'+(si+1)+':</strong> '+esc(sd.sd||'')+'</div>'+_sdR+'<div class="ldet">'+sdi+'</div>'
+        :((showData&&(sd.sd||sd.response)?'<div style="margin:8px 0 2px"><strong>SD:</strong> '+esc(sd.sd||'')+'</div>'+_sdR:'')+sdi);
     });
     if(!withData&&!_upd)inner=stimOnly; // v-ES: a lesson the supervisor did not change that day only keeps its (ticked) stimuli / maintenance lines
     if(maintOn){try{inner+=_drMaint(l,cs,D);}catch(e){console.warn('maintenance skipped',e);}}
@@ -583,7 +586,7 @@ function openPrintBIP(){
   if(!bips.length){toast('No BIPs to print');return;}
   const today=_todayLocal();
   modal('<div style="max-width:440px">'
-   +'<h3 style="margin-bottom:14px">🖨 Print BIP — '+esc(c.name)+'</h3>'
+   +'<h3 style="margin-bottom:14px">'+ic('printer',18)+' Print BIP — '+esc(c.name)+'</h3>'
    +'<div style="display:grid;grid-template-columns:88px 1fr;gap:9px 10px;align-items:center;font-size:.85rem;margin-bottom:14px">'
      +'<label style="color:#6b7280">BIP</label><select id="pb-bip"><option value="">All BIPs</option>'+_pbGroups(bips).map(function(g){return '<option value="'+esc(g.name.trim().toLowerCase())+'">'+esc(g.name)+'</option>';}).join('')+'</select>'
      +'<label style="color:#6b7280">Data from</label><input id="pb-from" type="date" value="'+_drDaysBefore(today,90)+'">'

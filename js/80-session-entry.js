@@ -90,6 +90,7 @@ function _ftStrip(lesson,target,points,label,sd){
   marks.forEach(function(m){
     var idx=points.findIndex(function(p){return p.date>=m.date;});
     if(idx<0)idx=points.length; // marker after the last dot -> show it at the end (was silently dropped)
+    if(idx===0&&m.date<points[0].date)return; // v-FN: dated before the first result still in the binder (older results archived, or the target came later): listed below the strip, no marker piled up at its start
     (byGap[idx]=byGap[idx]||[]).push(m);
   });
   var cells='';
@@ -418,7 +419,7 @@ function renderMaintenanceEntry(lesson){
     const lastBadge=last?'<span class="badge badge-'+(last.result==='+'?'green':last.result==='P'?'yellow':'red')+'" style="font-size:.72rem">'+last.result+' — '+fmtDateShort(last.date)+'</span>':'<span class="badge badge-gray" style="font-size:.72rem">No data</span>';
     return '<div class="cl-row"><span style="flex:1">'+esc(t.name)+'</span>'+lastBadge+'<div class="cpi-group"><button class="cpi-btn plus" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">+</button><button class="cpi-btn P" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">P</button><button class="cpi-btn minus" data-id="mc_'+lesson.id+'_'+t.id+'" onclick="toggleCPI(this)">−</button></div></div>';
   }).join('');
-  return '<div class="checklist-wrap" style="margin-bottom:14px">'+(supNote?'<div class="alert alert-info" style="margin-bottom:8px;font-size:.82rem"><strong>Sup note:</strong> '+esc(supNote.text)+'</div>':'')+'<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><strong>'+esc(lesson.name)+'</strong><span class="badge badge-green">MAINT</span><span style="font-size:.8rem;color:var(--muted)">'+esc(lesson.maintenanceSchedule||'schedule not set')+'</span></div><h4>📋 Maintenance Checklist</h4>'+rows+'</div>';
+  return '<div class="checklist-wrap" style="margin-bottom:14px">'+(supNote?'<div class="alert alert-info" style="margin-bottom:8px;font-size:.82rem"><strong>Sup note:</strong> '+esc(supNote.text)+'</div>':'')+'<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><strong>'+esc(lesson.name)+'</strong><span class="badge badge-green">MAINT</span><span style="font-size:.8rem;color:var(--muted)">'+esc(lesson.maintenanceSchedule||'schedule not set')+'</span></div><h4>'+ic('clipboard',16)+' Maintenance Checklist</h4>'+rows+'</div>';
 }
 
 // ── CPI / Rating toggles ──

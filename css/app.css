@@ -715,6 +715,7 @@ details.ss-sec[open]>summary.ss-sh{border-bottom:1px solid #e3bfa6;}
 details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 .ss-st{flex:1;font-family:'Fraunces','Noto Serif Thai',Georgia,serif;font-size:1.02rem;font-weight:700;min-width:0;}
 .ss-sr{font-size:.72rem;font-weight:600;color:#234b63;background:#fff;border-radius:999px;padding:2px 9px;white-space:nowrap;}
+@media (max-width:640px){.ss-st{flex-basis:11.5em;}} /* v-FN: on a phone the title keeps its room; a long badge moves under it instead of squeezing the title */
 .ss-sb{padding:14px 16px;}
 .ss-sb>.card{border:none;border-radius:0;padding:0;margin:0 0 16px;background:transparent;}
 .ss-sb>.card:last-child{margin-bottom:0;}
@@ -812,6 +813,7 @@ details.ss-sec[open]>summary .det-arrow{transform:rotate(90deg);}
 .bip-ov{display:flex;flex-wrap:wrap;gap:16px;}
 .bip-ovc{flex:1 1 100%;min-width:0;} /* v-ES: definition first, then functions, stacked on every screen size */
 .bip-ovc p{font-size:.86rem;line-height:1.55;margin:0 0 6px;overflow-wrap:anywhere;}
+.bip-def{font-size:.86rem;overflow-wrap:anywhere;margin-bottom:6px;} /* v-FN: the definition keeps its lines and "- " bullets, like the plan parts */
 .bip-cap{font-size:.72rem;font-weight:800;letter-spacing:.05em;color:var(--muted);margin:0 0 4px;}
 .bip-ovc .bip-fns{margin-bottom:10px;}
 .bip-line{font-size:.82rem;margin-top:4px;overflow-wrap:anywhere;}

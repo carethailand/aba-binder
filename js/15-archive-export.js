@@ -2,7 +2,7 @@
 // v-DT: TWO separate archives. scope 'oneone' = 1:1 data by care period (whole months); scope 'school' = School Shadow by
 // school term (exact dates). They never share records: the 1:1 archive (and its Remove) never touches School Shadow
 // sessions / BIP logs / ABC rows (setting 'shadow' or 'school'), and the School archive never touches 1:1 rows.
-function _arcPcNote(){return '<p style="font-size:.78rem;color:#8a6410;background:#fff7e0;border:1px solid #f0d58a;border-radius:6px;padding:4px 8px;margin-bottom:10px">💻 Please use a computer for this, not a phone.</p>';}
+function _arcPcNote(){return '<p style="font-size:.78rem;color:#8a6410;background:#fff7e0;border:1px solid #f0d58a;border-radius:6px;padding:4px 8px;margin-bottom:10px">'+ic('info-circle',14)+' Please use a computer for this, not a phone.</p>';}
 function _arcIsSchool(x){return !!x&&(x.setting==='shadow'||x.setting==='school');}
 // v-EI: for SESSIONS the split is the one the Program Checklist already uses. A session marked 'school' that HOLDS lesson data is a 1:1 session recorded at school
 // (it shows on the checklist), so it belongs to the 1:1 archive and Clean up. Only 'shadow' sessions, and 'school' sessions with no lesson data, belong to School Shadow.
@@ -17,7 +17,7 @@ function showArchiveModal(scope,cid){
   const clientOpts=DB.clients.map(c=>'<option value="'+c.id+'"'+(c.id===pick?' selected':'')+'>'+esc(c.name)+'</option>').join('');
   const inp='style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem"';
   modal('<div>'
-    +'<h3 style="margin-bottom:12px">'+(sch?'🏫 Archive School Shadow':'📦 Archive 1:1 data')+'</h3>'+_arcPcNote()
+    +'<h3 style="margin-bottom:12px">'+(sch?ic('school',18)+' Archive School Shadow':ic('archive',18)+' Archive 1:1 data')+'</h3>'+_arcPcNote()
     +(sch
       ?'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with the School Shadow data of this client for one school term: timetable, targets, every school day, NET, all notes, School sessions, School behavior and ABC, and the complete record. Nothing is removed from the binder in this step.</p>'
       :'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with the 1:1 data of this client for these months: every tab, all notes and graphs, and the complete record. School Shadow has its own archive and is not touched here. Nothing is removed in this step; Clean up is its own button, used later with the file.</p>')
@@ -31,7 +31,7 @@ function showArchiveModal(scope,cid){
     +'</div>'
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">'
     +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button>'
-    +'<button class="btn btn-primary" onclick="runArchive()">📦 Generate & Archive</button>'
+    +'<button class="btn btn-primary" onclick="runArchive()">'+ic('archive',16)+' Generate & Archive</button>'
     +'</div>'
     +'</div>');
 }
@@ -124,7 +124,7 @@ let _arcPending=null,_arcBusy=false;
 function _arcAfter(D,fname){
   _arcPending=D;if(fname&&fname!=='the archive file')D.file=fname;
   const sch=D.scope==='school',n=D.sessions.length,b=D.behaviors.length,a=D.abc.length,tn=(D.toilet||[]).length;
-  modal('<div><h3 style="margin-bottom:10px">'+(sch?'🏫 School Shadow archive made':'📦 Archive file made')+'</h3>'+_arcPcNote()
+  modal('<div><h3 style="margin-bottom:10px">'+(sch?ic('school',18)+' School Shadow archive made':ic('archive',18)+' Archive file made')+'</h3>'+_arcPcNote()
     +'<p style="font-size:.88rem;margin-bottom:8px">It is in your Downloads as <strong>'+esc(D.file||'the archive file')+'</strong>. Please open it and check it shows '+(sch?'this client’s School Shadow tab and the All notes tab.':'this client’s tabs and the All notes tab.')+'</p>'
     +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">In the file: '+(sch?D.schoolDays+' school day'+(D.schoolDays===1?'':'s')+', '+n+' School session'+(n===1?'':'s')+', '+b+' School behavior log entr'+(b===1?'y':'ies')+', '+a+' School ABC entr'+(a===1?'y':'ies')+', plus the timetable, targets and all notes.':n+' 1:1 session'+(n===1?'':'s')+', '+b+' behavior log entr'+(b===1?'y':'ies')+', '+a+' ABC entr'+(a===1?'y':'ies')+(tn?', '+tn+' toilet trip'+(tn===1?'':'s'):'')+', plus the case info, every lesson and BIP and all notes. School Shadow has its own archive.')+'</p>'
     +(D.sessOther?'<p style="font-size:.8rem;color:#8a6410;margin-bottom:6px">'+D.sessOther+' more session'+(D.sessOther===1?'':'s')+' in these dates '+(D.sessOther===1?'belongs':'belong')+' to '+(sch?'the 1:1 archive':'School Shadow')+' and '+(D.sessOther===1?'is':'are')+' not in this file.</p>':'')
@@ -141,7 +141,7 @@ function _arcKeep(){_arcPending=null;closeModal();toast('✓ Archive saved — e
 function showCleanUpFile(cid,scope){
   scope=scope==='school'?'school':'oneone';
   if(!['supervisor','director','admin'].includes(currentUser.role)){toast('Only supervisors, directors, and admins can clean up.','error');return;}
-  modal('<div><h3 style="margin-bottom:10px">🧹 Clean up '+(scope==='school'?'School Shadow':'1:1 data')+' from an archive file</h3>'+_arcPcNote()
+  modal('<div><h3 style="margin-bottom:10px">'+ic('eraser',18)+' Clean up '+(scope==='school'?'School Shadow':'1:1 data')+' from an archive file</h3>'+_arcPcNote()
     +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Choose the '+(scope==='school'?'School Shadow':'1:1')+' archive file you made earlier and have opened and checked (the .html file). You will see what would be removed before anything happens. Only records and notes that are in the file, and unchanged since, can be removed. The last days and the newest 2 notes of every notes list always stay.</p>'
     +'<input type="file" id="arc-cfile" accept=".html,.htm,.json" onchange="_arcCleanFile(this,\''+(cid||'')+'\',\''+scope+'\')">'
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
@@ -822,7 +822,7 @@ function _arcViewer(D){
 let _arcLoadPending=null;
 function showLoadArchive(cid){
   if(!['supervisor','director','admin'].includes(currentUser.role)){toast('Only supervisors, directors, and admins can load an archive.','error');return;}
-  modal('<div><h3 style="margin-bottom:10px">📂 Load an archive back</h3>'+_arcPcNote()
+  modal('<div><h3 style="margin-bottom:10px">'+ic('folder',18)+' Load an archive back</h3>'+_arcPcNote()
     +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Choose an archive file you made earlier (the .html file, or the complete-record .json). You will see what it would add before anything is saved. Nothing that is already in the binder is changed.</p>'
     +'<input type="file" id="arc-file" accept=".html,.htm,.json" onchange="_arcLoadFile(this,\''+(cid||'')+'\')">'
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
@@ -905,7 +905,7 @@ async function _arcLoadPlan(D,cid,fname){
   if(missT.length)add.push(missT.length+' toilet trip'+(missT.length===1?'':'s'));
   if(missLog.length)add.push(missLog.length+' school day'+(missLog.length===1?'':'s')+' of grid boxes');
   if(missNet.length)add.push(missNet.length+' day'+(missNet.length===1?'':'s')+' of NET numbers');
-  modal('<div style="max-width:480px"><h3 style="margin-bottom:10px">📂 Load this archive back?</h3>'
+  modal('<div style="max-width:480px"><h3 style="margin-bottom:10px">'+ic('folder',18)+' Load this archive back?</h3>'
     +'<p style="font-size:.85rem;margin-bottom:6px"><strong>'+esc(D.client.name||'')+'</strong> · '+(sch?'School Shadow':'1:1')+' archive · '+esc(D.from||'')+' to '+esc(D.to||'')+'<br><span style="color:var(--muted)">made '+esc(D.made||'')+(D.madeBy?' by '+esc(D.madeBy):'')+(fname?' · '+esc(fname):'')+'</span></p>'
     +(tot?'<p style="font-size:.88rem;margin-bottom:8px">This will add back: <strong>'+add.join(', ')+'</strong>.</p>':'<p style="font-size:.88rem;margin-bottom:8px">Everything in this file is already in the binder. There is nothing to add.</p>')
     +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">'+here+' record'+(here===1?'':'s')+' in the file '+(here===1?'is':'are')+' already in the binder and will not be changed. Lessons, targets, BIP plans, the timetable and notes are not touched.</p>'

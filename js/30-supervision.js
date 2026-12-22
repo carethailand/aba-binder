@@ -310,7 +310,7 @@ async function finishSupervision(){
   const totalChanges=changes.reduce((a,s)=>a+s.items.length,0);
   modal('<div style="max-width:760px">'
     +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">'
-    +'<h3 style="flex:1;margin:0">📄 Supervision Summary</h3>'
+    +'<h3 style="flex:1;margin:0;display:flex;align-items:center;gap:6px">'+ic('file-text',18)+' Supervision Summary</h3>'
     +'<span style="background:#eef6fb;color:#1a6f94;border-radius:6px;padding:3px 10px;font-size:.8rem;font-weight:700">'+totalChanges+' change'+(totalChanges!==1?'s':'')+'</span>'
     +'</div>'
     +'<div style="font-size:.8rem;color:var(--muted);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #eef1f4">'+esc(c.name)+' · <strong>'+(sv.supType||'overlap')+'</strong> · '+fmtDateShort(sv.date)+' · '+esc(currentUser.name)+'</div>'
@@ -320,7 +320,7 @@ async function finishSupervision(){
     +(changes.length?'':'<div style="font-size:.8rem;color:#8a6410;background:#fbeecb;border-radius:6px;padding:6px 10px;margin-bottom:10px">No new changes in this visit \u2014 the report below shows everything recorded for this day.</div>')
     +'<iframe id="sup-preview" title="Report preview" style="width:100%;height:55vh;border:1px solid #e6e9ee;border-radius:8px;background:#fff"></iframe>'
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap">'
-    +'<button class="btn btn-primary" onclick="printSupPDF()">🖨 Print / Download PDF</button>'
+    +'<button class="btn btn-primary" onclick="printSupPDF()">'+ic('printer',16)+' Print / Download PDF</button>'
     +'<button class="btn btn-outline" onclick="closeModal();clearSupState();render()">Close Without Printing</button>'
     +'<button class="btn btn-outline" onclick="closeModal()">← Back to Editing</button>'
     +'</div></div>');
@@ -369,4 +369,5 @@ async function printSupPDF(){
 }
 
 // ── Report builder (print anytime, no supervision needed) ──
-function _mmmD(d){var pp=(d||'').split('-');if(pp.length<3)return d;return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][(+pp[1]-1)]+' '+(+pp[2]);}
+// v-FN: graph day labels as day.month (19.12), the app's date style (was 'Dec 19'); printed graphs, the toilet graph and the archive file use it
+function _mmmD(d){var pp=(d||'').split('-');if(pp.length<3)return d;return ('0'+(+pp[2])).slice(-2)+'.'+('0'+(+pp[1])).slice(-2);}

@@ -278,7 +278,7 @@ function _noteBtns(kind,n,ctx){
   var ce=_noteCan(n,kind,'edit'),cd=_noteCan(n,kind,'del');if(!ce&&!cd)return '';
   ctx=ctx||{};if(!ctx.cid)ctx.cid=selectedClientId;
   var i=_nreg.push({kind:kind,ctx:ctx,id:n.id||'',d:n.date||'',t:(n.text||'').trim(),idx:ctx.idx,own:{authorId:n.authorId,author:n.author,authorName:n.authorName}})-1;
-  return '<span class="note-btns no-print">'+(ce?'<button type="button" class="nb unlock-exempt" title="Edit note" onclick="_noteEdit('+i+')">✏</button>':'')+(cd?'<button type="button" class="nb nb-del unlock-exempt" title="Delete note" onclick="_noteDel('+i+')">🗑</button>':'')+'</span>';
+  return '<span class="note-btns no-print">'+(ce?'<button type="button" class="nb unlock-exempt" title="Edit note" onclick="_noteEdit('+i+')" aria-label="Edit note">'+ic('pencil',14)+'</button>':'')+(cd?'<button type="button" class="nb nb-del unlock-exempt" title="Delete note" onclick="_noteDel('+i+')" aria-label="Delete note">'+ic('trash',14)+'</button>':'')+'</span>';
 }
 // ── v-DG: ONE look for every notes list and add-note box (Sup Notes, Team Notes, lesson + SD notes, Behavior, School Shadow) ──
 // LOOK ONLY: these never save. Each list still passes its own edit/delete buttons and its own add handler, unchanged.
@@ -294,7 +294,7 @@ function _nfWho(n){
 }
 function _nfBtns(ed,del){
   if(!ed&&!del)return '';
-  return '<span class="note-btns no-print">'+(ed?'<button type="button" class="nb" title="Edit note" onclick="'+ed+'">✏</button>':'')+(del?'<button type="button" class="nb nb-del" title="Delete note" onclick="'+del+'">🗑</button>':'')+'</span>';
+  return '<span class="note-btns no-print">'+(ed?'<button type="button" class="nb" title="Edit note" onclick="'+ed+'" aria-label="Edit note">'+ic('pencil',14)+'</button>':'')+(del?'<button type="button" class="nb nb-del" title="Delete note" onclick="'+del+'" aria-label="Delete note">'+ic('trash',14)+'</button>':'')+'</span>';
 }
 function _noteFeed(rows,o){
   o=o||{};

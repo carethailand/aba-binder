@@ -13,7 +13,7 @@ _supa.auth.onAuthStateChange((event,session)=>{
 });
 function showPasswordRecoveryModal(){
   modal('<div style="padding:8px">'
-    +'<h3 style="margin-bottom:8px">🔑 Set New Password</h3>'
+    +'<h3 style="margin-bottom:8px;display:flex;align-items:center;gap:6px">'+ic('key',18)+' Set New Password</h3>'
     +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Enter your new password below.</p>'
     +'<label style="display:block;margin-bottom:8px">New Password<input id="rp-pw" type="password" style="display:block;width:100%;margin-top:4px" placeholder="min 6 chars"></label>'
     +'<label style="display:block;margin-bottom:14px">Confirm<input id="rp-pw2" type="password" style="display:block;width:100%;margin-top:4px"></label>'
@@ -143,7 +143,7 @@ let _staleFlag=false;
 function _showStaleBanner(){
   var el=document.getElementById('stale-banner');
   if(!el){el=document.createElement('div');el.id='stale-banner';el.className='no-print';el.style.cssText='background:#fff4d6;border-bottom:1px solid #f0d98f;color:#8a6410;padding:8px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.85rem';document.body.insertBefore(el,document.body.firstChild);}
-  el.innerHTML='🔄 <strong>This case was updated elsewhere</strong> since you opened it. Reload to avoid overwriting their changes. <span style="margin-left:auto;display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="reloadClientData()">Reload now</button><button class="btn btn-sm btn-outline" onclick="_hideStaleBanner()">Dismiss</button></span>';
+  el.innerHTML=ic('refresh',14)+' <strong>This case was updated elsewhere</strong> since you opened it. Reload to avoid overwriting their changes. <span style="margin-left:auto;display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="reloadClientData()">Reload now</button><button class="btn btn-sm btn-outline" onclick="_hideStaleBanner()">Dismiss</button></span>';
   el.style.display='flex';
 }
 function _hideStaleBanner(){_staleFlag=false;var el=document.getElementById('stale-banner');if(el)el.style.display='none';}

@@ -88,7 +88,7 @@ function confirmEndSession(_sw){
 }
 function confirmDiscard(){
   modal('<div style="text-align:center;padding:10px">'
-    +'<div style="font-size:2rem;margin-bottom:10px">🗑️</div>'
+    +'<div style="margin-bottom:10px;color:#d84a3a">'+ic('trash',32)+'</div>'
     +'<h3 style="margin-bottom:8px">Discard Session?</h3>'
     +'<p style="color:var(--muted);margin-bottom:16px">All data entered this session will be lost.<br><span style="font-size:.85em">BIP logs you already pressed <strong>Log</strong> on are kept.</span></p>'
     +'<div style="display:flex;gap:8px;justify-content:center">'
@@ -124,7 +124,7 @@ function _sessionPickerRows(sessions){
   // Returns HTML rows for session picker modal — most recent first
   return sessions.map(function(s,i){
     const lessons=(s.lessonData||[]).length;
-    const setting=_sessIsSchool(s)?'🏫 School Shadow':'🏠 1:1';
+    const setting=_sessIsSchool(s)?_icSetting(true,13)+' School Shadow':_icSetting(false,13)+' 1:1';
     const time=s.sessTime?s.sessTime+'h':'';
     return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:var(--card)">'
       +'<div style="flex:1">'
@@ -141,7 +141,7 @@ function _sessionPickerRows(sessions){
 // v-DK: Edit Session shows ONLY the BIP logs of this session's setting (1:1 or School Shadow) on its date;
 // the other setting's logs are edited from their own tab (1:1 = Program Checklist, School = School Shadow tab).
 function _sessIsSchool(s){return !!s&&(s.setting==='shadow'||s.setting==='school');}
-function _seCtxTag(st){return _ctx(st)==='shadow'?'<span style="font-size:.68rem;font-weight:700;background:#fbeecb;color:#8a6410;border-radius:4px;padding:0 6px;margin-left:8px">🏫 School</span>':'<span style="font-size:.68rem;font-weight:700;background:#e2f0f7;color:#234b63;border-radius:4px;padding:0 6px;margin-left:8px">🧩 1:1</span>';}
+function _seCtxTag(st){return _ctx(st)==='shadow'?'<span style="font-size:.68rem;font-weight:700;background:#fbeecb;color:#8a6410;border-radius:4px;padding:0 6px;margin-left:8px">'+ic('school',12)+' School</span>':'<span style="font-size:.68rem;font-weight:700;background:#e2f0f7;color:#234b63;border-radius:4px;padding:0 6px;margin-left:8px">'+ic('user',12)+' 1:1</span>';}
 function buildBIPRows(sess){
   const bips=(DB.bips||[]).filter(function(b){return b.clientId===selectedClientId;});
   if(!bips.length)return'';
@@ -150,7 +150,7 @@ function buildBIPRows(sess){
   const logsOnDate=_allOnDate.filter(function(b){return _ctx(b.setting)===_sCtx;});
   const _nOther=_allOnDate.length-logsOnDate.length;
   const _otherNote=_nOther?'<div style="font-size:.74rem;color:var(--muted);padding:0 10px 6px">'+_nOther+' '+(_sCtx==='shadow'?'1:1':'School Shadow')+' BIP log'+(_nOther>1?'s':'')+' on this date '+(_nOther>1?'are':'is')+' not shown here \u2014 '+(_sCtx==='shadow'?'edit 1:1 sessions from the Program Checklist.':'edit School days from the School Shadow tab.')+'</div>':'';
-  const _hdr='<div style="font-weight:700;font-size:.88rem;margin:14px 0 6px;padding:6px 10px;background:#fdeae4;border-radius:6px;border-left:3px solid #d84a3a">🔔 Behavior (BIP) '+_seCtxTag(sess.setting)+'</div>';
+  const _hdr='<div style="font-weight:700;font-size:.88rem;margin:14px 0 6px;padding:6px 10px;background:#fdeae4;border-radius:6px;border-left:3px solid #d84a3a">'+ic('bell',14)+' Behavior (BIP) '+_seCtxTag(sess.setting)+'</div>';
   if(!logsOnDate.length)return _hdr+'<div style="font-size:.78rem;color:var(--muted);padding:0 10px 8px">No '+(_sCtx==='shadow'?'School Shadow':'1:1')+' BIP logs recorded on this date.</div>'+_otherNote+_seAddBipForm(sess);
   var _nSameDate=(DB.sessions||[]).filter(function(x){return x.clientId===selectedClientId&&x.date===sess.date&&_ctx(x.setting)===_sCtx;}).length;
   let html=_hdr+_otherNote;
@@ -267,7 +267,7 @@ function editLastSession(kind){
   } else {
     // Show picker modal — list recent sessions, let TX choose which to edit
     modal('<div>'
-      +'<h3 style="margin-bottom:4px">'+(_sch?'✏ Edit a School day':'✏ Edit a 1:1 Session')+'</h3>'
+      +'<h3 style="margin-bottom:4px">'+ic('pencil',18)+' '+(_sch?'Edit a School day':'Edit a 1:1 Session')+'</h3>'
       +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:14px">Select the session to edit. You can update individual values without losing any other data.</p>'
       +_sessionPickerRows(sessions)
       +'<div style="margin-top:12px;text-align:right"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>'
@@ -292,7 +292,7 @@ function _seSchoolGridBlock(sess){
   var has=Object.keys(cl).some(function(k){return !!cl[k];})||Object.keys(dt).length>0;
   if(!has)return '<div style="font-size:.76rem;color:var(--muted);background:#f5f6f8;border-radius:6px;padding:6px 10px;margin-bottom:8px">No School grid boxes or NET numbers were saved for this day.</div>';
   var can=typeof _ssCanEditDay==='function'&&_ssCanEditDay(sess.date);
-  return '<div style="background:#f0faed;border:1px solid #cfe9c9;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:180px;font-size:.8rem;color:#2f6b2c">\uD83C\uDFEB The School grid boxes and NET numbers are changed on the School Shadow tab.'+(can?' Save any changes in this window first.':' Only a supervisor or the therapist who recorded the day can change them.')+'</div>'+(can?'<button class="btn btn-sm btn-outline" onclick="_ssGridEditGo(\''+sess.date+'\')">✏ Edit grid &amp; NET</button>':'')+'</div>';
+  return '<div style="background:#f0faed;border:1px solid #cfe9c9;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:180px;font-size:.8rem;color:#2f6b2c">\uD83C\uDFEB The School grid boxes and NET numbers are changed on the School Shadow tab.'+(can?' Save any changes in this window first.':' Only a supervisor or the therapist who recorded the day can change them.')+'</div>'+(can?'<button class="btn btn-sm btn-outline" onclick="_ssGridEditGo(\''+sess.date+'\')">'+ic('pencil',14)+' Edit grid &amp; NET</button>':'')+'</div>';
 }
 function _doEditSession(sess){
   // Non-destructive inline editor — shows session data in a modal, saves back via upsert
@@ -388,11 +388,11 @@ function _doEditSession(sess){
 
   modal('<div style="max-height:75vh;overflow-y:auto">'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">'
-    +'<h3 style="flex:1;margin:0">'+(_sessIsSchool(sess)?'✏ Edit School day':'✏ Edit 1:1 Session')+' — '+fmtDateShort(sessDate)+'</h3>'
+    +'<h3 style="flex:1;margin:0">'+ic('pencil',18)+' '+(_sessIsSchool(sess)?'Edit School day':'Edit 1:1 Session')+' — '+fmtDateShort(sessDate)+'</h3>'
     +'<span style="font-size:.78rem;color:var(--muted)">'+esc(sess.txName||'')+'</span>'
     +'</div>'
     +'<div style="background:#eef6fb;border:1px solid #b8dcef;border-radius:6px;padding:7px 12px;font-size:.8rem;color:#1a5276;margin-bottom:10px">'
-    +'✏ Edit individual values below. Only changed fields are updated — nothing is deleted.'
+    +ic('pencil',14)+' Edit individual values below. Only changed fields are updated — nothing is deleted.'
     +'</div>'
     +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><label style="font-size:.85rem;font-weight:600">Session time (hrs)</label><input type="number" class="se-sess-time" step=".5" min=".5" max="12" value="'+(sess.sessTime||4)+'" style="width:70px"></div>'
     // v-DK: a School day shows hours, its School BIP logs and notes (lesson rows only for an OLD-style School session, setting 'school', that has lesson data)
@@ -402,7 +402,7 @@ function _doEditSession(sess){
     +'</div>'
     +notesRow+pnRow
     +'<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">'
-    +'<button class="btn btn-primary" onclick="_saveEditedSession(\''+sess.id+'\')">💾 Save Changes</button>'
+    +'<button class="btn btn-primary" onclick="_saveEditedSession(\''+sess.id+'\')">'+ic('device-floppy',16)+' Save Changes</button>'
     +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button>'
     +'</div>'
     +'</div>');
@@ -620,7 +620,7 @@ function deleteLastSession(){
     _doDeleteSession(sessions[0]);
   } else {
     modal('<div>'
-      +'<h3 style="margin-bottom:4px">🗑 Delete a Session</h3>'
+      +'<h3 style="margin-bottom:4px">'+ic('trash',18)+' Delete a Session</h3>'
       +'<p style="font-size:.8rem;color:var(--muted);margin-bottom:14px">Select the session to delete. <strong>This cannot be undone.</strong></p>'
       +_sessionPickerRows(sessions)
       +'<div style="margin-top:12px;text-align:right"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>'

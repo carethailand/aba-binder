@@ -168,7 +168,7 @@ function renderBehaviorTab(){
       +((bip.baseline||_isBase)?'<div class="bip-line"><strong>Baseline:</strong> '+esc(bip.baseline||'')+(_isBase?' <span class="bip-mu">'+(bip.baseline?'(':'')+'collecting: '+_bipSumShort(_blS)+(bip.baseline?')':'')+'</span>':'')+'</div>':'')
       +(_impD?'<div class="bip-line"><strong>Plan implemented:</strong> '+esc(fmtDateShort(_impD))+'</div>':'')
       +(bip.currentProgress?'<div class="bip-line"><strong>Current:</strong> '+esc(bip.currentProgress)+'</div>':'');
-    const ovHtml='<div class="bip-ov"><div class="bip-ovc">'+(bip.description?'<div class="bip-cap">DEFINITION</div><p>'+_rtInl(bip.description)+'</p>':'')+'</div>'
+    const ovHtml='<div class="bip-ov"><div class="bip-ovc">'+(bip.description?'<div class="bip-cap">DEFINITION</div><div class="bip-def">'+_rtFmt(bip.description,'note')+'</div>':'')+'</div>'
       +'<div class="bip-ovc"><div class="bip-cap">FUNCTIONS</div><div class="bip-fns">'+fnBadges+'</div>'
       +'<div class="bip-cap">MEASUREMENT</div><div class="bip-fns">'+allMeas.map(m=>'<span class="badge" style="background:'+measColors[m]+'22;color:'+measColors[m]+';border:1px solid '+measColors[m]+'44">'+measLabels[m]+'</span>').join('')+'</div>'+goalLine+'</div></div>';
     // supervisors edit the text in place (saved by saveBIPField, unchanged); everyone else reads it
@@ -689,7 +689,7 @@ function showAddBIP(){if(!requireActiveSession())return;
     +'</div>'
     +'<label style="margin-top:8px">Baseline<input id="nb-base" type="text" placeholder="e.g. 3/hr, 10 min avg"></label>'
     +'<label style="margin-top:8px">Goal value (for graph line, numeric)<input id="nb-gval" type="number" step="0.1" placeholder="e.g. 1"></label>'
-    +'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Appears in</label><div style="display:flex;gap:16px;margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="nb-ctx-1" '+(_addCtx!=='shadow'?'checked':'')+'> 🧩 1:1</label><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="nb-ctx-s" '+(_addCtx==='shadow'?'checked':'')+'> 🏫 School Shadow</label></div>'
+    +'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Appears in</label><div style="display:flex;gap:16px;margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="nb-ctx-1" '+(_addCtx!=='shadow'?'checked':'')+'> '+_icSetting(false,14)+' 1:1</label><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="nb-ctx-s" '+(_addCtx==='shadow'?'checked':'')+'> '+_icSetting(true,14)+' School Shadow</label></div>'
     +_bipStartHtml()
     +'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-green" onclick="saveBIP()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>',{tall:true});
 }
@@ -763,7 +763,7 @@ function editBIP(bipId){if(!requireActiveSession())return;
     +'</div>'
     +'<label style="margin-top:8px">Baseline<input id="eb-base" type="text" value="'+esc(bip.baseline||'')+'"></label>'
     +'<label style="margin-top:8px">Goal value (numeric, for graph line)<input id="eb-gval" type="number" step="0.1" value="'+(bip.goalValue!=null?bip.goalValue:'')+'"></label>'
-    +'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Appears in</label><div style="display:flex;gap:16px;margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-1" onchange="_bipCtxWarn(\''+bipId+'\')" '+(_ecx.indexOf('1:1')>=0?'checked':'')+'> 🧩 1:1</label><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-s" onchange="_bipCtxWarn(\''+bipId+'\')" '+(_ecx.indexOf('shadow')>=0?'checked':'')+'> 🏫 School Shadow</label></div><div id="eb-ctx-warn"></div>'
+    +'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Appears in</label><div style="display:flex;gap:16px;margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-1" onchange="_bipCtxWarn(\''+bipId+'\')" '+(_ecx.indexOf('1:1')>=0?'checked':'')+'> '+_icSetting(false,14)+' 1:1</label><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-s" onchange="_bipCtxWarn(\''+bipId+'\')" '+(_ecx.indexOf('shadow')>=0?'checked':'')+'> '+_icSetting(true,14)+' School Shadow</label></div><div id="eb-ctx-warn"></div>'
     +'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-green" onclick="saveEditBIP(\''+bipId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>',{tall:true});
 }
 
@@ -771,7 +771,7 @@ function editBIP(bipId){if(!requireActiveSession())return;
 // graph (they stay saved). Warn while ticking, and ask once more on Save. Look only: never changes or moves logs.
 function _bipCtxNew(){var a=[];if((document.getElementById('eb-ctx-1')||{}).checked)a.push('1:1');if((document.getElementById('eb-ctx-s')||{}).checked)a.push('shadow');return a.length?a:['1:1'];}
 function _bipCtxHidden(bipId,list){var by={'1:1':0,shadow:0};(DB.behaviors||[]).forEach(function(b){if(b.bipId===bipId&&list.indexOf(_ctx(b.setting))<0)by[_ctx(b.setting)]++;});return by;}
-function _bipCtxWarnTxt(by){var p=[];if(by['1:1'])p.push(by['1:1']+' 🧩 1:1 log'+(by['1:1']>1?'s':''));if(by.shadow)p.push(by.shadow+' 🏫 School log'+(by.shadow>1?'s':''));return p.length?('⚠ '+p.join(' and ')+' of this plan will stop showing on every graph. They stay saved, but nobody will see them. Tick the setting again to keep them visible.'):'';}
+function _bipCtxWarnTxt(by){var p=[];if(by['1:1'])p.push(by['1:1']+' 1:1 log'+(by['1:1']>1?'s':''));if(by.shadow)p.push(by.shadow+' School log'+(by.shadow>1?'s':''));return p.length?('⚠ '+p.join(' and ')+' of this plan will stop showing on every graph. They stay saved, but nobody will see them. Tick the setting again to keep them visible.'):'';}
 function _bipCtxWarn(bipId,ask){
   var el=document.getElementById('eb-ctx-warn');if(!el)return 0;
   var list=_bipCtxNew(),by=_bipCtxHidden(bipId,list),t=_bipCtxWarnTxt(by),n=by['1:1']+by.shadow;

@@ -4,7 +4,7 @@ Hi, and thank you for taking care with this. 💙 A quick note on *why* this fil
 
 **This app holds real clinical records for children in ABA therapy.** Lost data isn't an inconvenience here — it can mean a therapist's whole day of observations, or a supervisor's setup, gone. We have been through that several times, and it was painful. So the single most important thing in this project is: **never lose or overwrite data.** Features can wait; data safety cannot. Everything below exists to protect the people whose information lives in this app. When in doubt, choose the safer option and ask.
 
-**Current version:** `v2026-12-19-FM`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
+**Current version:** `v2026-12-22-FN`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
 
 ---
 
@@ -98,6 +98,7 @@ Each feature below has its own must-keep rules. **Before you change a feature or
 - One running session, no other child (v-FD) — js/05, js/50, js/55
 - Toilet tab data (v-FE) — js/10, js/15, js/94
 - Toilet success graph + phase lines (v-FM) — js/15, js/32, js/40, js/94
+- B7 fixes: toilet day memory, tally goal edit, QCD team notes, strip marks (v-FN) — js/80, js/86, js/92, js/94
 - Add BIP start choice (v-FA) — js/90
 - Sup Notes by day, General / Parent (v-EZ) — js/85, js/92
 - Full archive (v-DC)

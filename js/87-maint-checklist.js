@@ -24,7 +24,7 @@ function renderMaintenanceTab(){
       :'';
     return '<details class="lesson-card" data-lid="'+lesson.id+'" style="margin-bottom:10px"><summary style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;cursor:pointer;padding:10px 14px;list-style:none;user-select:none"><span class="det-arrow" style="display:inline-block;transition:transform .15s;font-size:1.1rem;margin-right:4px">▶</span><h3 style="flex:1;margin:0">'+esc(lesson.name)+'</h3><span style="font-size:.72rem;color:var(--muted)">'+allMastered.length+' target'+(allMastered.length!==1?'s':'')+'</span>'+schedule+_reintroMaintBtn+'</summary><div class="lesson-body" style="padding:12px 14px">'+(rows||'<p style="color:var(--muted);font-size:.85rem">No mastered targets yet.</p>')+'</div></details>';
   }).join('');
-  return '<div style="margin-bottom:16px"><h2>🔁 Maintenance Lessons</h2><p style="font-size:.82rem;color:var(--muted)">Tap +, P, or − to record — each mark saves immediately.</p></div>'+maintHtml;
+  return '<div style="margin-bottom:16px"><h2>'+ic('repeat',20)+' Maintenance Lessons</h2><p style="font-size:.82rem;color:var(--muted)">Tap +, P, or − to record — each mark saves immediately.</p></div>'+maintHtml;
 }
 
 // ════════════════════════════════════════════════
@@ -51,7 +51,7 @@ function renderProgramChecklist(){
       const firstName=s.txName?s.txName.split(' ')[0]:'';
       const _ckOwn=['junior','senior'].includes(_ckRole)&&((s.txId||'')===((currentUser&&currentUser.id)||''));
       const _ckAct=opts.allowEdit&&(_ckSupAll||_ckOwn);
-      const _icons=_ckAct?'<div class="no-print" style="white-space:nowrap;margin-top:2px"><span onclick="_editSessById(\''+s.id+'\')" title="Edit session" style="cursor:pointer;font-size:.74rem;color:#1f8ec4;padding:0 3px">✏</span><span onclick="_delSessById(\''+s.id+'\')" title="Delete session" style="cursor:pointer;font-size:.74rem;color:#a3392b;padding:0 3px">🗑</span></div>':'';
+      const _icons=_ckAct?'<div class="no-print" style="white-space:nowrap;margin-top:2px"><span onclick="_editSessById(\''+s.id+'\')" title="Edit session" style="cursor:pointer;font-size:.74rem;color:#1f8ec4;padding:0 3px" title="Edit this session">'+ic('pencil',13)+'</span><span onclick="_delSessById(\''+s.id+'\')" title="Delete session" style="cursor:pointer;font-size:.74rem;color:#a3392b;padding:0 3px" title="Delete this session">'+ic('trash',13)+'</span></div>':'';
       initRow+='<td style="text-align:center;background:#e2f0f7;padding:4px 6px;min-width:52px;vertical-align:middle"><div style="white-space:nowrap;font-size:.72rem;font-weight:600;line-height:1.5">'+esc(ddmmyy)+'<br>'+esc(firstName)+'</div>'+_icons+'</td>';
     });
     initRow+='</tr>';
@@ -94,17 +94,17 @@ function renderProgramChecklist(){
   const mSess=DB.sessions.filter(s=>s.clientId===selectedClientId&&s.sessType==='maintenance'&&(s.setting||'therapy')!=='shadow').sort(_sessCmp).slice(-20);
   const _secHead=function(txt,color){return '<div style="font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:'+color+';margin:18px 0 8px;border-top:1px solid var(--border);padding-top:14px">'+txt+'</div>';};
 
-  let out='<div class="card"><div class="chk-head" style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><h2 style="flex:1;min-width:0">Program Checklist</h2>'+(!isViewOnly()?'<button class="btn btn-outline btn-sm no-print unlock-exempt" onclick="editLastSession()" title="Edit a recent 1:1 session (works any time). School days are edited in the School Shadow tab.">✏ Edit 1:1 session</button>':'')+'</div>';
+  let out='<div class="card"><div class="chk-head" style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><h2 style="flex:1;min-width:0">Program Checklist</h2>'+(!isViewOnly()?'<button class="btn btn-outline btn-sm no-print unlock-exempt" onclick="editLastSession()" title="Edit a recent 1:1 session (works any time). School days are edited in the School Shadow tab.">'+ic('pencil',14)+' Edit 1:1 session</button>':'')+'</div>';
 
   out+='<div style="font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#2f6b2c;margin:2px 0 8px">▶ In-progress lessons ('+inProg.length+')</div>';
   out+= inProg.length ? (inSess.length?_grid(inProg,inSess,{allowEdit:true}):'<p style="color:var(--muted);font-size:.85rem">No 1:1 sessions recorded yet.</p>') : '<p style="color:var(--muted);font-size:.85rem">No in-progress lessons.</p>';
 
-  out+=_secHead('🔁 Maintenance lessons ('+maintL.length+')','#1a6f94');
+  out+=_secHead(ic('repeat',14)+' Maintenance lessons ('+maintL.length+')','#1a6f94');
   if(maintL.length){
     out+= mSess.length ? _grid(maintL,mSess,{maint:true}) : '<p style="color:var(--muted);font-size:.85rem">No maintenance probes yet — record them on the Maintenance tab (then a ✓ shows here per probe day).</p>';
   } else { out+='<p style="color:var(--muted);font-size:.85rem">No maintenance lessons.</p>'; }
 
-  out+=_secHead('⏸ Hold lessons ('+holdL.length+')','#8a6410');
+  out+=_secHead(ic('pause',14)+' Hold lessons ('+holdL.length+')','#8a6410');
   if(holdL.length){
     out+=holdL.map(function(l){
       var resumeBtn=(['supervisor','director'].includes(_ckRole)&&!isViewOnly()&&!_coverSupLimited())?' <button class="btn btn-xs btn-outline no-print unlock-exempt" style="font-size:.72rem" onclick="setLessonStatus(\''+l.id+'\',\'active\')" title="Resume this lesson">▶ Resume</button>':'';

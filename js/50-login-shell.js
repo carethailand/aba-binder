@@ -20,7 +20,7 @@ function enterApp(user,isLegacy){
         const b=document.createElement('div');
         b.id='auth-upgrade-banner';
         b.style.cssText='position:fixed;top:54px;left:0;right:0;background:#e6a71f;color:#6e4e12;text-align:center;padding:8px 16px;font-size:.85rem;font-weight:600;z-index:999;display:flex;align-items:center;justify-content:center;gap:12px';
-        b.innerHTML='🔒 Your account still uses the old login. <button onclick="showUpgradeModal()" style="background:#6e4e12;color:#fff;border:none;padding:4px 12px;border-radius:6px;cursor:pointer;font-weight:600">Upgrade Now</button>';
+        b.innerHTML=ic('lock',14)+' Your account still uses the old login. <button onclick="showUpgradeModal()" style="background:#6e4e12;color:#fff;border:none;padding:4px 12px;border-radius:6px;cursor:pointer;font-weight:600">Upgrade Now</button>';
         document.body.insertBefore(b,document.getElementById('app'));
       },300);
     }

@@ -215,6 +215,11 @@ function _tlPlanFor(dayTrips,sch,actual,skipId){
 // database confirms; a failed save keeps the boxes and a copy on this device (_tlDraftSave, per user + child);
 // unsaved entries are never thrown away by a refresh (_tlAdopt keeps them). Nothing here goes through saveData.
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// v-FN: the day card remembers the last day shown per child, but only for the SAME person in the SAME state (live session on the
+// session date, or no live session). A new login or a session start opens the session / today's day again (screen memory only).
+function _tlDayKey(){var me=(currentUser&&currentUser.id)||'';return me+'|'+(_tlLiveOk()?'L'+_workDate():'N');}
+function _tlDayGet(cid){var m=_tlDayOf[cid];return (m&&m.k===_tlDayKey())?m.d:'';}
+function _tlDaySet(cid,d){_tlDayOf[cid]={d:d,k:_tlDayKey()};}
 var _tlDayOf={},_tlOpen={},_tlBusy={},_tlDupOk={},_tlWet={},_tlAF=null,_tlPkId=null,_tlAskFn=null;
 function _tlIsSup(){return !!currentUser&&['supervisor','director'].includes(currentUser.role);}
 function _tlStaff(){return !!currentUser&&['junior','senior','qcd','supervisor','director'].includes(currentUser.role);}
@@ -327,14 +332,14 @@ function _tlSchedOpen(){
   if(!requireActiveSession())return;
   var c=_tlClient();if(!c)return;var L=_tlSchedList(c);
   var prev=_tlSchedOn(c,_todayLocal())||L[L.length-1]||null;
-  var v=prev||{interval:60,dayStart:'09:00',checkin:false,afterAcc:'keep'};
+  var v=prev||{interval:'',dayStart:'09:00',checkin:false,afterAcc:'keep'};   // v-FN: a new program starts with an EMPTY interval
   var today=_todayLocal(),wd=_workDate();
   modal('<div style="width:100%;max-width:460px" class="tl-sm-modal"><h3 style="margin-bottom:6px">'+ic('toilet-paper',20)+' Toilet training'+(prev?' schedule':'')+'</h3>'
     +'<p class="tl-sub" style="margin-bottom:10px">'+(prev?'Every change is saved with its start date, so the history stays visible.':'Saving switches the Toilet tab on for this child. No lesson card is made, so lessons and mastery rules are not touched.')+'</p>'
     +'<label style="font-size:.82rem">From<input id="tls-from" type="date" max="'+today+'" value="'+(wd>today?today:wd)+'"></label>'
-    +'<label style="font-size:.82rem;margin-top:8px">Interval (minutes)<input id="tls-iv" type="number" min="5" max="480" step="5" value="'+(+v.interval||60)+'"></label>'
+    +'<label style="font-size:.82rem;margin-top:8px">Interval (minutes)<input id="tls-iv" type="number" min="5" max="480" step="5" placeholder="e.g. 30" value="'+(+v.interval||'')+'"></label>'
     +'<label style="font-size:.82rem;margin-top:8px">First trip of the day (optional)<input id="tls-ds" type="time" value="'+esc(v.dayStart==null?'09:00':v.dayStart)+'"></label><p class="tl-sub" style="margin:4px 0 0">A suggestion for the first planned time of each day. Clear it if the first trip is different every day: the therapist then types it. Every later trip = the last actual time + the interval.</p>'
-    +'<label class="tl-chk"><input id="tls-ck" type="checkbox"'+(v.checkin?' checked':'')+'><span>Check-in at half the interval (time + Dry / Wet). Untick if this program has none.</span></label>'
+    +'<label class="tl-chk"><input id="tls-ck" type="checkbox"'+(v.checkin?' checked':'')+'><span>Tick if this program has a check-in at half the interval (time + Dry / Wet).</span></label>'
     +'<label style="font-size:.82rem;margin-top:8px">After an accident<select id="tls-aa"><option value="keep"'+(v.afterAcc!=='restart'?' selected':'')+'>Keep the planned times: the child still goes at the next planned time</option><option value="restart"'+(v.afterAcc==='restart'?' selected':'')+'>Restart: next trip = accident time + interval</option></select></label>'
     +'<div style="display:flex;gap:8px;margin-top:14px"><button id="tls-save" class="btn btn-primary" onclick="_tlSchedSave()">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
@@ -353,6 +358,7 @@ async function _tlSchedSave(){
   var from=g('tls-from'),iv=Math.round(+g('tls-iv')),ds=_tlTime(g('tls-ds'));
   var ck=!!(document.getElementById('tls-ck')||{}).checked,aa=g('tls-aa')==='restart'?'restart':'keep';
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||from>_todayLocal()){toast('Choose a From date (today or earlier).','error');return;}
+  if(!String(g('tls-iv')||'').trim()){toast('Type the interval in minutes (how often the child goes).','error');return;}
   if(!(iv>=5&&iv<=480)){toast('The interval must be 5 to 480 minutes.','error');return;}
   if(String(g('tls-ds')||'').trim()&&!ds){toast('Type the first trip time as HH:MM, or leave it empty.','error');return;}
   if(prev&&prev.from===from&&+prev.interval===iv&&(prev.dayStart||'')===ds&&!!prev.checkin===ck&&prev.afterAcc===aa){closeModal();return;} // nothing changed
@@ -422,7 +428,7 @@ function _tlHistShow(){var c=_tlClient();if(!c)return;modal('<div style="width:1
 // ── 4. The day card (per DAY, not per session: every session that day shares the list) ──
 function _tlDayCard(c){
   var cid=c.id,today=_todayLocal(),wd=_workDate(),live=_tlLiveOk();
-  var date=_tlDayOf[cid]||(wd>today?today:wd);if(date>today)date=today;
+  var date=_tlDayGet(cid)||(wd>today?today:wd);if(date>today)date=today;
   var day=_tlDay(cid,date),sch=_tlSchedOn(c,date)||_tlSchedOn(c,today)||{};
   var isWork=date===wd,staff=_tlStaff()&&!isViewOnly(),sup=_tlIsSup();
   var h='<div class="card tl-card tl-day"><div class="tl-dh"><h2>'+ic('toilet-paper',20)+' '+(date===today?'Today':'Day')+' · '+_tlDayLab(date)+'</h2>'
@@ -461,12 +467,12 @@ function _tlDayCard(c){
   h+='<div class="tl-cheat"><span><b>S</b> success (no prompt)</span><span><b>P</b> success with prompt</span><span><b>Non</b> not successful (sat, no void)</span><span><b>A</b> accident</span><span class="tl-sub">Success = S + P. An accident is its own entry and never replaces a planned trip.</span></div>';
   return h+'</div>';
 }
-function _tlDayGo(d){var today=_todayLocal();if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d||'')))return;if(d>today)d=today;_tlDayOf[selectedClientId]=d;render();}
+function _tlDayGo(d){var today=_todayLocal();if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d||'')))return;if(d>today)d=today;_tlDaySet(selectedClientId,d);render();}
 function _tlRefresh(){
-  var cid=selectedClientId,c=_tlClient(cid);if(!c)return;var today=_todayLocal(),wd=_workDate();var d=_tlDayOf[cid]||(wd>today?today:wd);
+  var cid=selectedClientId,c=_tlClient(cid);if(!c)return;var today=_todayLocal(),wd=_workDate();var d=_tlDayGet(cid)||(wd>today?today:wd);
   _tlLoadDay(cid,d).then(function(ok){toast(ok?'Up to date ✓':'⚠ Could not refresh. Your entries on this screen are kept. Try again in a moment.',ok?'info':'error',ok?2000:5000);if(selectedTab==='toilet')render();});
 }
-function _tlAllOpen(v){var cid=selectedClientId,today=_todayLocal(),wd=_workDate();var d=_tlDayOf[cid]||(wd>today?today:wd);_tlDay(cid,d).forEach(function(t){_tlOpen[t.id]=v;});render();}
+function _tlAllOpen(v){var cid=selectedClientId,today=_todayLocal(),wd=_workDate();var d=_tlDayGet(cid)||(wd>today?today:wd);_tlDay(cid,d).forEach(function(t){_tlOpen[t.id]=v;});render();}
 
 // one trip / accident card (folds; open = still waiting for its result, or not saved)
 function _tlCardHtml(c,t,no,sch){
@@ -558,7 +564,7 @@ function _tlAddLive(kind){
   var t=_tlNew(c.id,date,kind,'live');
   if(t.kind!=='accident')t.planned=_tlNext(_tlDay(c.id,date),_tlSchedOn(c,date)||{}).planned||'';
   (_tlRows[c.id]||(_tlRows[c.id]=[])).push(t);
-  _tlDayOf[c.id]=date;_tlOpen[t.id]=true;_tlDraftSave(c.id);render();
+  _tlDaySet(c.id,date);_tlOpen[t.id]=true;_tlDraftSave(c.id);render();
 }
 
 // ── Save ONE entry (true only when the database confirmed) ──
@@ -615,7 +621,7 @@ function _tlDel(id){
 // ── After session: type the times from the sheet (no running session needed). One panel, outside the page ──
 function _tlAfterOpen(){
   var c=_tlClient();if(!c||!_tlStaff()||isViewOnly())return;
-  var today=_todayLocal(),wd=_workDate();var d=_tlDayOf[c.id]||(wd>today?today:wd);if(!_tlCanRecord('after',d))d=today;
+  var today=_todayLocal(),wd=_workDate();var d=_tlDayGet(c.id)||(wd>today?today:wd);if(!_tlCanRecord('after',d))d=today;
   _tlAF={cid:c.id,date:d,kind:'trip',planned:'',plT:false,checkin:'',ck:'',actual:'',result:'',antecedent:'',remark:'',dup:false,busy:false};
   _tlAFPlan();_tlAFDraw();
 }
@@ -675,7 +681,8 @@ async function _tlAFSave(){
   a.busy=true;_tlAFDraw();
   var ok=false;try{ok=await sbSaveTrip(t);}catch(e){ok=false;}
   var L=_tlRows[a.cid]||(_tlRows[a.cid]=[]);
-  _tlDayOf[a.cid]=a.date;
+  var _stay=_tlLiveOk()&&a.date!==_workDate();   // v-FN: live session running -> keep its day on screen after a catch-up entry
+  if(!ok||!_stay)_tlDaySet(a.cid,a.date);
   if(!ok){
     // nothing lost: the entry goes into that day's list as "not saved" (with a copy on this device); press Save on it
     if(!L.some(function(x){return x.id===t.id;}))L.push(t);_tlOpen[t.id]=true;
@@ -684,7 +691,7 @@ async function _tlAFSave(){
     toast('⚠ Could not save. Nothing is lost: the entry is in the list for '+fmtDateShort(t.date)+', marked "not saved". Press Save on it when the connection is back.','error',8000);
     render();return;
   }
-  var msg='Saved to '+fmtDateShort(t.date)+' ✓ (added after session)';
+  var msg='Saved to '+fmtDateShort(t.date)+' ✓ (added after session)'+(_stay?'. Today stays on screen: use the date box to see that day.':'');
   if(wet){var ok2=false;try{ok2=await sbSaveTrip(wet);}catch(e){ok2=false;}
     if(!ok2){L.push(wet);_tlOpen[wet.id]=true;_tlDraftSave(a.cid);msg='Trip saved ✓ but the Wet-at-check-in accident is not saved yet: press Save on it.';}}
   _tlAFClose();toast(msg,msg.indexOf('not saved')<0?'info':'error',6000);render();

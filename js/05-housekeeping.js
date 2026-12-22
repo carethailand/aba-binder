@@ -21,7 +21,7 @@ async function checkForUpdate(showToast){
     if(latest)_latestVersion=latest;
     var el=document.getElementById('update-status');
     if(latest&&latest!==APP_VERSION){
-      if(el)el.innerHTML='<div style="background:#fff4d6;border:1px solid #f0d98f;color:#8a6410;border-radius:8px;padding:8px 10px;font-size:.8rem">🔄 New version <b>'+latest+'</b> available. <button class="btn btn-xs btn-primary" style="margin-left:6px" onclick="_forceUpdate()">Update now</button></div>';
+      if(el)el.innerHTML='<div style="background:#fff4d6;border:1px solid #f0d98f;color:#8a6410;border-radius:8px;padding:8px 10px;font-size:.8rem">'+ic('refresh',14)+' New version <b>'+latest+'</b> available. <button class="btn btn-xs btn-primary" style="margin-left:6px" onclick="_forceUpdate()">Update now</button></div>';
     }else{
       if(el)el.innerHTML='<div style="font-size:.72rem;color:#94a0ae">✓ You’re on the latest ('+APP_VERSION+')</div>';
     }

@@ -444,7 +444,7 @@ async function saveSession(){
       showSaveStatus('saved','Session saved ✓');
     }
 
-    toast('Session saved ✓');
+    if(_pendingBIP.length)toast('Session saved ✓');   // v-FN: otherwise the green "Session saved ✓" badge above already says it (no second message)
     selectedTab='checklist';render();
   }catch(e){
     console.error('saveSession error',e);
