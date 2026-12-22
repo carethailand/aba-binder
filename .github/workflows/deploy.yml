@@ -1,22 +1,49 @@
 name: Deploy to GitHub Pages
+# Every push to main publishes the binder.
+# 22 Dec 2026: about 1 in 5 publishes failed at the last step with GitHub's own
+# "No artifacts named github-pages were found" (its storage not ready yet).
+# The deploy step now tries up to 3 times (waits 30 s, then 60 s) before it gives up.
+# "Run workflow" (workflow_dispatch) on the Actions page re-runs a publish by hand.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
+# two pushes close together publish one after the other, never over each other
+concurrency:
+  group: pages
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url || steps.deployment3.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v4
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: '.'
       - id: deployment
-        uses: actions/deploy-pages@v4
+        name: Deploy (try 1)
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait 30 s before try 2
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment2
+        name: Deploy (try 2)
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait 60 s before try 3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 60
+      - id: deployment3
+        name: Deploy (try 3)
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        uses: actions/deploy-pages@v5
