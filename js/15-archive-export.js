@@ -12,23 +12,24 @@ function showArchiveModal(scope,cid){
   // Build client list
   const canArchive=['supervisor','director','admin'].includes(currentUser.role);
   if(!canArchive){toast('Only supervisors, directors, and admins can archive data.','error');return;}
-  scope=scope==='school'?'school':'oneone';const sch=scope==='school';
+  scope=scope==='school'||scope==='oneone'?scope:'all';const sch=scope==='school',all=scope==='all';
   const pick=cid||selectedClientId||'';
-  const clientOpts=DB.clients.map(c=>'<option value="'+c.id+'"'+(c.id===pick?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+  const clientOpts=DB.clients.filter(c=>!_cfIsClosed(c)&&!_cfIsClosing(c)).map(c=>'<option value="'+c.id+'"'+(c.id===pick?' selected':'')+'>'+esc(c.name)+'</option>').join('');
   const inp='style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:.85rem"';
   modal('<div>'
-    +'<h3 style="margin-bottom:12px">'+(sch?ic('school',18)+' Archive School Shadow':ic('archive',18)+' Archive 1:1 data')+'</h3>'+_arcPcNote()
-    +(sch
+    +'<h3 style="margin-bottom:12px">'+ic('archive',18)+' Make an archive file</h3>'+_arcPcNote()
+    +'<label style="display:block;font-size:.85rem;margin-bottom:10px">What goes in the file?<select onchange="showArchiveModal(this.value,(document.getElementById(\'arch-client\')||{}).value)" '+inp+'><option value="all"'+(all?' selected':'')+'>Everything (recommended)</option><option value="oneone"'+(scope==='oneone'?' selected':'')+'>1:1 only, by month</option><option value="school"'+(sch?' selected':'')+'>School Shadow only, by term</option></select></label>'
+    +(all?'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with everything the binder has for this client: 1:1, School Shadow, toilet, lessons, BIPs, all notes and cover days. It can be used later for Clean up (1:1 or School) and Load back. Nothing is removed in this step.</p>':sch
       ?'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with the School Shadow data of this client for one school term: timetable, targets, every school day, NET, all notes, School sessions, School behavior and ABC, and the complete record. Nothing is removed from the binder in this step.</p>'
       :'<p style="font-size:.83rem;color:var(--muted);margin-bottom:14px">Downloads one read-only file with the 1:1 data of this client for these months: every tab, all notes and graphs, and the complete record. School Shadow has its own archive and is not touched here. Nothing is removed in this step; Clean up is its own button, used later with the file.</p>')
     +'<input type="hidden" id="arch-scope" value="'+scope+'">'
     +'<div class="form-row">'
     +'<div class="fg"><label>Client<select id="arch-client">'+clientOpts+'</select></label></div>'
     +'</div>'
-    +'<div class="form-row">'
+    +(all?'':'<div class="form-row">'
     +'<div class="fg-sm"><label>'+(sch?'Term start':'From')+'<input type="'+(sch?'date':'month')+'" id="arch-from" '+inp+'></label></div>'
     +'<div class="fg-sm"><label>'+(sch?'Term end':'To')+'<input type="'+(sch?'date':'month')+'" id="arch-to" '+inp+'></label></div>'
-    +'</div>'
+    +'</div>')
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end">'
     +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button>'
     +'<button class="btn btn-primary" onclick="runArchive()">'+ic('archive',16)+' Generate & Archive</button>'
@@ -41,6 +42,7 @@ async function runArchive(){
   const fromVal=(document.getElementById('arch-from')||{}).value;
   const toVal=(document.getElementById('arch-to')||{}).value;
   const scope=((document.getElementById('arch-scope')||{}).value)==='school'?'school':'oneone';
+  if(((document.getElementById('arch-scope')||{}).value)==='all'){if(!clientId){toast('Choose a client.','error');return;}closeModal();return _cfArchive(clientId);}
   if(!clientId||!fromVal||!toVal){toast('Fill in all fields.','error');return;}
   if(fromVal>toVal){toast(scope==='school'?'Term start must be before term end.':'From date must be before To date.','error');return;}
   const client=DB.clients.find(c=>c.id===clientId);
@@ -110,7 +112,7 @@ function _arcChartJs(){
 // v-DC: the archive file = the complete record (as data) + a read-only viewer that shows every tab, offline.
 function buildOfflineArchiveHTML(D){
   const json=JSON.stringify(D).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
-  const title=esc((D.client&&D.client.name)||'')+' — '+(D.scope==='school'?'School Shadow archive ':'1:1 archive ')+esc(D.from)+' to '+esc(D.to);
+  const title=esc((D.client&&D.client.name)||'')+' — '+(D.scope==='all'?'Full archive ':D.scope==='school'?'School Shadow archive ':'1:1 archive ')+esc(D.from)+' to '+esc(D.to);
   return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title></head><body>'
     +'<div id="arc-root"><p style="font-family:sans-serif;padding:20px">Opening the archive… If nothing appears, open this file in Safari or Chrome.</p></div>'
     +'<script type="application/json" id="arc-data">'+json+'<\/script>'
@@ -139,10 +141,10 @@ function _arcKeep(){_arcPending=null;closeModal();toast('✓ Archive saved — e
 // The file is only read as data. Before anything is removed the binder reads the same client and dates again and keeps every row (and School day)
 // that is not exactly as it is in the file (changed or added since), so a later clean-up can never remove something newer than the archive.
 function showCleanUpFile(cid,scope){
-  scope=scope==='school'?'school':'oneone';
+  scope=scope==='school'||scope==='oneone'?scope:'';
   if(!['supervisor','director','admin'].includes(currentUser.role)){toast('Only supervisors, directors, and admins can clean up.','error');return;}
-  modal('<div><h3 style="margin-bottom:10px">'+ic('eraser',18)+' Clean up '+(scope==='school'?'School Shadow':'1:1 data')+' from an archive file</h3>'+_arcPcNote()
-    +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Choose the '+(scope==='school'?'School Shadow':'1:1')+' archive file you made earlier and have opened and checked (the .html file). You will see what would be removed before anything happens. Only records and notes that are in the file, and unchanged since, can be removed. The last days and the newest 2 notes of every notes list always stay.</p>'
+  modal('<div><h3 style="margin-bottom:10px">'+ic('eraser',18)+' Clean up '+(scope==='school'?'School Shadow ':scope?'1:1 data ':'')+'from an archive file</h3>'+_arcPcNote()
+    +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Choose the '+(scope==='school'?'School Shadow ':scope?'1:1 ':'')+'archive file you made earlier and have opened and checked (the .html file). You will see what would be removed before anything happens. Only records and notes that are in the file, and unchanged since, can be removed. The last days and the newest 2 notes of every notes list always stay.</p>'
     +'<input type="file" id="arc-cfile" accept=".html,.htm,.json" onchange="_arcCleanFile(this,\''+(cid||'')+'\',\''+scope+'\')">'
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
@@ -175,6 +177,7 @@ function _arcChgInfo(F,N,D,changedDays){
 }
 function _arcChgDetail(D){return D.chg?'<p style="font-size:.74rem;color:var(--muted);margin:0 0 8px">Detail: '+esc(D.chg)+'</p>':'';}
 async function _arcCleanPlanFile(F,cid,fname,scope){
+  if(F&&F.scope==='all'){_cfCleanPick(F,cid,fname,scope);return;} // an Everything file: choose the part and dates first (js/16)
   const isD=function(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);};
   if(!F||F.kind!=='care-binder-archive'||F.v!==2||(F.scope!=='oneone'&&F.scope!=='school')||!F.client||typeof F.client.id!=='string'||!isD(F.fromDate)||!isD(F.toDate)||F.fromDate>F.toDate
     ||!Array.isArray(F.sessions)||!Array.isArray(F.behaviors)||!Array.isArray(F.abc)||(F.toilet!==undefined&&!Array.isArray(F.toilet))){_arcCleanStop('This is not a CARE archive file made by this version of the binder (older archives cannot be used for clean-up).');return;}
@@ -563,14 +566,16 @@ function _arcViewer(D){
   /* ── CASE INFO ── */
   (function(){var si=C.schoolInfo||{};var lab={schoolName:'School',academicYear:'Academic year',className:'Class / Room',grade:'Grade',teacher:'Teacher',ta:'TA',shadow:'Shadow',guardian:'Guardian',homeAddr:'Home address',schoolAddr:'School address',language:'Language',meds:'Medication',services:'Other services',daysHours:'Days / hours',breakTime:'Break time',notes:'Notes'};
     var lv=function(v){return Array.isArray(v)?v.map(function(x){return typeof x==='object'&&x?[x.name,x.freq,x.provider].filter(Boolean).join(' · ')||txt(x):String(x);}).filter(Boolean).join('\n'):v;};var rows=Object.keys(lab).map(function(k){return [lab[k],lv(si[k])];});Object.keys(si).forEach(function(k){if(!lab[k]&&typeof si[k]!=='object')rows.push([k,si[k]]);});
-    var h=box('Client',kv([['Name',C.name],['Date of birth',C.dob],['Diagnosis',C.diagnosis],['Supervisor',(D.staff||{})[C.supervisor]||C.supervisor],['Archive of',D.scope==='school'?'School Shadow (one school term)':'1:1 data (care period)'],['Archive period',FD(from)+' → '+FD(to)],['Made',FD(D.made)+(D.madeBy?' by '+D.madeBy:'')],['Binder version',D.app]]));
+    var h=box('Client',kv([['Name',C.name],['Date of birth',C.dob],['Diagnosis',C.diagnosis],['Supervisor',(D.staff||{})[C.supervisor]||C.supervisor],['Archive of',D.scope==='all'?'Everything (1:1, School Shadow, toilet)':D.scope==='school'?'School Shadow (one school term)':'1:1 data (care period)'],['Archive period',FD(from)+' → '+FD(to)],['Made',FD(D.made)+(D.madeBy?' by '+D.madeBy:'')],['Binder version',D.app]]));
     h+=box('Case Info',kv(rows.map(function(r){return [r[0],r[1]==null?'':FMT(r[1]),1];}))||none('No case info.'));
     var rf=(C.reinforcers||[]).map(function(r){return typeof r==='string'?[E(r),'','']:[E(r.name),E(r.type||''),E(r.note||'')];});
     h+=box('Reinforcers',table(['Reinforcer','Type','Note'],rf)||none('None listed.'));
     var dl=C.driveLinks||{};var dk=Object.keys(dl);
     if(dk.length)h+=box('Linked files',dk.map(function(k){var v=dl[k];var u=typeof v==='string'?v:(v&&v.url)||'';return '<p>'+(lessonById[k]?E(lessonById[k].name)+': ':'')+E(u)+'</p>';}).join(''));
     h+=box('Breaks (sick / absent / holiday)',table(['Date','Label','Days since last session','Added by'],breaks.map(function(b){return [E(FD(b.date)),E(b.label||''),E(b.days!=null?b.days:''),E(b.by||'')];}))||none('No breaks.'));
-    var cnt=(D.scope==='school'?[['School days',D.schoolDays||0]]:[]).concat([['Sessions',sessions.length],['Behavior log entries',(D.behaviors||[]).length],['ABC entries',(D.abc||[]).length],['Toilet trips',(D.toilet||[]).length],['Lessons',lessons.length],['BIPs',(D.bips||[]).length]]);
+    if((D.assigned||[]).length)h+=box('Assigned staff when the file was made',D.assigned.map(function(a){return '<p>'+E(a.name)+' ('+E(a.role)+')</p>';}).join(''));
+    if((D.cover||[]).length)h+=box('Cover days',table(['Date','Covered by','Given by'],D.cover.map(function(x){return [E(FD(x.date)),E((D.staff||{})[x.userId]||''),E((D.staff||{})[x.grantedBy]||x.grantedBy||'')];})));
+    var cnt=(D.scope==='school'||D.scope==='all'?[['School days',D.schoolDays||0]]:[]).concat([['Sessions',sessions.length],['Behavior log entries',(D.behaviors||[]).length],['ABC entries',(D.abc||[]).length],['Toilet trips',(D.toilet||[]).length],['Lessons',lessons.length],['BIPs',(D.bips||[]).length]]);
     h+=box('What this archive holds',kv(cnt.map(function(r){return [r[0],String(r[1])];})));
     add('info','🗂 Case Info',h);})();
 
@@ -825,7 +830,7 @@ let _arcLoadPending=null;
 function showLoadArchive(cid){
   if(!['supervisor','director','admin'].includes(currentUser.role)){toast('Only supervisors, directors, and admins can load an archive.','error');return;}
   modal('<div><h3 style="margin-bottom:10px">'+ic('folder',18)+' Load an archive back</h3>'+_arcPcNote()
-    +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Choose an archive file you made earlier (the .html file, or the complete-record .json). You will see what it would add before anything is saved. Nothing that is already in the binder is changed.</p>'
+    +'<p style="font-size:.83rem;color:var(--muted);margin-bottom:12px">Choose an archive file you made earlier (the .html file, or the complete-record .json): Everything, 1:1 or School. You will see what is missing from the binder and tick what to bring back. Nothing that is already in the binder is changed.</p>'
     +'<input type="file" id="arc-file" accept=".html,.htm,.json" onchange="_arcLoadFile(this,\''+(cid||'')+'\')">'
     +'<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div>');
 }
@@ -909,112 +914,6 @@ function _arcFtApply(lesson,groups){
   });
   return n;
 }
-async function _arcLoadPlan(D,cid,fname){
-  if(!D||D.kind!=='care-binder-archive'||!(D.v>=1&&D.v<=2)||!D.client||typeof D.client.id!=='string'){_arcLoadStop('This is not a CARE archive file, or it was made by a newer version of the binder.');return;}
-  const id=D.client.id,c=DB.clients.find(function(x){return x.id===id;});
-  if(!c){_arcLoadStop('This archive belongs to a client who is not in the binder.');return;}
-  if(cid&&cid!==id){_arcLoadStop('This archive belongs to another client ('+(D.client.name||'')+'). Open that client, or use Admin, and try again.');return;}
-  const dOk=function(x){return /^\d{4}-\d\d-\d\d/.test(String(x||''));};let bad=false;
-  ['sessions','behaviors','abc'].forEach(function(k){if(!Array.isArray(D[k])){bad=true;return;}D[k].forEach(function(r){if(!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||r.id.length>80||r.clientId!==id||!dOk(r.date))bad=true;});});
-  // v-FH: toilet trips (1:1 archives only); an old file has none
-  if(D.scope==='school')D.toilet=[];
-  if(D.toilet===undefined)D.toilet=[];
-  if(!Array.isArray(D.toilet))bad=true;
-  else D.toilet.forEach(function(r){if(!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||r.id.length>80||r.clientId!==id||!dOk(r.date)||_arcIsSchool(r))bad=true;});
-  if(bad){_arcLoadStop('This file does not look like an unchanged archive of this client, so nothing was loaded.');return;}
-  toast('Checking the archive against the binder…');
-  const e=encodeURIComponent(id);let r;
-  try{r=await Promise.all([_sbFetchAll('sessions','select=id&client_id=eq.'+e),_sbFetchAll('behaviors','select=id&client_id=eq.'+e),_sbFetchAll('abc_data','select=id&client_id=eq.'+e),sbFetch('clients','GET',null,'select=*&id=eq.'+e)]);}catch(x){r=null;}
-  if(!r||r.some(function(x){return !Array.isArray(x);})||!r[3].length){_arcLoadStop('Could not read the binder just now, so nothing was loaded. Please check your connection and try again.');return;}
-  // v-FH: only read the toilet table when the file has toilet trips (an old file never fails because of it); a failed read = nothing loaded
-  let hT={};
-  if(D.toilet.length){let tr=null;try{tr=await _sbFetchAll('toilet_trips','select=id&client_id=eq.'+e);}catch(x){tr=null;}
-    if(!Array.isArray(tr)){_arcLoadStop('Could not read the toilet trips just now, so nothing was loaded. Please check your connection and try again.');return;}
-    tr.forEach(function(x){hT[x.id]=1;});}
-  const have=function(rows){const m={};rows.forEach(function(x){m[x.id]=1;});return m;};
-  const hS=have(r[0]),hB=have(r[1]),hA=have(r[2]);
-  const missS=D.sessions.filter(function(x){return !hS[x.id];}),missB=D.behaviors.filter(function(x){return !hB[x.id];}),missA=D.abc.filter(function(x){return !hA[x.id];}),missT=D.toilet.filter(function(x){return !hT[x.id];});
-  // v-FO: first-trial results: the lessons are read fresh ONLY when the file has results in its dates (an old or School file never fails because of it)
-  let missF={groups:[],n:0};
-  const ftWant=_arcFtWant(D);
-  if(Object.keys(ftWant).length){let lr=null;try{lr=await _sbFetchAll('lessons','select=*&client_id=eq.'+e);}catch(x){lr=null;}
-    if(!Array.isArray(lr)){_arcLoadStop('Could not read the lessons just now, so nothing was loaded. Please check your connection and try again.');return;}
-    missF=_arcFtMissing(ftWant,lr.map(rowToLesson));}
-  // School days: only from a School archive, only inside its dates, only into dates that are empty now
-  let missLog=[],missNet=[];
-  if(D.scope==='school'){
-    const sv=(rowToClient(r[3][0]).schoolShadow)||{},fs=(D.client.schoolShadow)||{},inR=function(d){return dOk(d)&&d>=D.fromDate&&d<=D.toDate;};
-    missLog=Object.keys(fs.log||{}).filter(function(d){return inR(d)&&!(sv.log||{})[d]&&_arcCleanDay(fs.log[d],'cells');});
-    missNet=Object.keys(fs.netLog||{}).filter(function(d){return inR(d)&&!(sv.netLog||{})[d]&&_arcCleanDay(fs.netLog[d],'data');});
-  }
-  _arcLoadPending={D:D,id:id,missS:missS,missB:missB,missA:missA,missT:missT,missF:missF,missLog:missLog,missNet:missNet,fname:fname||''};
-  const sch=D.scope==='school',tot=missS.length+missB.length+missA.length+missT.length+missF.n+missLog.length+missNet.length;
-  const here=(D.sessions.length-missS.length)+(D.behaviors.length-missB.length)+(D.abc.length-missA.length)+(D.toilet.length-missT.length);
-  const add=[];
-  if(missS.length)add.push(missS.length+(sch?' School session':' 1:1 session')+(missS.length===1?'':'s'));
-  if(missB.length)add.push(missB.length+' behavior log entr'+(missB.length===1?'y':'ies'));
-  if(missA.length)add.push(missA.length+' ABC entr'+(missA.length===1?'y':'ies'));
-  if(missT.length)add.push(missT.length+' toilet trip'+(missT.length===1?'':'s'));
-  if(missF.n)add.push(missF.n+' first-trial result'+(missF.n===1?'':'s')+' (the Data recorded strips)');
-  if(missLog.length)add.push(missLog.length+' school day'+(missLog.length===1?'':'s')+' of grid boxes');
-  if(missNet.length)add.push(missNet.length+' day'+(missNet.length===1?'':'s')+' of NET numbers');
-  modal('<div style="max-width:480px"><h3 style="margin-bottom:10px">'+ic('folder',18)+' Load this archive back?</h3>'
-    +'<p style="font-size:.85rem;margin-bottom:6px"><strong>'+esc(D.client.name||'')+'</strong> · '+(sch?'School Shadow':'1:1')+' archive · '+esc(D.from||'')+' to '+esc(D.to||'')+'<br><span style="color:var(--muted)">made '+esc(D.made||'')+(D.madeBy?' by '+esc(D.madeBy):'')+(fname?' · '+esc(fname):'')+'</span></p>'
-    +(tot?'<p style="font-size:.88rem;margin-bottom:8px">This will add back: <strong>'+add.join(', ')+'</strong>.</p>':'<p style="font-size:.88rem;margin-bottom:8px">Everything in this file is already in the binder. There is nothing to add.</p>')
-    +'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">'+here+' record'+(here===1?'':'s')+' in the file '+(here===1?'is':'are')+' already in the binder and will not be changed. '+(sch?'Lessons, targets, BIP plans, the timetable and notes are not touched.':'Lessons, targets, BIP plans and notes are not changed; only missing first-trial results go back into their targets.')+'</p>'
-    +(sch?'<p style="font-size:.82rem;color:var(--muted);margin-bottom:6px">School days only come back into dates that are empty now.</p>':'')
-    +'<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px"><button class="btn btn-outline" onclick="_arcLoadPending=null;closeModal()">Cancel</button>'
-    +(tot?'<button class="btn btn-primary" onclick="_arcLoadRun()">Add back '+tot+' record'+(tot===1?'':'s')+'</button>':'<button class="btn btn-primary" onclick="closeModal()">OK</button>')+'</div></div>');
-}
-async function _arcLoadRun(){
-  if(_arcBusy)return;const P=_arcLoadPending;if(!P)return;
-  const c=DB.clients.find(function(x){return x.id===P.id;});if(!c){toast('Client not found.','error');return;}
-  _arcBusy=true;_arcLoadPending=null;closeModal();
-  toast('Adding the archived records back…');try{showSaveStatus('saving','Loading archive…');}catch(e){}
-  let nS=0,nB=0,nA=0,nT=0,nF=0,dup=0,bad=0,gridAdded=0,gridState='';
-  const loaded=_clientLoaded&&_clientLoaded[P.id];
-  try{
-    // 1) record rows: insert-only (ignore-duplicates), so an existing record can never be overwritten; the database must confirm each one
-    for(const x of P.missS){const r=await sbUpsert('sessions',sessionToRow(x),{ignoreDup:true,quiet:true});if(r===null)bad++;else if(!r.length)dup++;else{nS++;if(loaded)DB.sessions.push(rowToSession(r[0]));}}
-    for(const x of P.missB){const r=await sbUpsert('behaviors',_bipRow(x),{ignoreDup:true,quiet:true});if(r===null)bad++;else if(!r.length)dup++;else{nB++;if(loaded)(DB.behaviors=DB.behaviors||[]).push(rowToBehavior(r[0]));}}
-    for(const x of P.missA){const r=await sbUpsert('abc_data',abcToRow(x),{ignoreDup:true,quiet:true});if(r===null)bad++;else if(!r.length)dup++;else{nA++;if(loaded)(DB.abcData=DB.abcData||[]).push(rowToABC(r[0]));}}
-    // v-FH: toilet trips, insert-only like the rows above; the Toilet tab re-reads the child's trips next time it opens
-    for(const x of (P.missT||[])){const r=await sbUpsert('toilet_trips',toiletToRow(x),{ignoreDup:true,quiet:true});if(r===null)bad++;else if(!r.length)dup++;else nT++;}
-    if(nT&&_tlState[P.id])_tlState[P.id].loaded=false;
-    // v-FO: first-trial results, one lesson at a time on a FRESH copy read from the database (_arcLessonEdit); add-only, the database must confirm
-    const mF=P.missF||{groups:[]},byL={};
-    mF.groups.forEach(function(g){(byL[g.lid]=byL[g.lid]||[]).push(g);});
-    for(const lid of Object.keys(byL)){
-      let added=0;const res=await _arcLessonEdit(lid,function(srv){added=_arcFtApply(srv,byL[lid]);return added>0;});
-      if(res==='ok')nF+=added;else if(res==='fail')bad+=byL[lid].reduce(function(a,g){return a+g.add.length;},0);
-    }
-    // 2) School days into empty dates, through the normal merged save (rolled back in memory if it fails)
-    if(P.missLog.length||P.missNet.length){
-      if(!c.schoolShadow||typeof c.schoolShadow!=='object')c.schoolShadow={slots:[],grid:{},targets:[],net:[],log:{},netLog:{}};
-      const ss=c.schoolShadow,snap=JSON.stringify({log:ss.log||{},netLog:ss.netLog||{}});
-      if(!ss.log)ss.log={};if(!ss.netLog)ss.netLog={};
-      const yrs=Object.keys(ss.years||{}).map(function(k){return ss.years[k];}),fs=(P.D.client.schoolShadow)||{};
-      const addL=[],addN=[];
-      P.missLog.forEach(function(d){if(ss.log[d])return;const o=_arcCleanDay(fs.log[d],'cells',yrs,d);if(o){ss.log[d]=o;addL.push(d);}});
-      P.missNet.forEach(function(d){if(ss.netLog[d])return;const o=_arcCleanDay(fs.netLog[d],'data',yrs,d);if(o){ss.netLog[d]=o;addN.push(d);}});
-      let ok=false;try{ok=(await sbSaveClient(c))===true;}catch(e){ok=false;}
-      if(!ok){const old=JSON.parse(snap);ss.log=old.log;ss.netLog=old.netLog;gridState='failed';}
-      else{
-        try{const fr=await sbFetch('clients','GET',null,'select=*&id=eq.'+encodeURIComponent(c.id));
-          if(Array.isArray(fr)&&fr.length){const sv=(rowToClient(fr[0]).schoolShadow)||{};gridAdded=addL.filter(function(d){return (sv.log||{})[d];}).length+addN.filter(function(d){return (sv.netLog||{})[d];}).length;}
-          else gridState='unchecked';}catch(e){gridState='unchecked';}
-      }
-    }
-    const tot=nS+nB+nA+nT+nF;
-    if(bad||gridState==='failed'){
-      toast('⚠ Only partly loaded: '+tot+' record'+(tot===1?'':'s')+' added'+(bad?', '+bad+' could not be added':'')+(gridState==='failed'?', the School days could not be saved (nothing changed there)':'')+'. Nothing that was already in the binder was changed. You can load the same file again to finish.','error',14000);
-    }else{
-      try{showSaveStatus('saved','Archive loaded ✓');}catch(e){}
-      toast('✓ Added back: '+tot+' record'+(tot===1?'':'s')+(nF?' (incl. '+nF+' first-trial result'+(nF===1?'':'s')+')':'')+(gridAdded?' and '+gridAdded+' school day-entr'+(gridAdded===1?'y':'ies'):'')+(dup?'. '+dup+' were already there.':'.'),'success',8000);
-    }
-  }finally{_arcBusy=false;}
-  render();
-}
-
+// _arcLoadPlan / _arcLoadRun (preview with ticks, then add-only restore of every part) are in js/16-case-file.js
 async function exportDB(){toast('Preparing full export\u2026');const _all=await Promise.all([_sbFetchAll('sessions','select=*&order=date.asc,id.asc'),_sbFetchAll('behaviors','select=*&order=date.asc,id.asc'),_sbFetchAll('abc_data','select=*&order=date.asc,id.asc'),_sbFetchAll('toilet_trips','select=*&order=trip_date.asc,id.asc')]);if(_all.some(function(x){return x===null;})){toast('\u26A0 Full export failed \u2014 check connection and try again','error',6000);return;}const _exp=Object.assign({},DB,{sessions:_all[0].map(rowToSession),behaviors:_all[1].map(rowToBehavior),abcData:_all[2].map(rowToABC),toiletTrips:_all[3].map(rowToToilet)});delete _exp.sessSummary;const b=new Blob([JSON.stringify(_exp,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='aba_backup_'+_todayLocal()+'.json';a.click();}
 

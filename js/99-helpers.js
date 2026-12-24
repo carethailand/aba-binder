@@ -67,7 +67,7 @@ function modal(html,opts){var m=document.getElementById('modal-area');if(!m){m=d
 // Writing boxes that grow with their text (no tiny inner scroll box)
 function _autoGrow(el){if(!el||!el.offsetParent)return;el.style.height='auto';el.style.height=(el.scrollHeight+4)+'px';}
 function _taRows(v,min){v=String(v||'');var r=0;v.split('\n').forEach(function(l){r+=Math.max(1,Math.ceil(l.length/70));});return Math.max(min||4,Math.min(r+1,40));}
-function closeModal(){const m=document.getElementById('modal-area');if(m)m.innerHTML='';}
+function closeModal(){document.querySelectorAll('[id="modal-area"]').forEach(function(m){m.innerHTML='';});}
 function toast(msg,typeOrDur,dur){
   // Accepts: toast(msg) | toast(msg,dur) | toast(msg,type) | toast(msg,type,dur)
   let duration=2500;

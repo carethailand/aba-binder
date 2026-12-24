@@ -34,7 +34,7 @@ function _cvAdminHtml(){
     +(body||'<p style="color:var(--muted);padding:14px 0">No cover planned. Press Add cover to plan some.</p>')+'</div>';
 }
 function _cvPickCase(){
-  var opts='<option value="">Choose a case…</option>'+(DB.clients||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('');
+  var opts='<option value="">Choose a case…</option>'+(DB.clients||[]).filter(function(c){return !_cfIsClosed(c)&&!_cfIsClosing(c);}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('');
   modal('<h3 style="margin-bottom:10px">Add cover</h3><label style="font-size:.82rem;color:var(--muted)">Which case needs cover?</label><select id="cv-case" style="display:block;width:100%;box-sizing:border-box;margin:3px 0 14px">'+opts+'</select><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="_cvPickNext()">Next</button></div>');
 }
 function _cvPickNext(){var v=(document.getElementById('cv-case')||{}).value;if(!v){toast('Choose a case first.','error');return;}_cvOpen(v);}

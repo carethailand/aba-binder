@@ -1,8 +1,8 @@
 // ── CLIENT LIST ──
 function renderClientList(){
   const visibleClients=currentUser&&['junior','senior'].includes(currentUser.role)
-    ?DB.clients.filter(c=>(currentUser.assignedClients||[]).includes(c.id)||!!_coverMode(c.id))
-    :DB.clients;
+    ?DB.clients.filter(c=>!_cfIsClosed(c)&&((currentUser.assignedClients||[]).includes(c.id)||!!_coverMode(c.id)))
+    :DB.clients.filter(c=>!_cfIsClosed(c));
   if(currentUser&&['junior','senior'].includes(currentUser.role)&&visibleClients.length===0){
     return '<div style="padding:40px;text-align:center"><h2 style="color:var(--muted);font-size:1.1rem">No clients assigned yet.</h2><p style="color:var(--muted);margin-top:8px">Ask your supervisor to assign you to a client in Admin settings.</p></div>';
   }
@@ -21,7 +21,7 @@ function renderClientList(){
     return '<div class="cl-item" role="button" data-q="'+esc(q)+'"'+(hide?' style="display:none"':'')+' onclick="selectClient(\''+c.id+'\')">'
       +'<span class="cl-av" aria-hidden="true">'+esc(ini)+'</span>'
       +'<span class="cl-mid"><span class="cl-nm">'+esc(c.name)+'</span>'+((c.diagnosis||tag)?'<span class="cl-sub">'+(c.diagnosis?'<span class="cl-dx">'+esc(c.diagnosis)+'</span>':'')+tag+'</span>':'')+'</span>'
-      +'<span class="cl-end">'+(_run[c.id]?'<span class="cl-chip cl-run"><i class="cl-pulse"></i>In progress</span>':'')
+      +'<span class="cl-end">'+(_cfIsClosing(c)?'<span class="cl-chip cl-fl">Closing</span>':'')+(_run[c.id]?'<span class="cl-chip cl-run"><i class="cl-pulse"></i>In progress</span>':'')
       +(flags?'<span class="cl-chip cl-fl" title="'+flags+' flagged target'+(flags>1?'s':'')+'">'+ic('flag',13)+flags+' flag'+(flags>1?'s':'')+'</span>':'')
       +(last?'<span class="cl-ls">'+_clDot(lastD)+esc(last)+'</span>':'')+'</span></div>';
   }
@@ -65,7 +65,7 @@ function renderClientList(){
     const label=sid===UNASSIGNED?'Unassigned':(supMap[sid]||'Unknown Supervisor');
     html+=clGroup(label,groups[sid]);
   });
-  html+='</div><div id="cl-none" class="cl-none" style="display:none">No case matches.</div><div id="modal-area"></div>';
+  html+=_cfListHtml()+'</div><div id="cl-none" class="cl-none" style="display:none">No case matches.</div><div id="modal-area"></div>';
   return html;
 }
 var _clQuery='';
@@ -88,7 +88,7 @@ function _clRel(d){if(!d)return '';var t=_todayLocal();if(d===t)return 'Today';i
 function _clDot(d){if(!d)return '<i class="cl-dot cl-d0" aria-hidden="true"></i>';var n=Math.round((new Date(_todayLocal()+'T00:00')-new Date(d+'T00:00'))/864e5);return '<i class="cl-dot '+(n<=3?'cl-d1':'cl-d2')+'" aria-hidden="true"></i>';}
 function _clFilter(v){
   _clQuery=v||'';var q=_clQuery.trim().toLowerCase(),shown=0;
-  document.querySelectorAll('.cl-group').forEach(function(g){var n=0;g.querySelectorAll('.cl-item').forEach(function(r){var ok=!q||(r.getAttribute('data-q')||'').indexOf(q)>=0;r.style.display=ok?'':'none';if(ok)n++;});g.style.display=n?'':'none';shown+=n;});
+  document.querySelectorAll('.cl-group').forEach(function(g){var n=0;g.querySelectorAll('.cl-item').forEach(function(r){var ok=!q||(r.getAttribute('data-q')||'').indexOf(q)>=0;r.style.display=ok?'':'none';if(ok)n++;});g.style.display=n?'':'none';if(g.tagName==='DETAILS')g.open=(q&&n)?true:_cfListOpen;shown+=n;});
   var m=document.getElementById('cl-none');if(m)m.style.display=shown?'none':'block';
 }
 function countFlags(cid){return DB.lessons.filter(l=>l.clientId===cid).reduce((s,l)=>s+l.sds.reduce((s2,sd)=>s2+sd.targets.filter(t=>t.status==='flagged').length,0),0);}
@@ -119,7 +119,7 @@ function _chMenuHtml(c){
   var items=[],r=currentUser&&currentUser.role;
   if(['director','admin'].includes(r))items.push('<button type="button" onclick="_chPopClose();_chSupModal(\''+c.id+'\')">Change supervisor…</button>');
   if(_cvCanManage(c)){var n=(DB.cover||[]).filter(function(x){return x.clientId===c.id&&x.date>=_todayLocal();}).length;items.push('<button type="button" onclick="_chPopClose();_cvOpen(\''+c.id+'\')">Give cover…'+(n?' <span class="ch-n">'+n+' day'+(n>1?'s':'')+'</span>':'')+'</button>');}
-  if(['supervisor','director','admin'].includes(r)){items.push('<button type="button" onclick="_chPopClose();showArchiveModal(\'oneone\',\''+c.id+'\')">Archive 1:1 data…</button>');items.push('<button type="button" onclick="_chPopClose();showArchiveModal(\'school\',\''+c.id+'\')">Archive School Shadow…</button>');items.push('<button type="button" onclick="_chPopClose();showCleanUpFile(\''+c.id+'\',\'oneone\')">Clean up 1:1 data from a file…</button>');items.push('<button type="button" onclick="_chPopClose();showCleanUpFile(\''+c.id+'\',\'school\')">Clean up School Shadow from a file…</button>');items.push('<button type="button" onclick="_chPopClose();showLoadArchive(\''+c.id+'\')">Load an archive back…</button>');} // v-DT: two separate archives
+  if(['supervisor','director','admin'].includes(r)){[['showArchiveModal(null,\''+c.id+'\')','Make an archive file…'],['showCleanUpFile(\''+c.id+'\')','Clean up from an archive file…'],['showLoadArchive(\''+c.id+'\')','Load an archive back…']].concat(_cfCanClose(c)?[['showCloseCase(\''+c.id+'\')','Close this case…']]:[],['director','admin'].includes(r)?[['showDeleteCase(\''+c.id+'\')','Delete a mistake case…']]:[]).forEach(function(x){items.push('<button type="button" onclick="_chPopClose();'+x[0]+'">'+x[1]+'</button>');});} // one archive system (js/15, js/16)
   var _nb=_brkList(c.id).length;items.push('<button type="button" onclick="_chPopClose();_brkOpen()">Breaks…'+(_nb?' <span class="ch-n">'+_nb+'</span>':'')+'</button>');
   if(!items.length)return '';
   return '<div class="ch-menu-wrap no-print unlock-exempt"><button type="button" class="btn btn-outline btn-sm unlock-exempt ch-menu" aria-label="More actions" title="More actions" onclick="_chPopToggle(event)">'+ic('dots',20)+'</button><div id="ch-pop" class="ch-pop" style="display:none">'+items.join('')+'</div></div>';
@@ -138,6 +138,7 @@ function _supReassignHtml(c){try{if(!['director','admin'].includes(currentUser.r
 function _reassignSup(clientId,supId){if(!['director','admin'].includes(currentUser.role)){toast('Only a director or admin can reassign a case.');return;}var c=DB.clients.find(function(x){return x.id===clientId;});if(!c)return;c.supervisor=supId||'';sbSaveClient(c);toast('Case supervisor updated \u2713');render();}
 function renderClientView(){
   const c=DB.clients.find(x=>x.id===selectedClientId);if(!c)return'';
+  if(_cfIsClosed(c)||_cfIsClosing(c))return _cfPage(c); // closed or being closed: no tabs, nothing can be recorded
   if(!_clientLoaded[selectedClientId]){if(!_clientLoading[selectedClientId]&&!_clientLoadErr[selectedClientId]){var _lc=selectedClientId;setTimeout(function(){_ensureClientLoaded(_lc);},0);}return _clientLoadingHtml();}
   const flags=countFlags(selectedClientId);
   const flagBanner=flags?'<div class="alert alert-warn no-print al-ic">'+ic('flag',16)+'<span><strong>'+flags+' target'+(flags>1?'s':'')+' flagged for mastery review</strong> — '+(['supervisor','director'].includes(currentUser.role)?'review '+(flags>1?'them':'it')+' on the Program Edit tab.':'your supervisor will review '+(flags>1?'them':'it')+'.')+'</span></div>':'';

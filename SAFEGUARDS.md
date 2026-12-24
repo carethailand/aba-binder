@@ -4,7 +4,7 @@ Hi, and thank you for taking care with this. 💙 A quick note on *why* this fil
 
 **This app holds real clinical records for children in ABA therapy.** Lost data isn't an inconvenience here — it can mean a therapist's whole day of observations, or a supervisor's setup, gone. We have been through that several times, and it was painful. So the single most important thing in this project is: **never lose or overwrite data.** Features can wait; data safety cannot. Everything below exists to protect the people whose information lives in this app. When in doubt, choose the safer option and ask.
 
-**Current version:** `v2026-12-22-FO`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
+**Current version:** `v2026-12-24-FP`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
 
 ---
 
@@ -23,7 +23,7 @@ All of a client's data — School Shadow setup AND records, school info, notes, 
 
 - **Two, and only two, places may write a client record — and BOTH must go through the merge:**
   - **`sbSaveClient`** — re-reads the latest record, merges with `_mergeClientRow` (which uses `_mergeField` + `_ssIsEmptyish`, the *phantom-empty guard*), retries the read up to 3×, and **ABORTS with a "Save failed" message if it can't read** rather than risk an overwrite. Never revert it to a plain `sbUpsert('clients', clientToRow(c))`.
-  - **`flushSave`** (the end-of-1:1-session background sync) — must route every changed client through `sbSaveClient`. It must **never** write a client with a bare `sbUpsert('clients', …)`. *(This was URGENT #3: flushSave bypassing the merge wiped the whole School Shadow setup. Fixed in v-AH. Do not undo it.)*
+  - **`flushSave`** (the end-of-1:1-session background sync) — must route every changed client through `sbSaveClient`. It must **never** write a client with a bare `sbUpsert('clients', …)`. The one exception is `sbBlankClosedClient` (js/10, closing a case only): it re-reads the record and writes only if the case is marked erasing AND is exactly what the archive file holds. Never call it from anywhere else. *(This was URGENT #3: flushSave bypassing the merge wiped the whole School Shadow setup. Fixed in v-AH. Do not undo it.)*
 - **School Shadow merges piece by piece (v-BL):** in `_mergeClientRow`, `sup_notif._schoolShadow` goes through `_mergeSS` — daily `log`/`netLog` per day, `targets`/`net`/observation `notes` per item id, per-target notes `tnotes` per note id, everything else per key (`_ssM3` 3-way). A completely empty shadow copy never removes anything. Never revert to merging School Shadow as one block (a therapist's log and a supervisor's edit would overwrite each other). Unit tests: `/Users/songg./Claude/.claude/ssmerge_test.js` (16 scenarios).
 - **Save baselines (v-BO):** `sbSaveClient` / `sbSaveLesson` / `sbSaveBIP` / `sbSaveABC` take a JSON snapshot of exactly what is sent BEFORE the network wait, and set `_recBaseline` to that snapshot ONLY if the server confirms (`sbUpsert` not null). Never re-stringify live objects after `await`, and never set the baseline on a failed save — otherwise an edit made during a save, or a failed save, is silently treated as saved and never retried.
 - **Phantom-empty guard:** an empty or auto-created section may never overwrite real data on the server. Genuine edits and deletes still work. Lives in `_ssIsEmptyish` + `_mergeField`.
@@ -107,6 +107,7 @@ Each feature below has its own must-keep rules. **Before you change a feature or
 - Clean up after an archive (v-DU)
 - Archived terms and new academic year (v-DU) — js/40
 - Load an archive back (v-DV)
+- One archive system, Close / Reopen / Delete a case (v-FP) — js/10, js/15, js/16, js/55
 - File split (v-DE)
 
 

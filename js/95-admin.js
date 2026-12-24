@@ -26,13 +26,11 @@ function renderAdmin(){
     +'<button class="unlock-exempt btn btn-outline" onclick="exportDB()">'+ic('download',16)+' Full Export</button>'
     +'</div></div>'
     +'<div class="card as-card"><h3 class="as-h3">'+ic('archive',18)+' Archive Client Data</h3>'
-    +'<p class="as-help">Select a client and date range to generate a read-only offline HTML archive. 1:1 data (by care period) and School Shadow (by school term) are archived separately. Please use a computer, not a phone.</p>'
+    +'<p class="as-help">One file per client, readable offline. Everything is best for the routine archive. 1:1 only and School only are there too. Please use a computer, not a phone.</p>'
     +'<div class="as-gl">Make an archive</div><div class="as-btns">'
-    +'<button class="unlock-exempt btn btn-outline" onclick="showArchiveModal(\'oneone\')">'+ic('archive',16)+' Archive 1:1 data…</button>'
-    +'<button class="unlock-exempt btn btn-outline" onclick="showArchiveModal(\'school\')">'+ic('school',16)+' Archive School Shadow…</button></div>'
+    +'<button class="unlock-exempt btn btn-outline" onclick="showArchiveModal()">'+ic('archive',16)+' Make an archive file…</button></div>'
     +'<div class="as-gl">Clean up</div><div class="as-btns">'
-    +'<button class="unlock-exempt btn btn-outline" onclick="showCleanUpFile(null,\'oneone\')">'+ic('eraser',16)+' Clean up 1:1 data from a file…</button>'
-    +'<button class="unlock-exempt btn btn-outline" onclick="showCleanUpFile(null,\'school\')">'+ic('eraser',16)+' Clean up School Shadow from a file…</button></div>'
+    +'<button class="unlock-exempt btn btn-outline" onclick="showCleanUpFile()">'+ic('eraser',16)+' Clean up from an archive file…</button></div>'
     +'<div class="as-gl">Load back</div><div class="as-btns">'
     +'<button class="unlock-exempt btn btn-outline" onclick="showLoadArchive()">'+ic('folder',16)+' Load an archive back…</button></div>'
     +'</div>';
@@ -76,7 +74,7 @@ function _asListHtml(){
 }
 function _asCaseHtml(){
   var q=_asQuery.trim().toLowerCase(),t=_todayLocal();
-  var cs=(DB.clients||[]).filter(function(c){return !q||(c.name||'').toLowerCase().indexOf(q)>=0;});
+  var cs=(DB.clients||[]).filter(function(c){return !_cfIsClosed(c)&&(!q||(c.name||'').toLowerCase().indexOf(q)>=0);});
   if(!cs.length)return '<div class="card"><p style="color:var(--muted)">No cases match.</p></div>';
   var supName={};(DB.users||[]).forEach(function(u){supName[u.id]=u.name;});
   var groups={},UN='__unassigned__';cs.forEach(function(c){var k=(c.supervisor&&supName[c.supervisor])?c.supervisor:UN;(groups[k]=groups[k]||[]).push(c);});
@@ -124,7 +122,7 @@ function _asEditCases(uid){
 }
 function _acHtml(){
   const u=DB.users.find(x=>x.id===_ac.uid)||{name:''};const q=_ac.q.trim().toLowerCase();
-  const cs=(DB.clients||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).filter(function(c){return !q||(c.name||'').toLowerCase().indexOf(q)>=0||_ac.sel[c.id];});
+  const cs=(DB.clients||[]).filter(function(c){return !_cfIsClosed(c);}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).filter(function(c){return !q||(c.name||'').toLowerCase().indexOf(q)>=0||_ac.sel[c.id];});
   const n=Object.keys(_ac.sel).length;
   return '<h3 style="margin-bottom:8px">Cases for '+esc(u.name)+'</h3><input type="text" id="ac-q" class="unlock-exempt" placeholder="Search a case" value="'+esc(_ac.q)+'" oninput="_acQ(this.value)" style="width:100%;margin-bottom:8px">'
     +'<div style="max-height:46vh;overflow-y:auto;display:flex;flex-wrap:wrap;gap:6px">'+cs.map(function(c){const on=!!_ac.sel[c.id];return '<button type="button" class="unlock-exempt" onclick="_acTog(\''+c.id+'\')" style="cursor:pointer;padding:5px 11px;border-radius:9px;font-size:.82rem;border:1.5px solid '+(on?'var(--primary)':'var(--border)')+';background:'+(on?'var(--primary-light)':'#fff')+';color:'+(on?'#0f4c6b':'var(--text)')+';font-weight:'+(on?'700':'400')+'">'+(on?ic('check',12)+' ':'')+esc(c.name)+'</button>';}).join('')+'</div>'
