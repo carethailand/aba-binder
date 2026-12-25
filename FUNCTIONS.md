@@ -535,6 +535,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_sessBlockAsk` | js/50-login-shell.js |
 | `_sessBlockOpen` | js/50-login-shell.js |
 | `_sessCmp` | js/99-helpers.js |
+| `_seTrials` | js/20-state-sessions.js |
 | `_sessCoverage` | js/80-session-entry.js |
 | `_sessDraftDropIfStale` | js/82-save-mastery.js |
 | `_sessDraftFlush` | js/82-save-mastery.js |

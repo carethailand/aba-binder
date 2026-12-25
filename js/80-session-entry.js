@@ -329,7 +329,7 @@ function _sessCoverage(){
       (l.sds||[]).forEach(function(sd){(sd.targets||[]).filter(function(t){return t.status!=='mastered'&&t.status!=='on_hold'&&!_isStimT(t);}).forEach(function(t){
         lt++;
         var id=l.id+'_'+sd.id+'_'+t.id,has=false;
-        if(t.dataType==='percent'){var e=document.getElementById('cor_'+id);has=!!(e&&e.value.trim()!=='');}
+        if(t.dataType==='percent'){var e=document.getElementById('cor_'+id);has=!!(e&&e.value.trim()!=='')||!!_pkGet('ft_'+id)||!!_pkGet('lt_'+id);} // a first or last trial alone is saved too
         else if(t.dataType==='rating'){has=!!document.querySelector('.cpi-btn[data-id="rt_'+id+'"].rating-sel');}
         else if(t.dataType==='tally'){var te=document.getElementById('tally_'+id);has=!!(te&&!isNaN(parseInt(te.value.trim())));}
         else if(t.dataType==='ta'){has=!!document.querySelector('.pk-pair[id^="pk_ta_'+id+'_"]:not([data-pkv=""])');} // v-EF: any step picked

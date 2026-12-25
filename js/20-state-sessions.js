@@ -294,6 +294,8 @@ function _seSchoolGridBlock(sess){
   var can=typeof _ssCanEditDay==='function'&&_ssCanEditDay(sess.date);
   return '<div style="background:#f0faed;border:1px solid #cfe9c9;border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:180px;font-size:.8rem;color:#2f6b2c">\uD83C\uDFEB The School grid boxes and NET numbers are changed on the School Shadow tab.'+(can?' Save any changes in this window first.':' Only a supervisor or the therapist who recorded the day can change them.')+'</div>'+(can?'<button class="btn btn-sm btn-outline" onclick="_ssGridEditGo(\''+sess.date+'\')">'+ic('pencil',14)+' Edit grid &amp; NET</button>':'')+'</div>';
 }
+// the number of trials set on a target (used when a saved target has a first trial but no total yet)
+function _seTrials(lid,tid){var l=DB.lessons.find(function(x){return x.id===lid;}),t=l&&(l.sds||[]).flatMap(function(x){return x.targets||[];}).find(function(x){return x.id===tid;});return (t&&parseInt(t.trialCount))||0;}
 function _doEditSession(sess){
   // Non-destructive inline editor — shows session data in a modal, saves back via upsert
   const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId).slice().sort((a,b)=>a.name.localeCompare(b.name));
@@ -491,7 +493,7 @@ async function _saveEditedSession(sessId){
       if(te.dataType==='percent'){
         const corEl=document.querySelector('.se-cor[data-lid="'+ld.lessonId+'"][data-tid="'+te.targetId+'"]');
         const totEl=document.querySelector('.se-tot[data-lid="'+ld.lessonId+'"][data-tid="'+te.targetId+'"]');
-        if(corEl&&corEl.value!==''){te.total=parseInt(totEl&&totEl.value)||te.total;te.correct=Math.min(parseInt(corEl.value)||0,te.total);te.pct=te.total>0?Math.round(te.correct/te.total*100):null;}
+        if(corEl&&corEl.value!==''){te.total=parseInt(totEl&&totEl.value)||te.total||_seTrials(ld.lessonId,te.targetId)||parseInt(corEl.value)||0;te.correct=Math.min(parseInt(corEl.value)||0,te.total);te.pct=te.total>0?Math.round(te.correct/te.total*100):null;}
       }
       // rating
       if(te.dataType==='rating'){
@@ -509,6 +511,7 @@ async function _saveEditedSession(sessId){
       }
       // TA steps (v-EF: one pick pair per step; C = '+', I / NR = '-' (NR also keeps nr:true), a prompt = 'P' + its code; empty = blank, no old field is removed unless the step is cleared)
       if(te.dataType==='ta'){
+        let _stCh=false;
         document.querySelectorAll('.se-ta-step[data-lid="'+ld.lessonId+'"][data-tid="'+te.targetId+'"]').forEach(function(sel){
           const si=parseInt(sel.dataset.si);
           if(te.steps&&te.steps[si]&&!te.steps[si].mastered)te.steps[si].result=sel.value;
@@ -521,7 +524,9 @@ async function _saveEditedSession(sessId){
           st.result=pk.r==='C'?'+':pk.r==='I'?'-':pk.r==='P'?'P':'';
           if(pk.nr)st.nr=true;else delete st.nr;
           if(pk.pc)st.pc=pk.pc;else delete st.pc;
+          _stCh=true;
         });
+        if(_stCh){const _n=te.steps.length,_c=te.steps.filter(function(x){return x&&x.result==='+';}).length;if(te.steps.some(function(x){return x&&x.result;}))te.pct=Math.round(_c/_n*100);else delete te.pct;} // the percent follows the steps, only when a step was changed on screen
       }
       // first trial + last trial (percent, checklist): v-EF
       const _pkF=document.getElementById('pk_e_ft_'+ld.lessonId+'_'+te.targetId),_pkL=document.getElementById('pk_e_lt_'+ld.lessonId+'_'+te.targetId);

@@ -286,7 +286,7 @@ async function saveSession(){
             });
             // percent = C steps / total — only record if at least one step was scored
             const cCount=entry.steps.filter(x=>x.result==='+').length;
-            const anyScored=entry.steps.some(x=>x.result!=='');
+            const anyScored=entry.steps.some(x=>!!x.result); // a mastered step has no result of its own: alone it is not data (it used to save a false 0%)
             if(anyScored&&target.taSteps.length>0)entry.pct=Math.round(cCount/target.taSteps.length*100);
             else entry._skipped=true;
             // update chaining records
@@ -319,13 +319,13 @@ async function saveSession(){
             entry.firstTrial=_ftPk.r;               // C / I / P (or an old N/A), same values as before
             if(_ftPk.nr)entry.firstNR=true;         // no response: stored as I + this tag
             if(_ftPk.pc)entry.firstPrompt=_ftPk.pc; // prompted: stored as P + the short code
-            if(target.dataType==='checklist')entry._skipped=false; // FT is the only data needed
+            if(target.dataType==='checklist')entry._skipped=false;else if(target.dataType==='percent')delete entry._skipped; // a first trial alone is data (a % target then has no percent)
           }
           if(_ltPk.r&&target.dataType==='percent'){ // v-EK: last trial only on % correct targets
             entry.lastTrial=_ltPk.r;
             if(_ltPk.nr)entry.lastNR=true;
             if(_ltPk.pc)entry.lastPrompt=_ltPk.pc;
-            if(target.dataType==='checklist')entry._skipped=false; // a last trial alone is still data (never dropped)
+            delete entry._skipped; // a last trial alone is still data (never dropped)
           }
 
           if(!entry._skipped){
