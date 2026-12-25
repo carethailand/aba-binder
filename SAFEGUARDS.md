@@ -4,7 +4,7 @@ Hi, and thank you for taking care with this. 💙 A quick note on *why* this fil
 
 **This app holds real clinical records for children in ABA therapy.** Lost data isn't an inconvenience here — it can mean a therapist's whole day of observations, or a supervisor's setup, gone. We have been through that several times, and it was painful. So the single most important thing in this project is: **never lose or overwrite data.** Features can wait; data safety cannot. Everything below exists to protect the people whose information lives in this app. When in doubt, choose the safer option and ask.
 
-**Current version:** `v2026-12-24-FP`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
+**Current version:** `v2026-12-25-FQ`. Since v2026-12-07-DE the binder is **split into files**: `index.html` (page shell), `css/app.css` and `js/NN-name.js` — read `MODULES.md` first (which file owns what) and search `FUNCTIONS.md` to find a function. Always **build on top of the current files** — never paste an older full copy over them, or you'll silently drop the protections below. The last single-file version is the git tag `pre-split-v2026-12-07-DD`.
 
 ---
 
@@ -69,8 +69,8 @@ Each feature below has its own must-keep rules. **Before you change a feature or
 - School Shadow rating targets (v-CX)
 - Fonts (v-CY)
 - Breaks (v-CZ)
-- Phase lines on lessons, one Edit + tick box (not released yet) — js/80, js/82, js/85, js/86, js/88
-- Phase lines on behaviour plans, same Edit + tick box (not released yet) — js/10, js/15, js/40, js/88, js/90, js/93
+- Phase lines on lessons, one Edit + tick box (v-FQ) — js/80, js/82, js/85, js/86, js/88
+- Phase lines on behaviour plans, same Edit + tick box (v-FQ) — js/10, js/15, js/40, js/88, js/90, js/93
 - Cover days (v-CN)
 - Stimuli Checklist (v-AY): therapists never write the lesson.
 - BIP tab follows the session's setting (v-BR).
