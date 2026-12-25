@@ -108,6 +108,7 @@ Each feature below has its own must-keep rules. **Before you change a feature or
 - Archived terms and new academic year (v-DU) — js/40
 - Load an archive back (v-DV)
 - One archive system, Close / Reopen / Delete a case (v-FP) — js/10, js/15, js/16, js/55
+- Progress Report, read-only, plain words (v-FQ) — js/40, js/55, js/93
 - File split (v-DE)
 
 

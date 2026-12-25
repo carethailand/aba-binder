@@ -301,38 +301,4 @@ function deleteReinforcer(idx,key){key=_rfKey(key);if(!requireActiveSession())re
 
 function saveNote(){if(!requireActiveSession())return;const text=document.getElementById('note-t').value.trim();if(!text)return;const c=DB.clients.find(x=>x.id===selectedClientId);if(!c.notes)c.notes=[];c.notes.push({id:uid(),kind:_workKind(),date:(getActiveState().date||_todayLocal()),author:currentUser.id,authorName:currentUser.name,type:['supervisor','director'].includes(currentUser.role)?'supervisor':'therapist',cat:(_snCatSel==='p'?'parent':'general'),text});_noteSaved(sbSaveClient(c));_clearFieldDraft('note-t');render();}
 
-function renderReport(){
-  const c=DB.clients.find(x=>x.id===selectedClientId);
-  const today=_todayLocal();
-  const lessons=DB.lessons.filter(l=>l.clientId===selectedClientId);
-  const sessions=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20);
-  const lRows=lessons.map(l=>{
-    const allT=l.sds.flatMap(sd=>sd.targets);
-    const mastTargets=allT.filter(t=>t.status==='mastered');
-    const activeT=allT.filter(t=>t.status!=='mastered'&&t.status!=='on_hold');
-    let latest='—';
-    for(const s of sessions){const ld=s.lessonData&&s.lessonData.find(x=>x.lessonId===l.id);if(ld&&ld.targets){const sc=ld.targets.filter(t=>t.pct!=null);if(sc.length){latest=Math.round(sc.reduce((a,t)=>a+t.pct,0)/sc.length)+'%';break;}}}
-    const mastList=mastTargets.length
-      ?'<div style="font-size:.75rem;font-weight:600;color:#2f6b2c;margin-bottom:2px">'+mastTargets.length+' mastered</div><div style="font-size:.72rem;color:#374151;line-height:1.5">'+mastTargets.map(t=>esc(t.name)).join(', ')+'</div>'
-      :'<span style="color:var(--muted);font-size:.78rem">none yet</span>';
-    const activeList=activeT.map(t=>'<div style="font-size:.72rem;margin:1px 0"><span style="background:#e2f0f7;color:#234b63;border-radius:4px;padding:1px 6px">'+esc(t.name)+'</span>'+(t.introducedDate?' <span style="color:var(--muted)">intro '+fmtDateShort(t.introducedDate)+'</span>':'')+'</div>').join('')||'<span style="color:var(--muted);font-size:.78rem">none</span>';
-    const sn=l.supNotes&&l.supNotes.length?l.supNotes[l.supNotes.length-1]:null;
-    const lIntro=l.sds.flatMap(sd=>sd.targets).map(t=>t.introducedDate).filter(Boolean).sort()[0]||'';
-    return '<tr><td><strong>'+esc(l.name)+'</strong>'+(lIntro?'<br><span style="font-size:.72rem;color:var(--muted)">intro '+_drFmtD(lIntro)+'</span>':'')+'</td><td><span class="badge badge-'+(l.phase==='maintenance'?'green':l.phase==='dt'?'purple':'blue')+'">'+l.phase+'</span></td><td style="font-size:.8rem">'+mastList+'</td><td style="font-size:.8rem">'+activeT.length+' active</td><td>'+latest+'</td><td>'+(sn?esc(sn.text.slice(0,60)):'-')+'</td></tr>';
-  }).join('')||'<tr><td colspan="6">No lessons.</td></tr>';
-  const bips=(DB.bips||[]).filter(b=>b.clientId===selectedClientId);
-  const bipGraphHtml=bips.map(bip=>{
-    const allMeas=bipMeasList(bip);
-    const measColors={frequency:'#d84a3a',duration:'#1f8ec4',rate:'#c98a12'};
-    const measYLabels={frequency:'Frequency (count)',duration:'Duration (min)',rate:'Rate (per hr)'};
-    return _bipCtxList(bip).map(function(cx){
-      const logs=DB.behaviors.filter(b=>b.clientId===selectedClientId&&b.bipId===bip.id&&_ctx(b.setting)===cx&&(!graphMonth||b.date.slice(0,7)===graphMonth));
-      const sfx='_'+(cx==='shadow'?'s':'o');
-      const graphs=allMeas.map(m=>'<div style="margin-bottom:8px"><div style="font-size:.78rem;font-weight:600;color:'+measColors[m]+'">'+measYLabels[m]+'</div>'+(logs.length>=1?'<div style="height:130px"><canvas id="bxch_'+bip.id+'_'+m+sfx+'"></canvas></div>':'<p style="font-size:.76rem;color:var(--muted)">No data yet.</p>')+'</div>').join('');
-      return '<div style="margin-bottom:18px"><h4 style="font-size:.9rem;margin-bottom:8px">'+esc(bip.name)+' <span style="font-weight:600;font-size:.78rem;color:'+(cx==='shadow'?'#8a6410':'#1a6f94')+'">\u00b7 '+(cx==='shadow'?_icSetting(true,13)+' School Shadow':_icSetting(false,13)+' 1:1')+'</span></h4>'+graphs+'</div>';
-    }).join('');
-  }).join('')||'<p style="color:var(--muted);font-size:.85rem">No BIPs defined.</p>';
-  const sNotes=(c.notes||[]).filter(n=>n.type==='supervisor').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(n=>'<div class="note-entry sup-note"><div class="note-meta">'+fmtDateShort(String(n.date||'').slice(0,10))+(_snCatOf(n)==='p'?' \u00b7 <b class="sn-tp">Parent</b>':'')+'</div><div class="note-text" style="white-space:normal">'+_rtNote(n.text)+'</div></div>').join('');
-  return '<div class="flex-end no-print" style="margin-bottom:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-primary btn-sm" onclick="openReportBuilder()">'+ic('file-text',15)+' Day report</button><button class="btn btn-outline btn-sm" onclick="window.print()">'+ic('printer',15)+' Quick print</button></div><div style="max-width:780px;margin:0 auto"><div class="card" style="border:2px solid var(--primary)"><div style="text-align:center;margin-bottom:18px"><h1 style="font-size:1.4rem;color:var(--primary)">Progress Report</h1><p style="color:var(--muted)">Client: <strong>'+esc(c.name)+'</strong> &nbsp;|&nbsp; '+_drFmtD(today)+'</p><p style="font-size:.85rem;color:var(--muted)">By: '+esc(currentUser.name)+'</p></div><h3 style="margin-bottom:10px">Lessons</h3><div style="overflow-x:auto"><table><thead><tr><th>Lesson</th><th>Phase</th><th>Mastered Targets</th><th>Active</th><th>Latest</th><th>Sup Note</th></tr></thead><tbody>'+lRows+'</tbody></table></div><hr><h3 style="margin:14px 0 10px">Behavior (BIP Graphs)</h3>'+bipGraphHtml+(sNotes?'<hr><h3 style="margin:14px 0 10px">General Notes</h3>'+sNotes:'')+'<hr><p style="font-size:.76rem;color:var(--muted);text-align:center">For questions contact your therapy team.</p></div></div>';
-}
 

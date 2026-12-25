@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v2026-12-24-FP: case file, close / reopen / delete (js/16), `sbBlankClosedClient` (js/10); Updated for v2026-12-22-FO: Load back first-trial results `_arcFtClean` / `_arcFtHas` / `_arcFtWant` / `_arcFtMissing` / `_arcFtApply` (js/15); Updated for v2026-12-22-FN: B7 fixes, toilet day memory `_tlDayKey` / `_tlDayGet` / `_tlDaySet` (js/94); Updated for v2026-12-19-FM: toilet success graph (js/94, js/15 `_arcChartJs`); Updated for v2026-12-18-FG: Toilet tab summary + Remark log (js/94); Updated for v2026-12-18-FF: Toilet tab screen (js/94), shared Reinforcer card (js/92); Updated for v2026-12-17-FE: toilet tab data (js/94, new file); Updated for v2026-12-17-FD: one running session, no other child; Updated for v2026-12-17-FC: session draft guards; Updated for v2026-12-17-FA: Add BIP start choice; Updated for v2026-12-17-EZ: Sup Notes by day; Updated for v2026-12-17-EY: same-day Baseline / Intervention split; Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v-FQ: Progress Report (js/93, new file); Updated for v2026-12-24-FP: case file, close / reopen / delete (js/16), `sbBlankClosedClient` (js/10); Updated for v2026-12-22-FO: Load back first-trial results `_arcFtClean` / `_arcFtHas` / `_arcFtWant` / `_arcFtMissing` / `_arcFtApply` (js/15); Updated for v2026-12-22-FN: B7 fixes, toilet day memory `_tlDayKey` / `_tlDayGet` / `_tlDaySet` (js/94); Updated for v2026-12-19-FM: toilet success graph (js/94, js/15 `_arcChartJs`); Updated for v2026-12-18-FG: Toilet tab summary + Remark log (js/94); Updated for v2026-12-18-FF: Toilet tab screen (js/94), shared Reinforcer card (js/92); Updated for v2026-12-17-FE: toilet tab data (js/94, new file); Updated for v2026-12-17-FD: one running session, no other child; Updated for v2026-12-17-FC: session draft guards; Updated for v2026-12-17-FA: Add BIP start choice; Updated for v2026-12-17-EZ: Sup Notes by day; Updated for v2026-12-17-EY: same-day Baseline / Intervention split; Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -388,6 +388,45 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_pkStep` | js/81-pick-sheet.js |
 | `_pkTaCount` | js/81-pick-sheet.js |
 | `_pkVal` | js/81-pick-sheet.js |
+| `_prAvg` | js/93-progress-report.js |
+| `_prBehavior` | js/93-progress-report.js |
+| `_prBody` | js/93-progress-report.js |
+| `_prByDay` | js/93-progress-report.js |
+| `_prByWeek` | js/93-progress-report.js |
+| `_prChange` | js/93-progress-report.js |
+| `_prCtl` | js/93-progress-report.js |
+| `_prDate` | js/93-progress-report.js |
+| `_prDots` | js/93-progress-report.js |
+| `_prDraw` | js/93-progress-report.js |
+| `_prEntries` | js/93-progress-report.js |
+| `_prGet` | js/93-progress-report.js |
+| `_prGroup` | js/93-progress-report.js |
+| `_prHtml` | js/93-progress-report.js |
+| `_prIn` | js/93-progress-report.js |
+| `_prInit` | js/93-progress-report.js |
+| `_prInner` | js/93-progress-report.js |
+| `_prLessons` | js/93-progress-report.js |
+| `_prMonday` | js/93-progress-report.js |
+| `_prNotes` | js/93-progress-report.js |
+| `_prParts` | js/93-progress-report.js |
+| `_prPct` | js/93-progress-report.js |
+| `_prPhaseAt` | js/93-progress-report.js |
+| `_prPrint` | js/93-progress-report.js |
+| `_prR1` | js/93-progress-report.js |
+| `_prRow` | js/93-progress-report.js |
+| `_prSchool` | js/93-progress-report.js |
+| `_prSchoolHas` | js/93-progress-report.js |
+| `_prSec` | js/93-progress-report.js |
+| `_prSsStat` | js/93-progress-report.js |
+| `_prStat` | js/93-progress-report.js |
+| `_prSvg` | js/93-progress-report.js |
+| `_prTargetRow` | js/93-progress-report.js |
+| `_prTargets` | js/93-progress-report.js |
+| `_prTick` | js/93-progress-report.js |
+| `_prToilet` | js/93-progress-report.js |
+| `_prToiletHas` | js/93-progress-report.js |
+| `_prWeekly` | js/93-progress-report.js |
+| `_prWeeks` | js/93-progress-report.js |
 | `_printHtml` | js/40-reports-print.js |
 | `_rbDateChanged` | js/40-reports-print.js |
 | `_rbOneOf` | js/40-reports-print.js |
@@ -948,7 +987,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `renderMasteredSection` | js/85-lessons-view.js |
 | `renderNotesTab` | js/92-abc-notes-report.js |
 | `renderProgramChecklist` | js/87-maint-checklist.js |
-| `renderReport` | js/92-abc-notes-report.js |
+| `renderReport` | js/93-progress-report.js |
 | `renderSchoolInfoTab` | js/72-school-info.js |
 | `renderSchoolShadowTab` | js/70-school-shadow.js |
 | `renderSessionEntry` | js/80-session-entry.js |
