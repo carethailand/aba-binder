@@ -276,7 +276,7 @@ function drawSessionGraph(lesson,sd,target,canvasId){
       ld.targets&&ld.targets.forEach(t=>{
         if(t.targetId!==target.id)return;
         const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(t.count/(s.sessTime||2)):null));
-        if(v!=null&&!t.na){labels.push(fmtDateShort(s.date)+'\n'+(s.txName||'').split(' ')[0]);vals.push(v);rawDates.push(s.date);}
+        if(v!=null&&!t.na){labels.push(fmtDateShort(s.date)+'\n'+(s.txName||'').split(' ')[0]);vals.push(target.dataType==='rating'?t.rating:v);rawDates.push(s.date);}
       });
     });
   });
