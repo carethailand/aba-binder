@@ -376,25 +376,6 @@ function saveBIPField(bipId,field,value){if(!requireActiveSession())return;
 // BIP — draw charts
 // ═══════════════════════════════════════════════════════
 function _bLogTs(b){var t=parseInt((''+(b.id||'')).slice(7),36);return isNaN(t)?0:t;}
-function markSDChange(lid,sdid){
-  if(!['supervisor','director'].includes(currentUser.role)){toast('Only supervisors can mark plan changes.');return;}
-  var l=DB.lessons.find(function(x){return x.id===lid;});if(!l)return;var sd=(l.sds||[]).find(function(x){return x.id===sdid;});if(!sd)return;if(!Array.isArray(sd.modHistory))sd.modHistory=[];
-  sd.modHistory.forEach(function(m){if(!m.id)m.id=uid();});
-  var existing=sd.modHistory.slice().sort(function(a,b){return (''+a.date).localeCompare(''+b.date);}).map(function(m){return '<div style="display:flex;align-items:center;gap:8px;font-size:.82rem;margin-bottom:4px"><span style="flex:1">'+esc(fmtDateShort(m.date))+' — '+esc(m.label||'plan change')+'</span><button class="btn btn-xs" style="color:#a3392b;border:1px solid #e6b3aa;background:#fff" data-l="'+lid+'" data-sd="'+sdid+'" data-id="'+m.id+'" onclick="delSDChange(this)">✕</button></div>';}).join('')||'<p style="font-size:.8rem;color:var(--muted)">No plan changes marked.</p>';
-  modal('<h3 style="margin-bottom:8px">Mark plan change</h3><div style="margin-bottom:10px">'+existing+'</div><div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="font-size:.8rem">Date<input id="chg-date" type="date" value="'+_workDate()+'" style="display:block"></label><label style="font-size:.8rem;flex:1;min-width:160px">Label<input id="chg-label" type="text" placeholder="e.g. faded prompt, added SD-R" style="display:block;width:100%"></label></div><div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end"><button class="btn btn-primary" data-l="'+lid+'" data-sd="'+sdid+'" onclick="addSDChange(this)">Add change</button><button class="btn btn-outline" onclick="closeModal()">Close</button></div>');
-}
-function addSDChange(btn){
-  var l=DB.lessons.find(function(x){return x.id===btn.dataset.l;});if(!l)return;var sd=(l.sds||[]).find(function(x){return x.id===btn.dataset.sd;});if(!sd)return;if(!Array.isArray(sd.modHistory))sd.modHistory=[];
-  var d=(document.getElementById('chg-date')||{}).value;var lb=((document.getElementById('chg-label')||{}).value||'').trim();
-  if(!d){toast('Pick a date');return;}
-  sd.modHistory.push({id:uid(),kind:_workKind(),date:d,label:lb,by:currentUser.id,byName:currentUser.name});
-  saveData();closeModal();render();
-}
-function delSDChange(btn){
-  var l=DB.lessons.find(function(x){return x.id===btn.dataset.l;});if(!l)return;var sd=(l.sds||[]).find(function(x){return x.id===btn.dataset.sd;});if(!sd)return;
-  sd.modHistory=(sd.modHistory||[]).filter(function(m){return m.id!==btn.dataset.id;});
-  saveData();markSDChange(l.id,sd.id);
-}
 function markBIPChange(bipId){
   if(!['supervisor','director'].includes(currentUser.role)){toast('Only supervisors can mark plan changes.');return;}
   var bip=(DB.bips||[]).find(function(x){return x.id===bipId;});if(!bip)return;if(!Array.isArray(bip.modHistory))bip.modHistory=[];

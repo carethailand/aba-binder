@@ -1236,3 +1236,15 @@ details.tl-trip[open]>summary .tl-rm{display:none;}
 .session-locked .pr-free button:not([disabled]),.view-only-mode .pr-free.pr-look button{pointer-events:auto!important;opacity:1!important;}
 .session-locked .pr-free .pr-chip.on,.view-only-mode .pr-free .pr-chip.on{background:var(--primary)!important}
 @media(max-width:640px){.pr-slide{display:block;font-size:.78rem;color:var(--muted);margin:0 2px 10px}.pr-tiles{grid-template-columns:1fr 1fr}.pr-ch{margin-left:0;flex-basis:100%}.pr-lab{width:100%}.pr-b{padding:4px 12px 12px}.pr-ml li{flex-wrap:wrap}}
+/* Phase lines (js/88): the box above Save, the list under a graph, the Changes list */
+.pl-box{border:1px solid #d3c4f7;background:#f6f2fe;border-radius:10px;padding:12px;margin-top:14px;font-size:.86rem}
+.pl-box[hidden],.pl-box [hidden]{display:none}
+.pl-tick{display:flex;align-items:center;gap:9px;margin:8px 0 0;min-height:34px;font-size:.88rem;color:var(--text);cursor:pointer}.pl-tick input{width:19px;height:19px;accent-color:#6d28d9}
+.pl-h{font-size:.79rem;color:var(--muted);margin-top:6px}
+.pl-key{display:flex;flex-wrap:wrap;gap:0 14px;font-size:.76rem;color:#4b5563;margin:3px 0 4px;line-height:1.5}
+.pl-li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 0;border-top:1px solid var(--border);font-size:.86rem}.pl-li>div{flex:1 1 220px;min-width:0}
+.pl-li small{display:block;color:var(--muted);font-size:.78rem;white-space:pre-line;overflow-wrap:anywhere;max-height:9em;overflow-y:auto}
+.pl-tag{font-size:.72rem;font-weight:700;border-radius:9px;padding:2px 9px;background:#eef1f4;color:#4b5563;white-space:nowrap}.pl-tag.on{background:#f0eafd;color:#6d28d9}
+.pl-bt{white-space:nowrap}
+.pl-rm{color:#a3392b;border:1px solid #e6b3aa;background:#fff}
+.pr-why{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:2px}

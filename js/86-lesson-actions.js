@@ -352,10 +352,11 @@ function editSD(lId,sId){if(!requireActiveSession())return;
     +'<div style="margin-top:10px"><label style="font-weight:600;font-size:.85rem;display:block;margin-bottom:4px">Teaching Style</label>'
     +'<select id="esd-ts" style="width:100%;margin-bottom:10px">'+styleOpts+'</select></div>'
     +'<div><label style="font-weight:600;font-size:.85rem;display:block;margin-bottom:4px">Teaching Steps <span style="font-weight:400;color:var(--muted);font-size:.78rem">(one per line — pre-fills all targets)</span></label>'
-    +'<textarea id="esd-tsteps" rows="4" style="font-size:.82rem">'+esc(existingSteps)+'</textarea></div>'
+    +'<textarea id="esd-tsteps" rows="4" style="font-size:.82rem">'+esc(existingSteps)+'</textarea></div>'+_plBox()
     +'<div style="display:flex;gap:8px;margin-top:14px">'
-    +'<button class="btn btn-primary" onclick="saveEditSD(\''+lId+'\',\''+sId+'\')">' + 'Save</button>'
+    +'<button class="btn btn-primary" onclick="saveEditSD(this)">Save</button>'
     +'<button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>');
+  _plOpen({lv:'sd',lid:lId,sid:sId},{sd:()=>_plVal('esd-sd'),r:()=>_plVal('esd-r'),style:()=>_plVal('esd-ts'),steps:()=>_plLines('esd-tsteps').join('\n')});
 }
 function addSDNote(lId,sId){if(!requireActiveSession())return;
   const el=document.getElementById('sdnadd_'+sId);
@@ -376,17 +377,14 @@ function saveSDNote(lId,sId,val){if(!requireActiveSession())return;
   else{sd.notes.push({id:uid(),kind:_workKind(),date:_today,authorId:currentUser.id,authorName:currentUser.name,text:_txt});}
   saveData();
 }
-function saveEditSD(lId,sId){if(!requireActiveSession())return;
-  const l=DB.lessons.find(x=>x.id===lId),sd=l.sds.find(x=>x.id===sId);
-  const _beforeSD=JSON.stringify({sd:sd.sd||'',response:sd.response||'',teachingStyle:sd.teachingStyle||'DTT',teachingSteps:sd.teachingSteps||[]});
-  sd.sd=document.getElementById('esd-sd').value.trim()||sd.sd;
-  sd.response=document.getElementById('esd-r').value.trim();
-  sd.teachingStyle=(document.getElementById('esd-ts')||{value:'DTT'}).value||'DTT';
-  sd.teachingSteps=(document.getElementById('esd-tsteps')||{value:''}).value.split('\n').map(s=>s.trim()).filter(Boolean);
-  const _afterSD=JSON.stringify({sd:sd.sd||'',response:sd.response||'',teachingStyle:sd.teachingStyle||'DTT',teachingSteps:sd.teachingSteps||[]});
-  /* plan-change is now manual (markSDChange) */
-  saveData();closeModal();render();
+// one Edit, one Save (js/88 _plSave): fresh copy, only the changed fields, edit recorded, line only when ticked
+function saveEditSD(btn){if(!requireActiveSession())return;
+  const v={sd:_plVal('esd-sd'),r:_plVal('esd-r'),ts:_plVal('esd-ts')||'DTT',st:_plLines('esd-tsteps')};
+  return _plSave(btn,function(srv,sd,t,has){
+    if(has.sd&&v.sd)sd.sd=v.sd;if(has.r)sd.response=v.r;if(has.style)sd.teachingStyle=v.ts;if(has.steps)sd.teachingSteps=v.st;
+  });
 }
+function _elRule(){return {pct:parseInt(_plVal('el-p'))||80,sessions:parseInt(_plVal('el-ss'))||3,therapists:parseInt(_plVal('el-tx'))||2};}
 // ── Edit lesson / target ──
 function editLesson(lId){if(!requireActiveSession())return;
   const l=DB.lessons.find(x=>x.id===lId);
@@ -394,14 +392,12 @@ function editLesson(lId){if(!requireActiveSession())return;
   '<label>Name<input id="el-n" type="text" value="'+esc(l.name)+'"></label>'+
   '<label style="margin-top:8px">Purpose / Goal<textarea id="el-pur" rows="2" placeholder="e.g. Increase compliance with adult instructions...">'+esc(l.purpose||'')+'</textarea></label>'+
   '<div class="form-row" style="margin-top:8px"><div class="fg-sm"><label>Mastery %<input id="el-p" type="number" value="'+l.masteryRule.pct+'"></label></div><div class="fg-sm"><label>Sessions<input id="el-ss" type="number" value="'+l.masteryRule.sessions+'"></label></div><div class="fg-sm"><label>Therapists<input id="el-tx" type="number" value="'+l.masteryRule.therapists+'"></label></div></div>'+
-  '<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-primary" onclick="saveEditLesson(\''+lId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>');
+  _plBox()+'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-primary" onclick="saveEditLesson(this)">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>');
+  _plOpen({lv:'lesson',lid:lId},{lname:()=>_plVal('el-n'),purpose:()=>_plVal('el-pur'),rule:()=>{const r=_elRule();return r.pct+'%, '+r.sessions+' session'+(r.sessions===1?'':'s')+', '+r.therapists+' therapist'+(r.therapists===1?'':'s');}});
 }
-function saveEditLesson(id){if(!requireActiveSession())return;
-  const l=DB.lessons.find(x=>x.id===id);
-  l.name=document.getElementById('el-n').value.trim()||l.name;
-  l.purpose=(document.getElementById('el-pur').value||'').trim();
-  l.masteryRule={pct:parseInt(document.getElementById('el-p').value)||80,sessions:parseInt(document.getElementById('el-ss').value)||3,therapists:parseInt(document.getElementById('el-tx').value)||2};
-  saveData();render();
+function saveEditLesson(btn){if(!requireActiveSession())return;
+  const v={n:_plVal('el-n'),p:_plVal('el-pur'),rule:_elRule()};
+  return _plSave(btn,function(srv,sd,t,has){if(has.lname&&v.n)srv.name=v.n;if(has.purpose)srv.purpose=v.p;if(has.rule)srv.masteryRule=v.rule;});
 }
 
 function deleteLesson(lId){if(!requireActiveSession())return;
@@ -497,7 +493,7 @@ async function applyMeetCriteria(lId,sId,tId,from){if(!requireActiveSession())re
     if(newIdx<0||newIdx>=steps2.length||newIdx===cur2){why='bad';return false;}
     if(!isSup&&(newIdx!==cur2+1||!_mcStepReady(srv,t2))){why='notmet';return false;}
     if(!t2.dtStepChanges)t2.dtStepChanges=[];
-    t2.dtStepChanges.push({kind:kind,from:cur2,to:newIdx,date:today,sessionCount:sessCountNow,by:currentUser.id,byName:currentUser.name,reason:'meet_criteria'});
+    t2.dtStepChanges.push({ts:Date.now(),kind:kind,from:cur2,to:newIdx,date:today,sessionCount:sessCountNow,by:currentUser.id,byName:currentUser.name,reason:'meet_criteria'});
     t2.dtStepIndex=newIdx;name=t2.name;stepTxt=steps2[newIdx]||'';
   });
   if(res==='ok'){closeModal();render();toast('✅ '+name+' → Step '+(newIdx+1)+': '+stepTxt,4000);return;}
@@ -521,73 +517,64 @@ function editTarget(lId,sId,tId){if(!requireActiveSession())return;
     (tSteps.length?'<div style="background:#e2f0f7;border:1px solid #b8dcef;border-radius:8px;padding:10px;margin-top:10px;font-size:.85rem"><strong>Current Teaching Step:</strong> Step '+(cur+1)+': '+(tSteps[cur]||'—')+'</div>':'');
   modal('<h3 style="margin-bottom:12px">Edit Target</h3>'+
   '<label>Name<input id="et-n" type="text" value="'+esc(t.name)+'"></label>'+
-  '<div class="form-row" style="margin-top:8px"><div class="fg-sm"><label>Trial count<input id="et-tr" type="number" value="'+t.trialCount+'"></label></div><div class="fg"><label>Status<select id="et-st"><option value="not_started"'+(t.status==='not_started'?' selected':'')+'>Not started</option><option value="in_progress"'+(t.status==='in_progress'?' selected':'')+'>In progress</option><option value="mastered"'+(t.status==='mastered'?' selected':'')+'>Mastered</option></select></label></div></div>'
+  '<div class="form-row" style="margin-top:8px"><div class="fg-sm"><label>Trial count<input id="et-tr" type="number" value="'+t.trialCount+'"></label></div><div class="fg"><label>Status<select id="et-st"><option value="not_started"'+(t.status==='not_started'?' selected':'')+'>Not started</option><option value="in_progress"'+(t.status==='in_progress'?' selected':'')+'>In progress</option><option value="mastered"'+(t.status==='mastered'?' selected':'')+'>Mastered</option>'+(['not_started','in_progress','mastered'].includes(t.status)?'':'<option value="'+esc(t.status||'')+'" selected>'+(t.status==='flagged'?'Ready to master':t.status==='on_hold'?'On hold':esc(t.status||''))+'</option>')+'</select></label></div></div>'
   +(['supervisor','director'].includes(currentUser.role)?'<div class="form-row" style="margin-top:8px"><div class="fg"><label>Data type<select id="et-dtype" onchange="document.getElementById(\'et-rs\').style.display=this.value===\'rating\'?\'\':\'none\'"><option value="percent"'+(t.dataType==="percent"?' selected':'')+'>% Correct</option><option value="ta"'+(t.dataType==="ta"?' selected':'')+'>Task Analysis (Chaining)</option><option value="rating"'+(t.dataType==="rating"?' selected':'')+'>Rating Scale</option><option value="tally"'+(t.dataType==="tally"?' selected':'')+'>Tally (raw count)</option><option value="checklist"'+(t.dataType==="checklist"?' selected':'')+'>First Trial</option><option value="stimuli"'+(t.dataType==="stimuli"?' selected':'')+'>Stimuli checklist</option></select></label></div></div><div id="et-rs" style="display:'+(t.dataType==='rating'?'':'none')+'">'+_rsForm(t.dataType==='rating'?t:null,l)+'</div>':'')+(t.dataType==='ta'?'<label style="margin-top:8px">TA Steps<textarea id="et-st2" rows="5">'+esc(t.taSteps.join('\n'))+'</textarea></label>'+(['supervisor','director'].includes(currentUser.role)?'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Override Current Step <span style="font-weight:400;color:var(--muted);font-size:.8rem">(overrides auto-advance)</span><select id="et-tastep" style="width:100%"><option value="">— auto (use mastery data) —</option>'+t.taSteps.map(function(s,i){return'<option value="'+i+'"'+(t.taStepOverride!=null&&t.taStepOverride===i?' selected':'')+'>Step '+(i+1)+': '+esc(s)+'</option>';}).join('')+'</select></label>':'')
     :'')+
   // v-FN: a tally target's goal (count + per minutes) can be changed after it is made (Songg 22 Dec); supervisors / directors, like Add target
   ((['supervisor','director'].includes(currentUser.role)&&t.dataType==='tally')?'<div class="form-row" style="margin-top:8px"><div class="fg-sm"><label>Goal count<input id="et-tally-goal" type="number" min="1" placeholder="e.g. 30" value="'+(t.tallyGoal!=null?esc(String(t.tallyGoal)):'')+'"></label></div><div class="fg-sm"><label>Per (min)<input id="et-tally-period" type="number" min="1" placeholder="e.g. 60" value="'+(t.tallyPeriod!=null&&!isNaN(parseInt(t.tallyPeriod))?esc(String(parseInt(t.tallyPeriod))):'')+'"></label></div></div>':'')+
   (['supervisor','director'].includes(currentUser.role)?'<label style="margin-top:8px">Target Notes <span style="font-weight:400;color:var(--muted);font-size:.8rem">(visible to TX)</span><textarea id="et-note" rows="3" placeholder="Specific instructions...">'+esc(t.note||'')+'</textarea></label>':'')+
-  supSection+_stimEditBlock(t)+
-  '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" onclick="saveEditTarget(\''+lId+'\',\''+sId+'\',\''+tId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button>'+(['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-outline unlock-exempt" style="margin-left:auto;color:#d84a3a;border-color:#d84a3a" onclick="confirmDeleteTarget(\''+lId+'\',\''+sId+'\',\''+tId+'\')">'+ic('trash',15)+' Delete</button>':'')+'</div>');
+  supSection+_stimEditBlock(t)+_plBox()+
+  '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" onclick="saveEditTarget(this)">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button>'+(['supervisor','director'].includes(currentUser.role)?'<button class="btn btn-outline unlock-exempt" style="margin-left:auto;color:#d84a3a;border-color:#d84a3a" onclick="confirmDeleteTarget(\''+lId+'\',\''+sId+'\',\''+tId+'\')">'+ic('trash',15)+' Delete</button>':'')+'</div>');
+  const get={name:()=>_plVal('et-n'),trials:()=>_plVal('et-tr'),status:()=>_plVal('et-st')},E=id=>document.getElementById(id);
+  if(t.dataType==='rating'&&E('rs-mast'))get.scale=()=>[...document.querySelectorAll('#rs-labs .rs-lab')].map(i=>i.value.trim()?i.dataset.v+' = '+i.value.trim():'').filter(Boolean).join(', ')+' · mastery '+(_plVal('rs-mast')||'from the lesson');
+  if(E('et-tally-goal'))get.goal=()=>(_plVal('et-tally-goal')||'none')+(_plVal('et-tally-period')?' per '+_plVal('et-tally-period')+' min':'');
+  if(E('et-note'))get.note=()=>_plVal('et-note');
+  if(E('et-st2'))get.tasteps=()=>_plLines('et-st2').join('\n');
+  if(E('et-tastep'))get.taov=()=>_plVal('et-tastep')===''?'auto':'Step '+(+_plVal('et-tastep')+1);
+  if(E('et-tsteps'))get.steps=()=>_plLines('et-tsteps').join('\n');
+  if(E('et-stim-on'))get.stim=()=>(E('et-stim-on').checked?'on':'off')+(_plLines('et-stim-list').length?': '+_plLines('et-stim-list').join(', '):'');
+  _plOpen({lv:'target',lid:lId,sid:sId,tid:tId},get);_PL.type=t.dataType;
 }
-function saveEditTarget(lId,sId,tId){if(!requireActiveSession())return;
-  const l=DB.lessons.find(x=>x.id===lId),sd=l.sds.find(x=>x.id===sId),t=sd.targets.find(x=>x.id===tId);
+function saveEditTarget(btn){if(!requireActiveSession()||!_PL)return;
+  const lId=_PL.ctx.lid,tId=_PL.ctx.tid,sup=['supervisor','director'].includes(currentUser.role),E=id=>document.getElementById(id);
   // rating box (supervisors / directors): read before anything is changed, so a missing 0 label stops the save cleanly
-  const _etDt=document.getElementById('et-dtype');let _etRs=null;
-  if(_etDt&&_etDt.value==='rating'){_etRs=_rsRead();if(!_etRs)return;}
-  t.name=document.getElementById('et-n').value.trim()||t.name;
-  if(['supervisor','director'].includes(currentUser.role)){
-    const dtypeEl=document.getElementById('et-dtype');
-    if(dtypeEl&&dtypeEl.value&&dtypeEl.value!==t.dataType){
-      const newDtype=dtypeEl.value;
-      // Put existing target on hold (preserves all data)
+  const dt=E('et-dtype')?E('et-dtype').value:'';let rs=null;
+  if(dt==='rating'){rs=_rsRead();if(!rs)return;}
+  // everything on the form is read now, before the save waits for the network
+  const v={name:_plVal('et-n'),tr:parseInt(_plVal('et-tr')),st:_plVal('et-st'),note:_plVal('et-note'),ta:_plLines('et-st2'),tov:_plVal('et-tastep'),steps:E('et-tsteps')?_plLines('et-tsteps'):null,
+    goal:parseInt(_plVal('et-tally-goal'))||null,per:parseInt(_plVal('et-tally-period')),stimOn:!!(E('et-stim-on')&&E('et-stim-on').checked),stim:_plLines('et-stim-list')};
+  const l=DB.lessons.find(x=>x.id===lId),cur=l&&(l.sds||[]).flatMap(x=>x.targets||[]).find(x=>x.id===tId);if(!cur)return;
+  const step0=cur.dtStepIndex||0,step1=E('et-dtstep')?(parseInt(E('et-dtstep').value)||0):step0;
+  const newType=!!(sup&&dt&&dt!==_PL.type),moved=!newType&&sup&&step1!==step0;
+  const scNow=moved?DB.sessions.filter(s=>s.clientId===selectedClientId&&s.lessonData&&s.lessonData.some(ld=>ld.lessonId===lId&&ld.targets&&ld.targets.some(tt=>tt.targetId===tId&&(tt.pct!=null||tt.rating!=null)&&!tt.na))).length:0;
+  return _plSave(btn,function(srv,sd,t,has,e){
+    if(has.name&&v.name)t.name=v.name;
+    if(newType){
+      // Put existing target on hold (preserves all data), create a new target with the same name and the new data type
       t.status='on_hold';
-      // Create new target with same name, new data type
-      const newT={id:uid(),name:t.name,dataType:newDtype,taSteps:newDtype==='ta'?[]:[],chainingMode:'forward',stepMasteryRecords:{},ratingScale:newDtype==='rating'?_etRs:null,tallyGoal:null,tallyPeriod:null,status:'in_progress',introducedDate:_workDate(),introducedKind:_workKind(),addedDate:_workDate(),addedKind:_workKind(),masteredDate:'',trialCount:t.trialCount||10,teachingSteps:t.teachingSteps||[],dtStepIndex:0,dtStepChanges:[],firstTrialData:[],note:t.note||''};
-      sd.targets.push(newT);
-      toast('Data type changed — original target put on hold, new target created.');
-      sbSaveLesson(l);render();closeModal();
+      sd.targets.push({id:uid(),name:t.name,dataType:dt,taSteps:[],chainingMode:'forward',stepMasteryRecords:{},ratingScale:dt==='rating'?rs:null,tallyGoal:null,tallyPeriod:null,status:'in_progress',introducedDate:e.date,introducedKind:e.kind,addedDate:e.date,addedKind:e.kind,masteredDate:'',trialCount:t.trialCount||10,teachingSteps:t.teachingSteps||[],dtStepIndex:0,dtStepChanges:[],firstTrialData:[],note:t.note||''});
       return;
     }
-  }
-  if(_etRs&&t.dataType==='rating')t.ratingScale=_etRs;
-  t.trialCount=parseInt(document.getElementById('et-tr').value)||t.trialCount;
-  t.status=document.getElementById('et-st').value;
-  const noteEl=document.getElementById('et-note');if(noteEl){const _nv=noteEl.value.trim();if(_nv!==(t.note||'')){t.note=_nv;t.noteDate=_workDate();t.noteKind=_workKind();}}
-  if(t.dataType==='ta'){
-    const el=document.getElementById('et-st2');if(el)t.taSteps=el.value.split('\n').map(s=>s.trim()).filter(Boolean);
-    const taOvEl=document.getElementById('et-tastep');
-    if(taOvEl){const v=taOvEl.value;t.taStepOverride=(v===''?null:parseInt(v));}
-  }
-  if(['supervisor','director'].includes(currentUser.role)){
-    const tsEl=document.getElementById('et-tsteps');
-    if(tsEl){
-      const newSteps=tsEl.value.split('\n').map(s=>s.trim()).filter(Boolean);
-      t.teachingSteps=newSteps;
-      // if steps changed, reset dtStepIndex if out of range
-      if(t.dtStepIndex>=newSteps.length)t.dtStepIndex=0;
-    }
-    const tgEl=document.getElementById('et-tally-goal'),tpEl=document.getElementById('et-tally-period');
-    if(tgEl&&t.dataType==='tally'){
-      t.tallyGoal=parseInt(tgEl.value)||null;
+    if(has.scale&&rs)t.ratingScale=rs;
+    if(has.trials&&v.tr)t.trialCount=v.tr;
+    if(has.status)t.status=v.st;
+    if(has.note){t.note=v.note;t.noteDate=e.date;t.noteKind=e.kind;}
+    if(has.tasteps)t.taSteps=v.ta;
+    if(has.taov)t.taStepOverride=v.tov===''?null:parseInt(v.tov);
+    if(v.steps&&(has.steps||!(t.teachingSteps&&t.teachingSteps.length)))t.teachingSteps=v.steps; // steps shown from the SD are kept on the target, as before
+    if(has.goal){
+      t.tallyGoal=v.goal;
       // an older non-number period (not minutes) is kept when the box is left empty; a typed number replaces it
-      if(tpEl){var _np=parseInt(tpEl.value);t.tallyPeriod=_np>0?_np:((t.tallyPeriod!=null&&isNaN(parseInt(t.tallyPeriod)))?t.tallyPeriod:null);}
+      t.tallyPeriod=v.per>0?v.per:((t.tallyPeriod!=null&&isNaN(parseInt(t.tallyPeriod)))?t.tallyPeriod:null);
     }
-    const soEl=document.getElementById('et-stim-on');
-    if(soEl){t.stimOn=soEl.checked;const slEl=document.getElementById('et-stim-list');if(slEl)t.stimuli=slEl.value.split('\n').map(s=>s.trim()).filter(Boolean);}
-    const dsEl=document.getElementById('et-dtstep');
-    if(dsEl){
-      const newIdx=parseInt(dsEl.value)||0;
-      if(newIdx!==(t.dtStepIndex||0)){
-        if(!t.dtStepChanges)t.dtStepChanges=[];
-        const today=_workDate();
-        const scNow=DB.sessions.filter(s=>s.clientId===selectedClientId&&s.lessonData&&s.lessonData.some(ld=>ld.lessonId===lId&&ld.targets&&ld.targets.some(tt=>tt.targetId===tId&&(tt.pct!=null||tt.rating!=null)&&!tt.na))).length;
-        t.dtStepChanges.push({kind:_workKind(),from:t.dtStepIndex||0,to:newIdx,date:today,sessionCount:scNow,by:currentUser.id,byName:currentUser.name,reason:'manual_edit'});
-        t.dtStepIndex=newIdx;
-      }
+    if(has.stim){t.stimOn=v.stimOn;t.stimuli=v.stim;}
+    if(moved){
+      if(!t.dtStepChanges)t.dtStepChanges=[];
+      t.dtStepChanges.push({ts:e.ts,kind:e.kind,from:t.dtStepIndex||0,to:step1,date:e.date,sessionCount:scNow,by:e.by,byName:e.byName,reason:'manual_edit'});
+      t.dtStepIndex=step1;
     }
-  }
-  sbSaveLesson(l);render();
+    if(has.steps&&(t.dtStepIndex||0)>=t.teachingSteps.length)t.dtStepIndex=0; // the current step was taken out of the list
+  },{force:newType||moved,msg:newType?'Data type changed. The first target is on hold, a new target was made.':''});
 }
 function confirmDeleteTarget(lId,sId,tId){
   const l=DB.lessons.find(x=>x.id===lId),sd=l&&l.sds.find(x=>x.id===sId),t=sd&&sd.targets.find(x=>x.id===tId);

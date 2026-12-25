@@ -171,7 +171,7 @@ function renderLessonCard(lesson){
     if(_isSup)sdNotesHtml+=_noteAddBox('sdnadd_'+sd.id,'Add SD note for TX…','onclick="addSDNote(\''+lesson.id+'\',\''+sd.id+'\')"');
     if(_sdNotes.length)sdNotesHtml+=_noteFeed(_sdNotes.map(function(n,ni){return {n:n,i:ni,btns:_noteBtns('sd',n,{lid:lesson.id,sid:sd.id,idx:ni})};}),{tone:'sd'});
     if(sdNotesHtml)sdNotesHtml='<div style="margin-bottom:10px">'+sdNotesHtml+'</div>';
-    return '<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdStyleBadge+(_sdFlag?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'')+(_isSup?'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();editSD(\''+lesson.id+'\',\''+sd.id+'\')">'+ic('pencil',13)+' SD</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();markSDChange(\''+lesson.id+'\',\''+sd.id+'\')" title="Mark a plan change on the graph">'+ic('chart-line',13)+' Change</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();addTarget(\''+lesson.id+'\',\''+sd.id+'\')">+ Target</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'on_hold\')" title="Put all targets on hold">'+ic('pause',13)+' Hold SD</button> <button class="btn btn-xs btn-green no-print unlock-exempt" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'mastered\')" title="Mark all targets mastered">'+ic('check',13)+' Master SD</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbe0da;color:#a3392b;border:1px solid #e6b3aa" onclick="event.stopPropagation();deleteSD(\''+lesson.id+'\',\''+sd.id+'\')" title="Delete this SD">'+ic('trash',14)+'</button>':'')+' </summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+sdNotesHtml+tHtml+holdHtml+mastHtml+'</div></details>';
+    return '<details class="sd-block" data-sdid="'+sd.id+'"><summary class="sd-header"><span class="det-arrow" style="display:inline-block;transition:transform .15s;color:#234b63;font-size:.8rem;margin-right:2px">▶</span><h4>SD'+(si+1)+': '+esc(sd.sd)+'</h4>'+_sdTagHtml(sd)+sdStyleBadge+(_sdFlag?'<span class="badge badge-yellow" style="font-size:.72rem" title="A target here is ready to master">M</span>':'')+(_isSup?'<button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();editSD(\''+lesson.id+'\',\''+sd.id+'\')">'+ic('pencil',13)+' SD</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();showChanges(\''+lesson.id+'\',\''+sd.id+'\')" title="What was edited, and the lines on the graph">'+ic('chart-line',13)+' Changes</button> <button class="btn btn-xs btn-outline no-print unlock-exempt" onclick="event.stopPropagation();addTarget(\''+lesson.id+'\',\''+sd.id+'\')">+ Target</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbeecb;color:#8a6410;border:1px solid #e8c14e" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'on_hold\')" title="Put all targets on hold">'+ic('pause',13)+' Hold SD</button> <button class="btn btn-xs btn-green no-print unlock-exempt" onclick="event.stopPropagation();setSDStatus(\''+lesson.id+'\',\''+sd.id+'\',\'mastered\')" title="Mark all targets mastered">'+ic('check',13)+' Master SD</button> <button class="btn btn-xs no-print unlock-exempt" style="background:#fbe0da;color:#a3392b;border:1px solid #e6b3aa" onclick="event.stopPropagation();deleteSD(\''+lesson.id+'\',\''+sd.id+'\')" title="Delete this SD">'+ic('trash',14)+'</button>':'')+' </summary><div class="sd-body"><p style="font-size:.82rem;color:#374151;margin-bottom:6px"><strong style="color:#234b63">R:</strong> '+esc(sd.response)+'</p>'+sdNotesHtml+tHtml+holdHtml+mastHtml+'</div></details>';
   }).join('');
 
   // Status buttons (supervisor only)
@@ -621,63 +621,23 @@ function drawLessonChart(lesson,sd,target){
   canvas.width=_w||document.getElementById('app').offsetWidth||400;
   canvas.height=140;
   const existing=Chart.getChart(canvas);if(existing)existing.destroy();
-  const sessions=DB.sessions.filter(s=>s.clientId===selectedClientId&&(!graphMonth||s.date.slice(0,7)===graphMonth)).sort((a,b)=>a.date.localeCompare(b.date));
-  const labels=[],vals=[],sessionDates=[];
+  const sessions=DB.sessions.filter(s=>s.clientId===selectedClientId&&(!graphMonth||s.date.slice(0,7)===graphMonth)).sort(_sessCmp);
+  const labels=[],vals=[],sessionDates=[],ats=[];
   sessions.forEach(s=>{s.lessonData&&s.lessonData.forEach(ld=>{if(ld.lessonId!==lesson.id)return;ld.targets&&ld.targets.forEach(t=>{if(t.targetId!==target.id)return;if(t.na)return;
-const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(target.dataType==='tally'?t.count/(s.sessTime||4):t.count):null));if(v!=null){labels.push(fmtDateShort(s.date)+'\n'+(s.txName||'').split(' ')[0]);sessionDates.push(s.date);vals.push(target.dataType==='rating'?t.rating:v);}});});});
+const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(target.dataType==='tally'?t.count/(s.sessTime||4):t.count):null));if(v!=null){labels.push(fmtDateShort(s.date)+'\n'+(s.txName||'').split(' ')[0]);sessionDates.push(s.date);ats.push(_sessSavedAt(s));vals.push(target.dataType==='rating'?t.rating:v);}});});});
   if(!labels.length){if(wrapEl)wrapEl.innerHTML='<p style="font-size:.78rem;color:var(--muted);padding:8px 0">'+ic('chart-line',14)+' No session data yet for this target.</p>';return;}
   if(wrapEl)wrapEl.style.border='1px solid #1f8ec4';
   const isRating=target.dataType==='rating';
   const isTally=target.dataType==='tally';
   const maxY=isRating?(_rsOf(target).max+0.5):isTally?Math.max(10,_tallyGoalHr(target)||0,...(vals.length?vals:[10]))*1.2:108;
   const masteryLine=isRating?_rsGoal(lesson,target):isTally?_tallyGoalHr(target):lesson.masteryRule.pct||80;
-  // Phase change lines: find indices where dtStepChanges happened
-  const stepChanges=(target.dtStepChanges||[]).filter(c=>c.date);
-  const phaseLines=stepChanges.map(c=>{
-    if(sessionDates.length===0)return null;
-    const steps=target.teachingSteps||[];
-    const _lbl='Step '+(c.to+1)+': '+(steps[c.to]||'');
-    // All-time view: pin by stored session count (disambiguates same-date sessions)
-    if(c.sessionCount!=null&&!graphMonth){
-      return{idx:Math.min(c.sessionCount,sessionDates.length-1),label:_lbl};
-    }
-    // Month view (or legacy change without count): place by date within the visible points
-    const afterIdx=sessionDates.findIndex(d=>d>=c.date);
-    if(afterIdx<0)return null;                          // change is newer than all visible sessions
-    if(afterIdx===0&&sessionDates[0]!==c.date)return null; // change predates this window
-    return{idx:afterIdx,label:_lbl};
-  }).filter(Boolean);
-  const sdModLines=((sd&&sd.modHistory)||[]).map(function(m){
-    if(!m.date||!sessionDates.length)return null;
-    const _ai=sessionDates.findIndex(function(d){return d>=m.date;});
-    return _ai>=0?{idx:_ai,label:m.label}:null;
-  }).filter(Boolean).filter(function(v,i,a){return a.findIndex(function(x){return x.idx===v.idx;})===i;});
-  const sdModPlugin=_makeModPlugin('sdMod',sdModLines);
-  // Custom plugin: draw vertical phase change lines + labels
-  const phaseLinePlugin={id:'phaseLines',afterDraw(chart){
-    const ctx2=chart.ctx,xAxis=chart.scales.x,yAxis=chart.scales.y;
-    phaseLines.forEach(pl=>{
-      if(pl.idx>=xAxis.ticks.length)return;
-      const x=xAxis.getPixelForTick(pl.idx);
-      ctx2.save();
-      ctx2.strokeStyle='#e6a71f';ctx2.lineWidth=2;ctx2.setLineDash([5,3]);
-      ctx2.beginPath();ctx2.moveTo(x,yAxis.top);ctx2.lineTo(x,yAxis.bottom);ctx2.stroke();
-      ctx2.setLineDash([]);
-      ctx2.font='bold 8px sans-serif';
-      const tag=pl.label.length>16?pl.label.slice(0,15)+'…':pl.label;
-      const tw=ctx2.measureText(tag).width+8;
-      const tx=x-tw/2,ty=yAxis.bottom+16;
-      ctx2.fillStyle='#e6a71f';
-      ctx2.beginPath();ctx2.rect(tx,ty,tw,14);ctx2.fill();
-      ctx2.fillStyle='#6e4e12';ctx2.textAlign='center';
-      ctx2.fillText(tag,x,ty+10);
-      ctx2.restore();
-    });
-  }};
+  const G=_plChart(sd,target,sessionDates,ats); // change, step and break lines, between the points (js/88)
+  _plRoom(canvas,G,140);
   _chWin(canvas,labels.length);
   new Chart(canvas,{type:'line',data:{labels,datasets:[
-    {label:'Score',data:vals,borderColor:'#1f8ec4',backgroundColor:'rgba(41,171,226,.1)',tension:0,fill:true,pointRadius:5,pointHoverRadius:7,segment:_brkSegment(_brkChartLines(sessionDates))},
+    {label:'Score',data:vals,borderColor:'#1f8ec4',backgroundColor:'rgba(41,171,226,.1)',tension:0,fill:true,pointRadius:5,pointHoverRadius:7,segment:_brkSegment(G)},
     {label:'Mastery '+masteryLine+(isRating?'':isTally?'/hr':'%'),data:labels.map(()=>masteryLine),borderColor:'#4fa14a',borderDash:[4,4],pointRadius:0,borderWidth:1.5,fill:false}
-  ]},plugins:[phaseLinePlugin,sdModPlugin,_makeClientBreakPlugin('clBrk',_brkChartLines(sessionDates))],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},plugins:{legend:{display:false},tooltip:{callbacks:{title:ctx=>ctx[0].label.replace('\n',' — '),label:ctx=>isRating?'Rating: '+ctx.parsed.y:isTally?(Math.round(ctx.parsed.y*10)/10)+'/hr':ctx.parsed.y+'% correct'}}},scales:{y:{beginAtZero:true,min:0,max:maxY,ticks:{stepSize:isRating?1:isTally?undefined:20,callback:v=>isRating?v:isTally?(Math.round(v*10)/10)+'/hr':v+'%'},title:{display:true,text:isRating?'Rating':isTally?'Rate (/hr)':'% Correct',font:{size:10}}},x:{ticks:{font:{size:9},maxRotation:45,minRotation:30},title:{display:false}}}}});
+  ]},plugins:[_makePhaseLines('plLes',G,labels.length)],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:G.length>1?34:18}},plugins:{legend:{display:false},tooltip:{callbacks:{title:ctx=>ctx[0].label.replace('\n',' — '),label:ctx=>isRating?'Rating: '+ctx.parsed.y:isTally?(Math.round(ctx.parsed.y*10)/10)+'/hr':ctx.parsed.y+'% correct'}}},scales:{y:{beginAtZero:true,min:0,max:maxY,ticks:{stepSize:isRating?1:isTally?undefined:20,callback:v=>isRating?v:isTally?(Math.round(v*10)/10)+'/hr':v+'%'},title:{display:true,text:isRating?'Rating':isTally?'Rate (/hr)':'% Correct',font:{size:10}}},x:{offset:_plEdge(G,labels.length),ticks:{font:{size:9},maxRotation:45,minRotation:30},title:{display:false}}}}});
+  _plKey(canvas,G,target);
 }
 

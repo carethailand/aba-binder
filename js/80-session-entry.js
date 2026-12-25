@@ -82,13 +82,14 @@ function _ftStrip(lesson,target,points,label,sd){
   points=(points||[]).slice().sort(function(a,b){return a.date.localeCompare(b.date);});
   if(!points.length)return '';
   const marks=[];
-  (target.dtStepChanges||[]).filter(function(c){return c.date;}).forEach(function(c){var st=(target.teachingSteps&&target.teachingSteps.length)?target.teachingSteps:((sd&&sd.teachingSteps)||[]);var nm=st[c.to||0];marks.push({date:c.date,color:'#EF9F27',label:'S'+((c.to||0)+1),text:'Step '+((c.to||0)+1)+(nm?': '+nm:'')});});
+  (target.dtStepChanges||[]).filter(function(c){return c.date;}).forEach(function(c){var st=(target.teachingSteps&&target.teachingSteps.length)?target.teachingSteps:((sd&&sd.teachingSteps)||[]);var nm=st[c.to||0];marks.push({m:{k:'s',date:c.date,ts:c.ts},date:c.date,color:'#EF9F27',label:'S'+((c.to||0)+1),text:'Step '+((c.to||0)+1)+(nm?': '+nm:'')});});
   if(target.masteredDate)marks.push({date:target.masteredDate,color:'#4fa14a',label:'M',text:'Mastered'});
-  if(sd&&sd.modHistory)sd.modHistory.forEach(function(m){if(m.date)marks.push({date:m.date,color:'#8b5cf6',label:'✎',text:m.label||'Plan change'});});
+  _plOwn(sd,target).forEach(function(m){marks.push({m:m,date:m.date,color:'#8b5cf6',label:'✎',text:m.label||'Plan change'});});
+  const _pp=points.map(function(p){return {date:p.date,at:_plFtAt(p)};}); // a line made after a result of the same day stands after it
   _brkList().forEach(function(b){if(points.some(function(p){return p.date<b.date;})&&points.some(function(p){return p.date>=b.date;}))marks.push({date:b.date,color:'#64748b',label:'\u23F8',text:_brkTxt(b)});}); // v-CZ breaks
   const byGap={};
   marks.forEach(function(m){
-    var idx=points.findIndex(function(p){return p.date>=m.date;});
+    var idx=m.m&&m.m.ts?_plIdx(m.m,_pp):points.findIndex(function(p){return p.date>=m.date;});
     if(idx<0)idx=points.length; // marker after the last dot -> show it at the end (was silently dropped)
     if(idx===0&&m.date<points[0].date)return; // v-FN: dated before the first result still in the binder (older results archived, or the target came later): listed below the strip, no marker piled up at its start
     (byGap[idx]=byGap[idx]||[]).push(m);
@@ -268,15 +269,15 @@ function drawSessionGraph(lesson,sd,target,canvasId){
   const canvas=document.getElementById(canvasId);
   if(!canvas)return;
   const existingSess=Chart.getChart(canvas);if(existingSess)existingSess.destroy();
-  const sessions=DB.sessions.filter(s=>s.clientId===selectedClientId&&(!graphMonth||s.date.slice(0,7)===graphMonth)).sort((a,b)=>a.date.localeCompare(b.date));
-  const labels=[],vals=[],rawDates=[];
+  const sessions=DB.sessions.filter(s=>s.clientId===selectedClientId&&(!graphMonth||s.date.slice(0,7)===graphMonth)).sort(_sessCmp);
+  const labels=[],vals=[],rawDates=[],ats=[];
   sessions.forEach(s=>{
     s.lessonData&&s.lessonData.forEach(ld=>{
       if(ld.lessonId!==lesson.id)return;
       ld.targets&&ld.targets.forEach(t=>{
         if(t.targetId!==target.id)return;
         const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(t.count/(s.sessTime||2)):null));
-        if(v!=null&&!t.na){labels.push(fmtDateShort(s.date)+'\n'+(s.txName||'').split(' ')[0]);vals.push(target.dataType==='rating'?t.rating:v);rawDates.push(s.date);}
+        if(v!=null&&!t.na){labels.push(fmtDateShort(s.date)+'\n'+(s.txName||'').split(' ')[0]);vals.push(target.dataType==='rating'?t.rating:v);rawDates.push(s.date);ats.push(_sessSavedAt(s));}
       });
     });
   });
@@ -285,54 +286,14 @@ function drawSessionGraph(lesson,sd,target,canvasId){
   const isTally=target.dataType==='tally';
   const maxY=isRating?(_rsOf(target).max+0.5):isTally?Math.max(10,_tallyGoalHr(target)||0,...(vals.length?vals:[10]))*1.2:108;
   const masteryLine=isRating?_rsGoal(lesson,target):isTally?_tallyGoalHr(target):lesson.masteryRule.pct||80;
-  // phase change lines
-  const sgStepChanges=(target.dtStepChanges||[]).filter(c=>c.date);
-  const sgPhaseLines=sgStepChanges.map(c=>{
-    if(rawDates.length===0)return null;
-    const sgSteps=target.teachingSteps||[];
-    const _lbl='Step '+(c.to+1)+': '+(sgSteps[c.to]||'');
-    // All-time view: pin by stored session count (disambiguates same-date sessions)
-    if(c.sessionCount!=null&&!graphMonth){
-      return{idx:Math.min(c.sessionCount,rawDates.length-1),label:_lbl};
-    }
-    // Month view (or legacy change without count): place by date within the visible points
-    const sgAfterIdx=rawDates.findIndex(d=>d>=c.date);
-    if(sgAfterIdx<0)return null;                       // change is newer than all visible sessions
-    if(sgAfterIdx===0&&rawDates[0]!==c.date)return null; // change predates this window
-    return{idx:sgAfterIdx,label:_lbl};
-  }).filter(Boolean);
-  const sgSdModLines=((sd&&sd.modHistory)||[]).map(function(m){
-    if(!m.date||!rawDates.length)return null;
-    const _ai=rawDates.findIndex(function(d){return d>=m.date;});
-    return _ai>=0?{idx:_ai,label:m.label}:null;
-  }).filter(Boolean).filter(function(v,i,a){return a.findIndex(function(x){return x.idx===v.idx;})===i;});
-  const sgSdModPlugin=_makeModPlugin('sgSdMod',sgSdModLines);
-  const sgPhasePlugin={id:'sgPhaseLines',afterDraw(chart){
-    if(!sgPhaseLines.length)return;
-    const ctx2=chart.ctx,xAxis=chart.scales.x,yAxis=chart.scales.y;
-    sgPhaseLines.forEach(pl=>{
-      if(pl.idx>=xAxis.ticks.length)return;
-      const x=xAxis.getPixelForTick(pl.idx);
-      ctx2.save();
-      ctx2.strokeStyle='#e6a71f';ctx2.lineWidth=2;ctx2.setLineDash([5,3]);
-      ctx2.beginPath();ctx2.moveTo(x,yAxis.top);ctx2.lineTo(x,yAxis.bottom);ctx2.stroke();
-      ctx2.setLineDash([]);
-      ctx2.font='bold 8px sans-serif';
-      const tag=pl.label.length>16?pl.label.slice(0,15)+'…':pl.label;
-      const tw=ctx2.measureText(tag).width+8;
-      const tx=x-tw/2,ty=yAxis.bottom+16;
-      ctx2.fillStyle='#e6a71f';
-      ctx2.beginPath();ctx2.rect(tx,ty,tw,14);ctx2.fill();
-      ctx2.fillStyle='#6e4e12';ctx2.textAlign='center';
-      ctx2.fillText(tag,x,ty+10);
-      ctx2.restore();
-    });
-  }};
+  const G=_plChart(sd,target,rawDates,ats); // change, step and break lines, between the points (js/88)
+  _plRoom(canvas,G,150);
   _chWin(canvas,labels.length);
   new Chart(canvas,{type:'line',data:{labels,datasets:[
-    {label:'Score',data:vals,borderColor:'#1f8ec4',backgroundColor:'rgba(41,171,226,.1)',tension:0,fill:true,pointRadius:5,pointHoverRadius:7,segment:_brkSegment(_brkChartLines(rawDates))},
+    {label:'Score',data:vals,borderColor:'#1f8ec4',backgroundColor:'rgba(41,171,226,.1)',tension:0,fill:true,pointRadius:5,pointHoverRadius:7,segment:_brkSegment(G)},
     {label:'Mastery',data:labels.map(()=>masteryLine),borderColor:'#4fa14a',borderDash:[4,4],pointRadius:0,fill:false}
-  ]},plugins:[sgPhasePlugin,sgSdModPlugin,_makeClientBreakPlugin('clBrkSg',_brkChartLines(rawDates))],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>isRating?'Rating: '+ctx.parsed.y:isTally?(Math.round(ctx.parsed.y*10)/10)+'/hr':ctx.parsed.y+'%'}}},scales:{y:{beginAtZero:true,min:0,max:maxY,ticks:{stepSize:isRating?1:isTally?(maxY>24?undefined:1):20,callback:v=>isRating?v:isTally?v:''+v+'%'},title:{display:true,text:isRating?'Rating':isTally?'Rate/hr':'% Correct',font:{size:10}}},x:{ticks:{font:{size:9},maxRotation:45,minRotation:30},title:{display:false}}}}});
+  ]},plugins:[_makePhaseLines('plSess',G,labels.length)],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:G.length>1?34:18}},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>isRating?'Rating: '+ctx.parsed.y:isTally?(Math.round(ctx.parsed.y*10)/10)+'/hr':ctx.parsed.y+'%'}}},scales:{y:{beginAtZero:true,min:0,max:maxY,ticks:{stepSize:isRating?1:isTally?(maxY>24?undefined:1):20,callback:v=>isRating?v:isTally?v:''+v+'%'},title:{display:true,text:isRating?'Rating':isTally?'Rate/hr':'% Correct',font:{size:10}}},x:{offset:_plEdge(G,labels.length),ticks:{font:{size:9},maxRotation:45,minRotation:30},title:{display:false}}}}});
+  _plKey(canvas,G,target);
 }
 
 // ── DT Session Entry ──

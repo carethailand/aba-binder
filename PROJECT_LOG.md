@@ -266,3 +266,9 @@ Plan: add the missing delete/edit, confirm before every delete (shows the note),
 
 ### Hand-off 23 Dec 2026: training pack for 4 Jan
 B7 done (FN + FO live, publish retry live). Next chat: training manual lines + rebuild the offline practice file for FO. Full hand-off: `~/Claude/handoff/HANDOVER-TRAINING-PACK.md`. Freeze 30 Dec; GitHub key runs out 6 Jan 2027 (reminder 5 Jan 09:00).
+
+### Hand-off 25 Dec 2026: phase lines, step 1 (lessons, SDs, targets)
+Built and kit-tested on the LOCAL branch `phase-lines` (on top of `progress-report`). Not pushed, no version number yet. Plan and answers: `~/Claude/handoff/HANDOVER-PHASE-LINES.md`. Rules: SAFEGUARDS-FEATURES.md, "Phase lines on lessons".
+- **At release:** version bump, CHANGELOG (general words), training lines, rebuild the practice file, then check live.
+- **Next:** step 2 = the same tick box for behaviour plans (BIP).
+- **Found, live today, look only:** on a phone a long behaviour graph leaves out some dates and its lines (plan edit, break, phase) then stand in the wrong place or are not drawn. Cause: `getPixelForTick` in js/90 (`_phaseX`, `_makeBreakPlugin`) and js/85 (`_makeModPlugin`). Use `getPixelForValue`.

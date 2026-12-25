@@ -69,6 +69,7 @@ Each feature below has its own must-keep rules. **Before you change a feature or
 - School Shadow rating targets (v-CX)
 - Fonts (v-CY)
 - Breaks (v-CZ)
+- Phase lines on lessons, one Edit + tick box (not released yet) — js/80, js/82, js/85, js/86, js/88
 - Cover days (v-CN)
 - Stimuli Checklist (v-AY): therapists never write the lesson.
 - BIP tab follows the session's setting (v-BR).

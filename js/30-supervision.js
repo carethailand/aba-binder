@@ -60,7 +60,7 @@ function snapshotClient(){
     school:_ssSnap(c),
     toilet:(typeof _tlSnap==='function')?_tlSnap(c):null,   // v-FL
     lessons:lessons.map(l=>({
-      id:l.id,name:l.name,phase:l.phase,supNotes:l.supNotes||[],
+      id:l.id,name:l.name,phase:l.phase,supNotes:l.supNotes||[],ed:_plRecs(l).map(r=>r.id),
       sds:l.sds.map(sd=>({id:sd.id,notes:JSON.parse(JSON.stringify(sd.notes||[])),targets:sd.targets.map(t=>({
         id:t.id,name:t.name,status:t.status,dtStepIndex:t.dtStepIndex,
         teachingSteps:t.teachingSteps||[]
@@ -208,6 +208,8 @@ async function finishSupervision(){
       const graphsHtml=sessLines.map(g=>'<div style="margin-top:8px"><div style="font-size:.78rem;font-weight:600;color:#374151;margin-bottom:2px">'+esc(g.name)+'</div>'+makeSVGSparkline(g.scores,g.masteryPct)+'</div>').join('');
       lItems.push({_sd:-1,label:'New program note',value:n.text,html:noteParas+(graphsHtml?'<div style="margin-top:6px;border-top:1px solid #eef1f4;padding-top:6px"><div style="font-size:.74rem;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Session Data</div>'+graphsHtml+'</div>':'')});
     });
+    // Edits and phase lines made in this visit (js/88), once each. A visit started on an older version has no list: skipped.
+    if(snapL&&snapL.ed)_plVisit(l,snapL.ed).forEach(x=>lItems.push(x));
     // Target changes
     l.sds.forEach(function(sd,si){
       const snapSd=snapL&&snapL.sds.find(x=>x.id===sd.id);

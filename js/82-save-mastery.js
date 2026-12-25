@@ -458,8 +458,8 @@ function checkMastery(lesson,target,date,pct,rating){
   if(target.status==='mastered'||target.status==='flagged'||_keepActiveHold(target))return;
   const rule=lesson.masteryRule||{pct:80,sessions:3,therapists:2};
   const isRt=target.dataType==='rating';
-  const scores=[];
-  DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,rule.sessions*3).forEach(s=>{
+  const scores=[],line=_plReset(lesson,target); // a phase line restarts the count: only sessions after it (this one is saved now)
+  DB.sessions.filter(s=>s.clientId===selectedClientId&&(!line||_plAfter(s.date,_sessSavedAt(s),line))).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,rule.sessions*3).forEach(s=>{
     s.lessonData&&s.lessonData.forEach(ld=>{
       if(ld.lessonId!==lesson.id)return;
       ld.targets&&ld.targets.forEach(t=>{if(t.targetId!==target.id)return;if(isRt?(t.rating!=null&&!t.na):t.pct!=null)scores.push({pct:t.pct,rating:t.rating,txId:s.txId,date:s.date});});
@@ -502,15 +502,16 @@ function _backtrackFirstTrial(){
 function _ftStepStart(target){
   const cur=target.dtStepIndex||0;
   const ch=(target.dtStepChanges||[]).filter(function(c){return c.to===cur&&c.date;});
-  return ch.length?ch[ch.length-1].date:'';
+  return ch.length?ch[ch.length-1]:null;
 }
 function _ftStepEval(lesson,target){
   const rule=lesson.masteryRule||{sessions:3,therapists:2};
   const steps=target.teachingSteps||[];
   const cur=target.dtStepIndex||0;
-  const start=_ftStepStart(target);
+  const start=_ftStepStart(target),line=_plReset(lesson,target); // a step move or a phase line restarts the count
   const hist=(target.firstTrialData||[]).filter(function(f){
-    if(start&&!(f.date>=start))return false;
+    if(start&&!(f.date>start.date||(f.date===start.date&&(!start.ts||_plFtAt(f)>start.ts))))return false;
+    if(line&&!(f.date>line.date||(f.date===line.date&&_plFtAt(f)>line.ts)))return false;
     var n=normFT(f.result);return n==='C'||n==='P'||n==='I';
   });
   var streak=0;for(var i=hist.length-1;i>=0;i--){if(normFT(hist[i].result)==='C')streak++;else break;}

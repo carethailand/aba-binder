@@ -24,17 +24,19 @@ function _svgChart(points,opts){
     poly2=segs2.filter(function(sg){return sg.length>1;}).map(function(sg){return '<polyline points="'+sg.join(' ')+'" fill="none" stroke="'+opts.color2+'" stroke-width="2" stroke-linejoin="round"/>';}).join('');
     dots2=points.map(function(p,i){if(p.brk||p.y2==null)return '';return '<circle cx="'+(pad+i*xStep).toFixed(1)+'" cy="'+yS(p.y2).toFixed(1)+'" r="2.5" fill="'+opts.color2+'" stroke="white" stroke-width="1.5"/>';}).join('');}
   // v-FQ: opts.tidy (Progress Report): a break / plan label close to the one before it goes one line higher, and a date too close to the last date is left out. Without tidy nothing changes.
-  var _up={};if(opts.tidy){var _lx=-999,_lu=0;points.forEach(function(p,i){if(!p.brk)return;var _x=pad+i*xStep;_lu=(_x-_lx<110&&!_lu)?1:0;_up[i]=_lu*11;_lx=_x;});}
+  // opts.pl (phase lines, js/88): same label step, line colour from p.col, and the last DATA point keeps its date when a line stands after it.
+  var _ld=n-1;if(opts.pl)while(_ld>0&&points[_ld].brk)_ld--;
+  var _up={};if(opts.tidy||opts.pl){var _lx=-999,_lu=0;points.forEach(function(p,i){if(!p.brk)return;var _x=pad+i*xStep;_lu=(_x-_lx<110&&!_lu)?1:0;_up[i]=_lu*11;_lx=_x;});}
   const brks=points.map(function(p,i){if(!p.brk)return '';var x=(pad+i*xStep).toFixed(1);var _u=_up[i]||0;
     if(p.ph&&(opts.phFit||String(p.label||'').indexOf('\n')>=0)){ // v-FM: phase label on one or two lines (\n); phFit keeps it inside the graph at the left / right edge; p.title = full text on hover
       var _ln=String(p.label||'Plan implemented').split('\n').slice(0,2),_xv=+x,_an='middle',_dx=0;
       if(opts.phFit){if(_xv<pad+52){_an='start';_dx=3;}else if(_xv>W-pad-52){_an='end';_dx=-3;}}
-      return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#2f6b2c" stroke-width="1.8" stroke-dasharray="6,4"/>'+_ln.map(function(t,q){return '<text x="'+(_xv+_dx).toFixed(1)+'" y="'+(pad-12-_u-(_ln.length-1-q)*9)+'" text-anchor="'+_an+'" font-size="9" font-weight="700" fill="#2f6b2c">'+(q===0&&p.title?'<title>'+esc(p.title)+'</title>':'')+esc(t)+'</text>';}).join('');}
+      return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="'+(p.col||'#2f6b2c')+'" stroke-width="1.8" stroke-dasharray="6,4"/>'+_ln.map(function(t,q){return '<text x="'+(_xv+_dx).toFixed(1)+'" y="'+(pad-12-_u-(_ln.length-1-q)*9)+'" text-anchor="'+_an+'" font-size="9" font-weight="700" fill="'+(p.col||'#2f6b2c')+'">'+(q===0&&p.title?'<title>'+esc(p.title)+'</title>':'')+esc(t)+'</text>';}).join('');}
     if(p.ph)return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#2f6b2c" stroke-width="1.8" stroke-dasharray="6,4"/><text x="'+x+'" y="'+(pad-12)+'" text-anchor="middle" font-size="9" font-weight="700" fill="#2f6b2c">'+esc(p.label||'Plan implemented')+'</text>'; // v-EX
     return '<line x1="'+x+'" y1="'+(pad-8)+'" x2="'+x+'" y2="'+(H-pad)+'" stroke="#9aa3ad" stroke-width="1.5" stroke-dasharray="2,3"/><text x="'+x+'" y="'+(pad-12-_u)+'" text-anchor="middle" font-size="9" fill="#6b7280">\u27CB '+esc(p.label||'break')+'</text>';}).join('');
   const dots=points.map(function(p,i){if(p.brk)return '';return '<circle cx="'+(pad+i*xStep).toFixed(1)+'" cy="'+yS(p.y).toFixed(1)+'" r="3" fill="'+(p.color||color)+'" stroke="white" stroke-width="1.5"/>';}).join('');
   const stp=(opts.readable&&xStep>=30)?1:Math.max(1,Math.ceil(n/(9*_f))); // v-FM: readable graph = a date under every point when there is room
-  const labels=points.map(function(p,i){if(p.brk)return '';if(opts.tidy&&i>0&&i<n-1&&(n-1-i)*xStep<34)return '';if(n<=6||i===0||i===n-1||i%stp===0){return '<text x="'+(pad+i*xStep).toFixed(1)+'" y="'+(H-9)+'" text-anchor="middle" font-size="9" fill="#6b7280">'+esc(_mmmD(p.date))+'</text>';}return'';}).join('');
+  const labels=points.map(function(p,i){if(p.brk)return '';if(opts.tidy&&i>0&&i<n-1&&(n-1-i)*xStep<34)return '';if(n<=6||i===0||i===_ld||i%stp===0){return '<text x="'+(pad+i*xStep).toFixed(1)+'" y="'+(H-9)+'" text-anchor="middle" font-size="9" fill="#6b7280">'+esc(_mmmD(p.date))+'</text>';}return'';}).join('');
   const _svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:auto;display:block;margin:6px 0"><rect width="'+W+'" height="'+H+'" fill="#f9fafb" rx="4"/>'+grid+mastery+brks+poly+poly2+dots+dots2+labels+'</svg>';
   if(_f===1&&!opts.readable)return _svg;   // v-FM: opts.readable (Toilet tab on a phone) = never smaller than its own size, the box scrolls sideways (newest end first)
   // the left axis numbers stay in view while the graph scrolls (same scale: viewBox width pad = pad/680 of the box)
@@ -95,25 +97,27 @@ function _drFmtD(d){if(!d)return'';var p=String(d).slice(0,10).split('-');if(p.l
 function _drTdVal(t,td){if(td.rating!=null)return 'rating '+td.rating+'/'+_rsOf(t).max;if(td.pct!=null)return Math.round(td.pct)+'%';if(td.firstTrial)return _trLab(td.firstTrial,td.firstNR,td.firstPrompt)+(td.lastTrial?' (last trial '+_trLab(td.lastTrial,td.lastNR,td.lastPrompt)+')':'');if(td.count!=null)return td.count+'';return '';}
 function _drCtxLabel(cx){return cx==='shadow'?'School Shadow':'1:1';}
 // One target's graph from session entries [{date,sessTime,td}] (already limited to the date window)
-function _drTargetChart(l,t,entries){
+// sd, D, from: the phase lines of this target up to day D (js/88)
+function _drTargetChart(l,t,entries,sd,D,from){
+  var put=function(p){var G=_plGroups(_plAll(sd,t),p,{from:from,to:D});return _plCols(p,G);};
   if(t.dataType==='percent'||t.dataType==='ta'){
-    var pp=[];entries.forEach(function(e){if(e.td.pct!=null)pp.push({date:e.date,y:Math.round(e.td.pct)});});
-    return pp.length?_svgChart(pp,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:(l.masteryRule&&l.masteryRule.pct)||80,color:'#1f8ec4'}):'';
+    var pp=[];entries.forEach(function(e){if(e.td.pct!=null)pp.push({date:e.date,at:e.at,y:Math.round(e.td.pct)});});
+    return pp.length?_svgChart(put(pp),{pl:1,phFit:1,min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:(l.masteryRule&&l.masteryRule.pct)||80,color:'#1f8ec4'}):'';
   }
   if(t.dataType==='rating'){
-    var rs=_rsOf(t);var rp=[];entries.forEach(function(e){if(e.td.rating!=null)rp.push({date:e.date,y:e.td.rating});});
+    var rs=_rsOf(t);var rp=[];entries.forEach(function(e){if(e.td.rating!=null)rp.push({date:e.date,at:e.at,y:e.td.rating});});
     var rt=[];for(var r=rs.min;r<=rs.max;r++)rt.push(r);
-    return rp.length?_svgChart(rp,{min:rs.min,max:rs.max,ticks:rt,color:'#8b5cf6',mastery:_rsGoal(l,t)}):'';
+    return rp.length?_svgChart(put(rp),{pl:1,phFit:1,min:rs.min,max:rs.max,ticks:rt,color:'#8b5cf6',mastery:_rsGoal(l,t)}):'';
   }
   if(t.dataType==='tally'){
-    var tp=[];entries.forEach(function(e){if(e.td.count!=null)tp.push({date:e.date,y:+(e.td.count/(e.sessTime||1)).toFixed(1)});});
+    var tp=[];entries.forEach(function(e){if(e.td.count!=null)tp.push({date:e.date,at:e.at,y:+(e.td.count/(e.sessTime||1)).toFixed(1)});});
     if(!tp.length)return '';
     var mx=Math.max.apply(null,tp.map(function(p){return p.y;}));mx=(mx>0?mx*1.2:5);
-    return _svgChart(tp,{min:0,max:mx,ticks:[0,+(mx/2).toFixed(1),+mx.toFixed(1)],suffix:'/hr',color:'#e6a71f'});
+    return _svgChart(put(tp),{pl:1,phFit:1,min:0,max:mx,ticks:[0,+(mx/2).toFixed(1),+mx.toFixed(1)],suffix:'/hr',color:'#e6a71f'});
   }
   if(t.dataType==='checklist'){
-    var fp=[];entries.forEach(function(e){var nf=normFT(e.td.firstTrial);if(nf==='C')fp.push({date:e.date,y:2,color:'#4fa14a'});else if(nf==='P')fp.push({date:e.date,y:1,color:'#c98a12'});else if(nf==='I')fp.push({date:e.date,y:0,color:'#d84a3a'});});
-    return fp.length?_svgChart(fp,{min:0,max:2,ticks:[0,1,2],tickLabel:function(v){return v===2?'C':v===1?'P':'I';},color:'#1f8ec4'}):'';
+    var fp=[];entries.forEach(function(e){var nf=normFT(e.td.firstTrial);if(nf==='C')fp.push({date:e.date,at:e.at,y:2,color:'#4fa14a'});else if(nf==='P')fp.push({date:e.date,at:e.at,y:1,color:'#c98a12'});else if(nf==='I')fp.push({date:e.date,at:e.at,y:0,color:'#d84a3a'});});
+    return fp.length?_svgChart(put(fp),{pl:1,phFit:1,min:0,max:2,ticks:[0,1,2],tickLabel:function(v){return v===2?'C':v===1?'P':'I';},color:'#1f8ec4'}):'';
   }
   return '';
 }
@@ -181,7 +185,7 @@ function _drLessonUpd(l,D,KOs){
     if((sd.notes||[]).some(function(n){return ok(n.date,n.kind);}))return true;
     if((sd.modHistory||[]).some(function(m){return ok(m.date,m.kind);}))return true;
     return (sd.targets||[]).some(function(t){
-      return (t.note&&ok(t.noteDate,t.noteKind))||ok(t.addedDate,t.addedKind)||(!t.addedDate&&ok(t.introducedDate,t.introducedKind))||ok(t.masteredDate,t.masteredKind)||ok(t.heldDate,t.heldKind)||ok(t.resumedDate,t.resumedKind)||(t.dtStepChanges||[]).some(function(ch){return ok(ch.date,ch.kind);});
+      return (t.note&&ok(t.noteDate,t.noteKind))||ok(t.addedDate,t.addedKind)||(!t.addedDate&&ok(t.introducedDate,t.introducedKind))||ok(t.masteredDate,t.masteredKind)||ok(t.heldDate,t.heldKind)||ok(t.resumedDate,t.resumedKind)||(t.modHistory||[]).concat(t.dtStepChanges||[]).some(function(ch){return ok(ch.date,ch.kind);});
     });
   });
 }
@@ -310,6 +314,7 @@ function _dayReportHtml(o){
     const _upd=_drLessonUpd(l,D,KO),showData=withData||(updOn&&_upd); // v-ES
     if(l.addedDate===D&&KO(l.addedKind))inner+='<p style="color:#1a6f94"><strong>New lesson</strong></p>';
     (l.phaseLog||[]).filter(function(e){return e.date===D&&KO(e.kind);}).forEach(function(e){inner+='<p style="color:'+(e.to==='hold'?'#8a6410':'#1a6f94')+'"><strong>'+_drPhaseLabel(e)+'</strong></p>';});
+    var _lm={};(l.sds||[]).forEach(function(sd){(sd.modHistory||[]).forEach(function(m){if(m.lv==='lesson'&&m.date===D&&KO(m.kind)&&!_lm[m.id]){_lm[m.id]=1;inner+='<p><strong>Modification (whole lesson):</strong> '+esc(m.label||'')+'</p>';}});}); // the same line sits on every SD: printed once
     (l.supNotes||[]).filter(function(n){return n.date===D&&KO(n.kind);}).forEach(function(n){inner+='<div style="margin:4px 0"><strong>Program note:</strong>'+_drParas(n.text)+'</div>';});
     sessD.forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(ld&&ld.note&&String(ld.note).trim())inner+='<div style="margin:4px 0"><strong>Session note'+(s.txName?' ('+esc(s.txName)+')':'')+':</strong>'+_drParas(ld.note)+'</div>';});
     if(showData){try{inner+=_drDtLesson(l,cs,sessD,lfrom,D);}catch(e){console.warn('DT data skipped',e);}}
@@ -318,10 +323,11 @@ function _dayReportHtml(o){
       let sdi='';
       if(sd.addedDate===D&&KO(sd.addedKind))sdi+='<p style="color:#1a6f94"><strong>New SD'+(multiSD?'':':')+'</strong> '+(multiSD?'':esc(sd.sd||''))+(sd.response?' <span style="color:#6b7280">(R: '+esc(sd.response)+')</span>':'')+'</p>';
       (sd.notes||[]).filter(function(n){return n.date===D&&KO(n.kind);}).forEach(function(n){sdi+='<div style="margin:4px 0"><strong>'+(multiSD?'Note':'SD note'+(sd.sd?' ('+esc(sd.sd)+')':''))+':</strong>'+_drParas(n.text)+'</div>';});
-      (sd.modHistory||[]).filter(function(m){return m.date===D&&KO(m.kind);}).forEach(function(m){sdi+='<p><strong>Modification:</strong> '+esc(m.label||'')+'</p>';});
+      (sd.modHistory||[]).filter(function(m){return m.lv!=='lesson'&&m.date===D&&KO(m.kind);}).forEach(function(m){sdi+='<p><strong>Modification:</strong> '+esc(m.label||'')+'</p>';});
       (sd.targets||[]).forEach(function(t){
         if(t.noteDate===D&&KO(t.noteKind)&&t.note)sdi+='<div style="margin:4px 0"><strong>Target note ('+esc(t.name)+'):</strong>'+_drParas(t.note)+'</div>';
         if((t.addedDate===D&&KO(t.addedKind))||(!t.addedDate&&t.introducedDate===D&&KO(t.introducedKind)))sdi+='<p style="color:#1a6f94"><strong>New target:</strong> '+esc(t.name)+'</p>';
+        (t.modHistory||[]).filter(function(m){return m.date===D&&KO(m.kind);}).forEach(function(m){sdi+='<p><strong>Modification ('+esc(t.name)+'):</strong> '+esc(m.label||'')+'</p>';});
         if(t.masteredDate===D&&KO(t.masteredKind))sdi+='<p style="color:#2f6b2c"><strong>Mastered:</strong> '+esc(t.name)+'</p>';
         if(t.heldDate===D&&KO(t.heldKind))sdi+='<p style="color:#8a6410"><strong>On hold:</strong> '+esc(t.name)+'</p>';
         if(t.resumedDate===D&&KO(t.resumedKind))sdi+='<p><strong>Resumed:</strong> '+esc(t.name)+'</p>';
@@ -332,11 +338,11 @@ function _dayReportHtml(o){
         const dayVals=[];
         sessD.forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&!td.na){const v=_drTdVal(t,td);if(v)dayVals.push(esc(v)+(s.txName?' — '+esc(s.txName):''));}});});
         const entries=[];
-        sessWin.forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&!td.na)entries.push({date:s.date,sessTime:s.sessTime,td:td});});});
+        sessWin.forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&!td.na)entries.push({date:s.date,at:_sessSavedAt(s),sessTime:s.sessTime,td:td});});});
         if(!dayVals.length&&!entries.length)return; // v-CG: no data that day AND none in the period -> skip
-        entries.sort(function(a,b){return a.date.localeCompare(b.date);});
+        entries.sort(function(a,b){return a.date.localeCompare(b.date)||a.at-b.at;});
         const _dv=dayVals.length?dayVals.join(', '):(function(){var e=entries[entries.length-1],v=_drTdVal(t,e.td);return '<span style="color:#6b7280">no data on this day · last '+_drFmtD(e.date)+(v?': '+esc(v):'')+'</span>';})();
-        sdi+='<p style="margin:8px 0 2px"><strong>'+esc(t.name)+_drStepAt(t,sd,D)+':</strong> '+_dv+'</p>'+_drTargetChart(l,t,entries);
+        sdi+='<p style="margin:8px 0 2px"><strong>'+esc(t.name)+_drStepAt(t,sd,D)+':</strong> '+_dv+'</p>'+_drTargetChart(l,t,entries,sd,D,lfrom);
         // First Trial: the last 4 results up to this day (v-BY)
         const ftAll=[];cs.filter(function(s){return s.date<=D;}).sort(_sessCmp).forEach(function(s){const ld=(s.lessonData||[]).find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&!td.na&&td.firstTrial)ftAll.push({date:s.date,r:normFT(td.firstTrial),lab:_trLab(td.firstTrial,td.firstNR,td.firstPrompt),nr:!!td.firstNR});});});
         if(ftAll.length)sdi+='<p style="margin:2px 0 6px"><strong>First trial (last '+Math.min(4,ftAll.length)+'):</strong> '+ftAll.slice(-4).map(function(f){var c=_trCol(f.r,f.nr);return '<span style="display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;color:'+c.c+';background:'+c.bg+'">'+esc(f.lab||f.r)+'</span> <span style="color:#6b7280">'+_drFmtD(f.date)+'</span>';}).join(' · ')+'</p>';
