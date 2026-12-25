@@ -544,8 +544,8 @@ function _arcViewer(D){
   var SKIP={id:1,by:1,byId:1,authorId:1,txId:1,tid:1,sdId:1,targetId:1,lessonId:1,ts:1};
   var txt=function(v){if(v==null)return '';if(Array.isArray(v))return v.map(txt).filter(Boolean).join('; ');if(typeof v==='object')return Object.keys(v).filter(function(k){return !SKIP[k]&&v[k]!=null&&v[k]!=='';}).map(function(k){return k+': '+txt(v[k]);}).join(', ');return String(v);};
   var chg=function(m){return [E(FD(m.date)),E(m.label||m.text||m.change||m.reason||m.note||'Plan change'),E(m.byName||(D.staff||{})[m.by]||''),E(m.kind||'')];};
-  var EN={lname:'Lesson name',purpose:'Purpose / Goal',rule:'Mastery',sd:'SD text',r:'Response',style:'Teaching style',steps:'Teaching steps',name:'Name',trials:'Trial count',status:'Status',scale:'Rating labels / mastery',goal:'Tally goal',note:'Target notes',tasteps:'TA steps',taov:'TA current step',stim:'Stimulus list'};
-  var edt=function(a){return (a||[]).length?'<h5>Edits</h5>'+table(['Date','What','Before','After','By'],a.slice().sort(byDate).reduce(function(z,e){return z.concat((e.ch||[]).map(function(c){return [E(FD(e.date)),E((e.lv==='lesson'?'Lesson: ':'')+(EN[c.k]||c.k)),FMT(c.o),FMT(c.n),E(e.byName||'')];}));},[])):'';};
+  var EN={lname:'Lesson name',purpose:'Purpose / Goal',rule:'Mastery',sd:'SD text',r:'Response',style:'Teaching style',steps:'Teaching steps',name:'Name',trials:'Trial count',status:'Status',scale:'Rating labels / mastery',goal:'Tally goal',note:'Target notes',tasteps:'TA steps',taov:'TA current step',stim:'Stimulus list',bname:'Behavior name',bdef:'Definition',bfn:'Functions',bmeas:'Measurement',bgoal:'Goal',bgval:'Goal value',bgdl:'Goal deadline',bbase:'Baseline',bctx:'Appears in',competing:'Environment Setup',antecedent:'Antecedent Modification',replacement:'Replacement Behavior',consequence:'Consequence Manipulation',safety:'Safety Plan'};
+  var edt=function(a,rich){return (a||[]).length?'<h5>Edits</h5>'+table(['Date','What','Before','After','By'],a.slice().sort(byDate).reduce(function(z,e){return z.concat((e.ch||[]).map(function(c){return [E(FD(e.date)),E((e.lv==='lesson'?'Lesson: ':'')+(EN[c.k]||c.k)),FMT(c.o,rich),FMT(c.n,rich),E(e.byName||'')];}));},[])):'';};
   var svd=function(s){var t=Date.parse(s.createdAt||'');if(!isNaN(t))return t;var n=parseInt(String(s.id||'').slice(-8),36);return n>1.5e12&&n<4.1e12?n:0;};
   var scaleTxt=function(sc){if(!sc||typeof sc!=='object')return '';var lb=sc.labels||{};var ks=Object.keys(lb).filter(function(k){return lb[k];});return (sc.min!=null?sc.min:1)+'\u2013'+(sc.max!=null?sc.max:5)+(ks.length?' ('+ks.map(function(k){return k+' '+lb[k];}).join(', ')+')':'')+(sc.mastery!=null?' \u00b7 mastery at '+sc.mastery+(sc.mastery<sc.max?' or above':''):'');};
   var ST={in_progress:'In progress',mastered:'Mastered',hold:'On hold',archived:'Archived',active:'Active',maintenance:'Maintenance'};var stx=function(s){return ST[s]||s||'';};
@@ -653,13 +653,16 @@ function _arcViewer(D){
     var h=(D.bips||[]).map(function(b){
       // v-EY: on the implemented date, logs saved after Implement (time in the log id) sit after the Plan implemented mark
       var ID=(b.phase!=='baseline'&&b.impl&&b.impl.date)?b.impl.date:'',IA=(ID&&b.impl.at)||0,TS=function(x){var t=parseInt(String(x.id||'').slice(7),36);return isNaN(t)?0:t;};
-      var PD=function(x){if(!ID||x.date!==ID)return x.date;return (!IA||TS(x)>IA)?x.date+'~1':x.date;};
+      // phase lines (with a time) work the same way: cuts of one day in time order, a log after n cuts gets '~n', cut n its place just before that
+      var CUT=(b.modHistory||[]).filter(function(m){return m&&m.date&&m.ts;}).map(function(m){return {x:m.date,ts:m.ts,t:m.label||'Plan change'};});if(ID)CUT.push({x:ID,ts:IA,t:'Plan implemented'});CUT.sort(function(p,q){return p.ts-q.ts;});
+      var PD=function(x){var n=CUT.filter(function(m){return m.x===x.date&&(!m.ts||TS(x)>m.ts);}).length;return n?x.date+'~'+n:x.date;};
       var logs=beh.filter(function(x){return x.bipId===b.id;}).sort(function(a,c){var p=PD(a),q=PD(c);return p<q?-1:p>q?1:TS(a)-TS(c);});
       var body=kv([['Setting',SETTING[b.setting]||b.setting],['Shows in',(b.appearsIn||[]).join(', ')],['Functions',(b.functions||[]).join(', ')],['Measured by',(b.measurements||[b.measurement]).filter(Boolean).join(', ')],['Created',FD(b.createdDate)],['Phase',b.phase==='baseline'?'Baseline (plan not implemented yet)':(b.impl&&b.impl.date?'Plan implemented '+FD(b.impl.date)+(b.impl.byName?' by '+b.impl.byName:'')+(b.impl.note?' · '+b.impl.note:''):'')]]);
       Object.keys(lab).forEach(function(k){if(b[k]&&String(b[k]).trim())body+='<h5>'+lab[k]+'</h5>'+FMT(b[k],1);});
       if((b.breaks||[]).length)body+='<h5>Plan breaks</h5>'+table(['Date','Reason'],b.breaks.map(function(x){return [E(FD(x.date)),E(x.reason||'')];}));
       if((b.modHistory||[]).length)body+='<h5>Plan changes</h5>'+table(['Date','Change','By','Visit'],b.modHistory.slice().sort(byDate).map(chg));
-      var mk=brkMarks.concat((b.breaks||[]).map(function(x){return {d:x.date,t:x.reason||'Plan change'};}));if(ID)mk=mk.concat([{d:ID+'~',t:'Plan implemented'}]);
+      body+=edt(b.edits,1);
+      var mk=brkMarks.concat((b.breaks||[]).map(function(x){return {d:x.date,t:x.reason||'Plan change'};}));CUT.forEach(function(m){var n=CUT.filter(function(q){return q.x===m.x;}).indexOf(m);mk.push({d:m.x+'~'+(n?n+'x':''),t:m.t});});(b.modHistory||[]).forEach(function(m){if(m&&m.date&&!m.ts)mk.push({d:m.date,t:m.label||'Plan change'});});
       var pc=logs.filter(function(x){return x.count!=null;}).map(function(x){return {d:PD(x),l:FD(x.date)+' '+first(x.txName),v:+x.count};});
       var pr=logs.filter(function(x){return x.rate!=null;}).map(function(x){return {d:PD(x),l:FD(x.date)+' '+first(x.txName),v:+x.rate};});
       var pd=logs.filter(function(x){return x.duration!=null;}).map(function(x){return {d:PD(x),l:FD(x.date)+' '+first(x.txName),v:+x.duration};});

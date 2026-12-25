@@ -320,7 +320,7 @@ function _noteAddBox(id,ph,btnAttrs,o){
 // Nothing new is saved and no save path changed: a note / plan section is still one text. Screens, printouts and the
 // archive file turn the tags into styling (_rtFmt); text without tags is drawn by the old functions, exactly as before.
 // Only supervisors / directors get the buttons (_rtCan); everyone sees the styling. LOOK ONLY: never save in here,
-// except that the buttons send the usual input / change events of the box (so drafts, the preview and saveBIPField see it).
+// except that the buttons send the usual input / change events of the box (so drafts, the preview and the phase line box see it).
 function _rtCan(){var r=currentUser&&currentUser.role;return r==='supervisor'||r==='director';}
 function _rtHas(t){return /\[\/?[bugy]\]/i.test(String(t||''));}
 // tags out, styles per character: {t: the text people read, s: one style number per character (1 bold, 2 underline, 4 yellow, 8 green)}
@@ -544,28 +544,6 @@ function fmtDateShort(d){
   if(!d)return'';
   const parts=d.split('-');if(parts.length<3)return d;
   return parts[2]+'.'+parts[1]+'.'+parts[0].slice(2);
-}
-// Place lines by POINT number (getPixelForValue + data.labels), never by tick: a small screen leaves out some dates, and a tick number is then not a point number
-function _makeModPlugin(pid,lines){
-  return {id:pid,afterDraw:function(chart){
-    if(!lines||!lines.length)return;
-    const c2=chart.ctx,xA=chart.scales.x,yA=chart.scales.y;
-    lines.forEach(function(pl){
-      if(pl.idx>=chart.data.labels.length)return;
-      const x=xA.getPixelForValue(pl.idx);
-      c2.save();
-      c2.strokeStyle='#8b5cf6';c2.lineWidth=2;c2.setLineDash([2,3]);
-      c2.beginPath();c2.moveTo(x,yA.top);c2.lineTo(x,yA.bottom);c2.stroke();
-      c2.setLineDash([]);
-      c2.font='bold 8px sans-serif';
-      const tag=pl.label?('✎ '+pl.label):'✎ Plan edited';const tw=c2.measureText(tag).width+8;
-      c2.fillStyle='#8b5cf6';
-      c2.beginPath();c2.rect(x-tw/2,yA.top-1,tw,13);c2.fill();
-      c2.fillStyle='#fff';c2.textAlign='center';
-      c2.fillText(tag,x,yA.top+8);
-      c2.restore();
-    });
-  }};
 }
 // v-ES (supervisor feedback 16 Dec 2026): a screen graph shows the newest 15 points; older points sit to the left and the box scrolls back.
 // Look only: the chart still gets ALL points (phase, change and break lines keep their places), it is only drawn wider than its box.

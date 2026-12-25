@@ -171,20 +171,14 @@ function renderBehaviorTab(){
     const ovHtml='<div class="bip-ov"><div class="bip-ovc">'+(bip.description?'<div class="bip-cap">DEFINITION</div><div class="bip-def">'+_rtFmt(bip.description,'note')+'</div>':'')+'</div>'
       +'<div class="bip-ovc"><div class="bip-cap">FUNCTIONS</div><div class="bip-fns">'+fnBadges+'</div>'
       +'<div class="bip-cap">MEASUREMENT</div><div class="bip-fns">'+allMeas.map(m=>'<span class="badge" style="background:'+measColors[m]+'22;color:'+measColors[m]+';border:1px solid '+measColors[m]+'44">'+measLabels[m]+'</span>').join('')+'</div>'+goalLine+'</div></div>';
-    // supervisors edit the text in place (saved by saveBIPField, unchanged); everyone else reads it
-    const mkSection=(label,key,placeholder)=>{
+    // supervisors read the same look as therapists (_bipBlock); the pencil (or + Add when empty) opens the edit pop-up (editBIPText: one Edit, one Save, phase line tick box)
+    const mkSection=(key)=>{
+      const label=_BIP_TXT[key][0];
       const val=bip[key]||'';
       if(isSup){
-        // v-ES (supervisor feedback 16 Dec 2026): supervisors read the same look as therapists (_bipBlock). The pencil (or + Add when empty)
-        // opens the edit box, sized to the text; it still saves with saveBIPField when the box is left (unchanged), Done closes it.
-        if(!_bipEdOpen[bip.id+':'+key]){
-          return val.trim()
-            ?'<div class="bip-vw">'+_bipBlock(label,val)+'<button type="button" class="btn btn-xs btn-outline no-print bip-vw-ed" title="Edit '+label+'" aria-label="Edit '+label+'" onclick="_bipEdTog(\''+bip.id+'\',\''+key+'\',true)">'+ic('pencil',14)+'</button></div>'
-            :'<div class="bip-vw bip-vw0"><div class="bip-vw0-l">'+label+'</div><button type="button" class="btn btn-xs btn-outline no-print" onclick="_bipEdTog(\''+bip.id+'\',\''+key+'\',true)">'+ic('plus',14)+' Add</button></div>';
-        }
-        return '<div class="bip-edbox"><div class="bip-edhd" style="display:flex;align-items:center;gap:8px"><span style="flex:1">'+label+'</span><button type="button" class="btn btn-xs btn-primary no-print" onclick="_bipEdTog(\''+bip.id+'\',\''+key+'\',false)">Done</button></div>'
-          +_rtBar('bip_'+key+'_'+bip.id) // v-EV: style buttons + preview; the box still saves with saveBIPField on change (unchanged)
-          +'<textarea id="bip_'+key+'_'+bip.id+'" data-rt="bip" rows="'+_taRows(val,2)+'" oninput="_autoGrow(this);_rtPrev(this)" onfocus="_autoGrow(this)" placeholder="'+placeholder+'" onchange="saveBIPField(\''+bip.id+'\',\''+key+'\',this.value)">'+esc(val)+'</textarea>'+_rtPrevBox('bip_'+key+'_'+bip.id,'bip',val)+'</div>';
+        return val.trim()
+            ?'<div class="bip-vw">'+_bipBlock(label,val)+'<button type="button" class="btn btn-xs btn-outline no-print bip-vw-ed" title="Edit '+label+'" aria-label="Edit '+label+'" onclick="editBIPText(\''+bip.id+'\',\''+key+'\')">'+ic('pencil',14)+'</button></div>'
+            :'<div class="bip-vw bip-vw0"><div class="bip-vw0-l">'+label+'</div><button type="button" class="btn btn-xs btn-outline no-print" onclick="editBIPText(\''+bip.id+'\',\''+key+'\')">'+ic('plus',14)+' Add</button></div>';
       }
       return _bipBlock(label,val);
     };
@@ -198,12 +192,12 @@ function renderBehaviorTab(){
     };
     const _blEmpty='<div class="bip-blempty">The plan will be added in the implementation phase.</div>';
     const _secC=function(c){return (!isSup&&_isBase&&!(c&&c.trim()))?_blEmpty:c;};
-    const supBtns=isSup?'<div class="bip-acts no-print"><button class="btn btn-sm btn-outline" onclick="editBIP(\''+bip.id+'\')">'+ic('pencil',15)+' Edit</button> <button class="btn btn-sm btn-danger" onclick="deleteBIP(\''+bip.id+'\')" title="Delete this BIP">'+ic('trash',15)+' Delete</button></div>':'';
+    const supBtns=isSup?'<div class="bip-acts no-print"><button class="btn btn-sm btn-outline" onclick="editBIP(\''+bip.id+'\')">'+ic('pencil',15)+' Edit</button> <button class="btn btn-sm btn-outline unlock-exempt" onclick="showBipChanges(\''+bip.id+'\')" title="What was edited, and the lines on the graph">'+ic('chart-line',15)+' Changes</button> <button class="btn btn-sm btn-danger" onclick="deleteBIP(\''+bip.id+'\')" title="Delete this BIP">'+ic('trash',15)+' Delete</button></div>':'';
     const planPane='<div class="'+_pc('plan')+'" data-pane="plan">'+supBtns
       +_sec('ov','Overview','','clipboard','#234b63',ovHtml,true)
-      +_sec('prev','Prevention','(Antecedent)','shield','#4f8a5b',_secC(mkSection('Environment Setup','competing','Physical arrangements, competing items, access modifications...')+mkSection('Antecedent Modification','antecedent','Environmental changes and antecedent strategies to prevent the behavior...')),isSup||_isBase)
-      +_sec('teach','Teaching','(Replacement)','book','#7a56c8',_secC(mkSection('Replacement Behavior','replacement','Target replacement behavior and how to teach it (FCT, skills training, etc.)...')),isSup||_isBase)
-      +_sec('resp','Response','(Consequence)','bolt','#c9473a',_secC(mkSection('Consequence Manipulation','consequence','How to respond during and after the behavior (reinforcement, extinction)...')+mkSection('Safety Plan','safety','Steps if behavior escalates or poses safety risk...')),isSup||_isBase)
+      +_sec('prev','Prevention','(Antecedent)','shield','#4f8a5b',_secC(mkSection('competing')+mkSection('antecedent')),isSup||_isBase)
+      +_sec('teach','Teaching','(Replacement)','book','#7a56c8',_secC(mkSection('replacement')),isSup||_isBase)
+      +_sec('resp','Response','(Consequence)','bolt','#c9473a',_secC(mkSection('consequence')+mkSection('safety')),isSup||_isBase)
       +'</div>';
 
     // ── Graphs pane: one canvas per measurement (ids unchanged: drawBIPChart finds them) ──
@@ -213,7 +207,7 @@ function renderBehaviorTab(){
       +'</div>').join('');
     const implBtn=!isSup?'':(_isBase?'<button class="btn btn-sm btn-impl" onclick="showBIPImplement(\''+bip.id+'\')">'+ic('player-play',15)+' Implement plan</button> '
       :(_impD?'<button class="btn btn-sm btn-outline" onclick="showBIPImplement(\''+bip.id+'\')" title="Change the date or go back to baseline">'+ic('pencil',15)+' Implemented '+esc(fmtDateShort(_impD))+' · change or undo</button> ':''));
-    const grBtns=isSup?'<div class="bip-acts no-print">'+implBtn+'<button class="btn btn-sm btn-outline" onclick="markBIPBreak(\''+bip.id+'\')" title="Mark sick / absence break">'+ic('pause',15)+' Break</button> <button class="btn btn-sm btn-outline" onclick="markBIPChange(\''+bip.id+'\')" title="Mark a plan change on the graph">'+ic('pencil',15)+' Change</button></div>':'';
+    const grBtns=isSup?'<div class="bip-acts no-print">'+implBtn+'<button class="btn btn-sm btn-outline" onclick="markBIPBreak(\''+bip.id+'\')" title="Mark sick / absence break">'+ic('pause',15)+' Break</button> <button class="btn btn-sm btn-outline unlock-exempt" onclick="showBipChanges(\''+bip.id+'\')" title="What was edited, and the lines on the graph">'+ic('chart-line',15)+' Changes</button></div>':'';
     const grPane='<div class="'+_pc('gr')+'" data-pane="gr">'+graphHtml+grBtns+'</div>';
 
     const seg='<div class="bip-seg no-print">'+[['log','Log'],['plan','Plan'],['gr','Graphs']].map(t=>'<button class="bip-seg-btn'+(t[0]===tab?' on':'')+'" data-tab="'+t[0]+'" onclick="switchBIPTab(\''+bip.id+'\',\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
@@ -356,45 +350,24 @@ function _bipRerateSession(h){
 }
 
 // ═══════════════════════════════════════════════════════
-// BIP — save field on-the-fly (sup)
+// BIP — edit one text of the plan (supervisors / directors): pop-up with one Save and the phase line tick box (js/88)
 // ═══════════════════════════════════════════════════════
-// v-ES: which plan text boxes a supervisor has open for editing (memory only, never saved). Closing saves first if the text changed
-// and the box's own change event has not done it yet (same saveBIPField as before).
-var _bipEdOpen={};
-function _bipEdTog(bipId,key,open){
-  var k=bipId+':'+key;
-  if(!open){var el=document.getElementById('bip_'+key+'_'+bipId);var bip=DB.bips.find(function(b){return b.id===bipId;});if(el&&bip&&(bip[key]||'')!==el.value)saveBIPField(bipId,key,el.value);}
-  _bipEdOpen[k]=!!open;render();
-  if(open)setTimeout(function(){var el=document.getElementById('bip_'+key+'_'+bipId);if(el){el.focus();_autoGrow(el);}},60);
+var _BIP_TXT={competing:['Environment Setup','Physical arrangements, competing items, access modifications...'],antecedent:['Antecedent Modification','Environmental changes and antecedent strategies to prevent the behavior...'],
+  replacement:['Replacement Behavior','Target replacement behavior and how to teach it (FCT, skills training, etc.)...'],consequence:['Consequence Manipulation','How to respond during and after the behavior (reinforcement, extinction)...'],safety:['Safety Plan','Steps if behavior escalates or poses safety risk...']};
+function editBIPText(bipId,key){if(!requireActiveSession())return;
+  const b=DB.bips.find(x=>x.id===bipId),T=_BIP_TXT[key];if(!b||!T)return;const v=b[key]||'';
+  modal('<h3 style="margin-bottom:12px">'+T[0]+' — '+esc(b.name)+'</h3>'+_rtBar('bet-t')
+    +'<textarea id="bet-t" data-rt="bip" aria-label="'+T[0]+'" rows="'+_taRows(v,5)+'" oninput="_autoGrow(this);_rtPrev(this)" onfocus="_autoGrow(this)" placeholder="'+T[1]+'" style="width:100%">'+esc(v)+'</textarea>'+_rtPrevBox('bet-t','bip',v)
+    +_plBox()+'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-primary" id="bed-save" onclick="saveBIPText(\''+key+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>',{tall:true});
+  _plOpen({lv:'bip',bid:bipId},{[key]:()=>_plVal('bet-t')});
+  setTimeout(()=>{const el=document.getElementById('bet-t');if(el){el.focus();_autoGrow(el);}},60);
 }
-function saveBIPField(bipId,field,value){if(!requireActiveSession())return;
-  const bip=DB.bips.find(b=>b.id===bipId);if(!bip)return;
-  bip[field]=value;saveData();
-}
+function saveBIPText(key){if(!requireActiveSession())return;const v=_plVal('bet-t');return _bipSave(function(srv,has){if(has[key])srv[key]=v;});}
 
 // ═══════════════════════════════════════════════════════
 // BIP — draw charts
 // ═══════════════════════════════════════════════════════
 function _bLogTs(b){var t=parseInt((''+(b.id||'')).slice(7),36);return isNaN(t)?0:t;}
-function markBIPChange(bipId){
-  if(!['supervisor','director'].includes(currentUser.role)){toast('Only supervisors can mark plan changes.');return;}
-  var bip=(DB.bips||[]).find(function(x){return x.id===bipId;});if(!bip)return;if(!Array.isArray(bip.modHistory))bip.modHistory=[];
-  bip.modHistory.forEach(function(m){if(!m.id)m.id=uid();});
-  var existing=bip.modHistory.slice().sort(function(a,b){return (''+a.date).localeCompare(''+b.date);}).map(function(m){return '<div style="display:flex;align-items:center;gap:8px;font-size:.82rem;margin-bottom:4px"><span style="flex:1">'+esc(fmtDateShort(m.date))+' — '+esc(m.label||'plan change')+'</span><button class="btn btn-xs" style="color:#a3392b;border:1px solid #e6b3aa;background:#fff" data-bip="'+bipId+'" data-id="'+m.id+'" onclick="delBIPChange(this)">✕</button></div>';}).join('')||'<p style="font-size:.8rem;color:var(--muted)">No plan changes marked.</p>';
-  modal('<h3 style="margin-bottom:8px">Mark plan change — '+esc(bip.name)+'</h3><div style="margin-bottom:10px">'+existing+'</div><div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="font-size:.8rem">Date<input id="chg-date" type="date" value="'+_workDate()+'" style="display:block"></label><label style="font-size:.8rem;flex:1;min-width:160px">Label<input id="chg-label" type="text" placeholder="e.g. changed extinction, new reinforcer" style="display:block;width:100%"></label></div><div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end"><button class="btn btn-primary" data-bip="'+bipId+'" onclick="addBIPChange(this)">Add change</button><button class="btn btn-outline" onclick="closeModal()">Close</button></div>');
-}
-function addBIPChange(btn){
-  var bip=(DB.bips||[]).find(function(x){return x.id===btn.dataset.bip;});if(!bip)return;if(!Array.isArray(bip.modHistory))bip.modHistory=[];
-  var d=(document.getElementById('chg-date')||{}).value;var lb=((document.getElementById('chg-label')||{}).value||'').trim();
-  if(!d){toast('Pick a date');return;}
-  bip.modHistory.push({id:uid(),kind:_workKind(),date:d,label:lb,by:currentUser.id,byName:currentUser.name});
-  sbSaveBIP(bip);closeModal();render();
-}
-function delBIPChange(btn){
-  var bip=(DB.bips||[]).find(function(x){return x.id===btn.dataset.bip;});if(!bip)return;
-  bip.modHistory=(bip.modHistory||[]).filter(function(m){return m.id!==btn.dataset.id;});
-  sbSaveBIP(bip);markBIPChange(bip.id);
-}
 function markBIPBreak(bipId){
   if(!['supervisor','director'].includes(currentUser.role)){toast('Only supervisors can mark breaks.');return;}
   var bip=(DB.bips||[]).find(function(x){return x.id===bipId;});if(!bip)return;if(!Array.isArray(bip.breaks))bip.breaks=[];
@@ -564,8 +537,8 @@ function drawBIPChart(bip,_cxOv,_idSfx){
   // group logs into unique sessions (date + therapist) so each function aligns on the same x
   const _sessKeys=[];const _sessMeta={};
   const _impD=_bipImplDate(bip),_isBl=_bipIsBase(bip);
-  const _sKey=function(b){return b.date+'|'+(b.txName||'')+(_impD?(_bipInterv(bip,b)?'|i':'|b'):'');}; // v-EY: same day, before / after Implement = two points
-  logs.forEach(function(b){var k=_sKey(b);if(!_sessMeta[k]){_sessMeta[k]={date:b.date,tx:b.txName||'',iv:_impD?_bipInterv(bip,b):false};_sessKeys.push(k);}});
+  const _sKey=function(b){return b.date+'|'+(b.txName||'')+(_impD?(_bipInterv(bip,b)?'|i':'|b'):'')+'|'+_bipSplit(bip,b);}; // v-EY: same day, before / after Implement (or a phase line) = two points
+  logs.forEach(function(b){var k=_sKey(b);if(!_sessMeta[k]){_sessMeta[k]={date:b.date,at:_bLogTs(b),tx:b.txName||'',iv:_impD?_bipInterv(bip,b):false};_sessKeys.push(k);}});
   const _logDates=_sessKeys.map(function(k){return _sessMeta[k].date;});
   const _daysBetween=function(d1,d2){return Math.round((new Date(d2+'T00:00')-new Date(d1+'T00:00'))/86400000);};
   var _events=_sessKeys.map(function(k){return {type:'session',key:k,date:_sessMeta[k].date};});
@@ -584,17 +557,20 @@ function drawBIPChart(bip,_cxOv,_idSfx){
   var _breakCells=_breakIdx.map(function(i){return {idx:i};});
   // The line must stop at a break. Chart.js treats the empty break column as a segment end-point (spanGaps), so include the ends (v-BP fix).
   var _spansBreak=function(a,b){var lo=Math.min(a,b),hi=Math.max(a,b);for(var i=0;i<_breakIdx.length;i++){if(_breakIdx[i]>=lo&&_breakIdx[i]<=hi)return true;}return false;};
-  const bipModLines=((bip.modHistory)||[]).map(function(m){
-    if(!m.date)return null;
-    var ci=-1;for(var i=0;i<_cols.length;i++){if(_cols[i].type==='session'&&_cols[i].date>=m.date){ci=i;break;}}
-    return ci>=0?{idx:ci,label:m.label}:null;
-  }).filter(Boolean).filter(function(v,i,a){return a.findIndex(function(x){return x.idx===v.idx;})===i;});
-  const bipModPlugin=_makeModPlugin('bipMod',bipModLines);
+  // phase lines of plan edits (js/88): between the points, like the lesson graphs. Breaks and Implement keep their own drawing.
+  const _isPt=function(c){return c.type==='session';};
+  const _G=_plGroups(_bipLines(bip),_sessKeys.map(function(k){return _sessMeta[k];}),{from:graphMonth?graphMonth+'-01':'',to:graphMonth?graphMonth+'-31':''});
+  _G.forEach(function(g){g.idx=_bipCol(_cols,g.idx,_isPt,g.items[g.items.length-1].date);});
+  const _spansLn=function(a,b){return _G.some(function(g){return Math.min(a,b)<g.idx&&Math.max(a,b)>=g.idx;});};
   const bipBreakPlugin=_makeBreakPlugin('bipBreak',_breakCells);
   // v-EX: Baseline -> Implement. _phIdx = first column on / after the implemented date (= number of columns when it is after the last point).
   var _phIdx=-1;
   if(_impD){for(var _pi=0;_pi<_cols.length;_pi++){if(_cols[_pi].type==='session'&&_sessMeta[_cols[_pi].key].iv){_phIdx=_pi;break;}}if(_phIdx<0)_phIdx=_cols.length;}
   const _spansPh=function(a,b){return _phIdx>0&&_phIdx<_cols.length&&Math.min(a,b)<_phIdx&&Math.max(a,b)>=_phIdx;};
+  _G.forEach(function(g){if(g.idx===_phIdx)g.dx=5;}); // next to the Implement line, not on top of it
+  const _pad=_G.length>1?34:_G.length?18:0,bipLinePlugin=_makePhaseLines('bipLines',_G,_cols.length);
+  // the labels stand above the graph: keep room for them under the legend
+  const bipRoomPlugin={id:'bipRoom',beforeInit:function(ch){if(!_pad||!ch.legend)return;var f=ch.legend.fit;ch.legend.fit=function(){f.call(this);if(this.options.display)this.height+=_pad;};}};
   const bipPhasePlugin=_makePhasePlugin('bipPhase',_isBl?{base:true}:(_phIdx>0?{idx:_phIdx,n:_cols.length,label:'Plan implemented '+fmtDateShort(_impD)}:null));
   const measLabels={frequency:'Frequency (count)',duration:'Avg Duration (min)',rate:'Rate (per hr)'};
   const measColors={frequency:'#d84a3a',duration:'#1f8ec4',rate:'#c98a12'};
@@ -619,7 +595,7 @@ function drawBIPChart(bip,_cxOv,_idSfx){
         var vals=logs.filter(function(b){return _sKey(b)===c.key&&(b.function===fn||(allFns.length===1&&!b.function));}).map(function(b){return bipValForMeas(b,meas);}).filter(function(v){return v!=null;});
         return _agg(vals);
       });
-      return{label:bipFnLabel(fn),data:fData,borderColor:color,backgroundColor:'transparent',tension:0,fill:false,pointRadius:4,borderWidth:2,borderDash:fi===0?[]:(fi===1?[6,4]:[2,3]),spanGaps:true,segment:{borderColor:function(ctx){return (_spansBreak(ctx.p0DataIndex,ctx.p1DataIndex)||_spansPh(ctx.p0DataIndex,ctx.p1DataIndex))?'rgba(0,0,0,0)':color;}}};
+      return{label:bipFnLabel(fn),data:fData,borderColor:color,backgroundColor:'transparent',tension:0,fill:false,pointRadius:4,borderWidth:2,borderDash:fi===0?[]:(fi===1?[6,4]:[2,3]),spanGaps:true,segment:{borderColor:function(ctx){return (_spansBreak(ctx.p0DataIndex,ctx.p1DataIndex)||_spansPh(ctx.p0DataIndex,ctx.p1DataIndex)||_spansLn(ctx.p0DataIndex,ctx.p1DataIndex))?'rgba(0,0,0,0)':color;}}};
     });
 
     // goal line
@@ -629,11 +605,13 @@ function drawBIPChart(bip,_cxOv,_idSfx){
 
     const yLabel=measYLabels[meas]||meas;
     _chWin(canvas,labels.length); // v-ES: newest 15 in view, scroll back for older
-    new Chart(canvas,{type:'line',data:{labels,datasets},plugins:[bipModPlugin,bipBreakPlugin,bipPhasePlugin],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:16}},
-      plugins:{legend:{display:allFns.length>1||bip.goalValue!=null,align:labels.length>_CH_WIN?'end':'center',labels:{boxWidth:12,font:{size:10}}},
+    const _leg=allFns.length>1||bip.goalValue!=null,_sc=canvas.closest('.chw-sc');(_sc?_sc.parentElement:canvas.parentElement).style.height=(180+(_G.length>1?36:_G.length?18:0))+'px';
+    new Chart(canvas,{type:'line',data:{labels,datasets},plugins:[bipRoomPlugin,bipBreakPlugin,bipPhasePlugin,bipLinePlugin],options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:_leg?(_pad?2:16):Math.max(16,_pad)}},
+      plugins:{legend:{display:_leg,align:labels.length>_CH_WIN?'end':'center',labels:{boxWidth:12,font:{size:10}}},
         tooltip:{callbacks:{title:ctx=>ctx[0].label}}},
       scales:{y:{beginAtZero:true,grace:'8%',title:{display:true,text:yLabel,font:{size:10}}},
-        x:{ticks:{font:{size:9},maxRotation:45,minRotation:30}}}}});
+        x:{offset:_plEdge(_G,labels.length),ticks:{font:{size:9},maxRotation:45,minRotation:30}}}}});
+    _plKey(canvas,_G,{});
   });
 }
 
@@ -746,8 +724,16 @@ function editBIP(bipId){if(!requireActiveSession())return;
     +'<label style="margin-top:8px">Baseline<input id="eb-base" type="text" value="'+esc(bip.baseline||'')+'"></label>'
     +'<label style="margin-top:8px">Goal value (numeric, for graph line)<input id="eb-gval" type="number" step="0.1" value="'+(bip.goalValue!=null?bip.goalValue:'')+'"></label>'
     +'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Appears in</label><div style="display:flex;gap:16px;margin-top:6px"><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-1" onchange="_bipCtxWarn(\''+bipId+'\')" '+(_ecx.indexOf('1:1')>=0?'checked':'')+'> '+_icSetting(false,14)+' 1:1</label><label style="font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="eb-ctx-s" onchange="_bipCtxWarn(\''+bipId+'\')" '+(_ecx.indexOf('shadow')>=0?'checked':'')+'> '+_icSetting(true,14)+' School Shadow</label></div><div id="eb-ctx-warn"></div>'
-    +'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-green" onclick="saveEditBIP(\''+bipId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>',{tall:true});
+    +_plBox()+'<div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-primary" id="bed-save" onclick="saveEditBIP(\''+bipId+'\')">Save</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>',{tall:true});
+  const F=_bipForm,m0=F.meas().join(', '),f0=F.fns().map(bipFnLabel).join(', ');
+  _plOpen({lv:'bip',bid:bipId},{bname:()=>_plVal('eb-n')||bip.name,bdef:()=>_plVal('eb-d'),bfn:()=>F.fns().map(bipFnLabel).join(', ')||f0,bmeas:()=>F.meas().join(', ')||m0,
+    bgoal:()=>_plVal('eb-goal'),bgval:()=>_plVal('eb-gval'),bgdl:()=>_plVal('eb-gdate'),bbase:()=>_plVal('eb-base'),bctx:()=>_bipCtxNew().map(x=>x==='shadow'?'School Shadow':x).join(', ')});
 }
+// what is ticked in the Edit BIP form now
+var _bipForm={
+  meas:()=>[['frequency','eb-mfreq'],['duration','eb-mdur'],['rate','eb-mrate']].filter(m=>{const el=document.getElementById(m[1]);return el&&el.checked;}).map(m=>m[0]),
+  fns:()=>BIP_FUNCTIONS.map(f=>f.id).filter(id=>{const el=document.getElementById('eb-fn-'+id);return el&&el.checked;})
+};
 
 // v-DN: un-ticking 1:1 or School Shadow on a plan that already has logs of that setting hides those logs from every
 // graph (they stay saved). Warn while ticking, and ask once more on Save. Look only: never changes or moves logs.
@@ -766,22 +752,14 @@ function saveEditBIP(bipId){if(!requireActiveSession())return;
   // v-DN: ask once more before a change of the ticks hides saved logs (see _bipCtxWarn)
   if(document.getElementById('eb-ctx-warn')){var _ckList=_bipCtxNew();if(window._ebCtxOk!==bipId+':'+_ckList.join(',')&&_bipCtxWarn(bipId,true)>0){try{document.getElementById('eb-ctx-warn').scrollIntoView({block:'nearest'});}catch(e){}return;}}
   window._ebCtxOk=null;
-  const _beforeBIP=JSON.stringify({name:bip.name,description:bip.description||'',measurements:bip.measurements||[],functions:bip.functions||[],goal:bip.goal||'',goalDeadline:bip.goalDeadline||'',goalValue:(bip.goalValue==null?null:bip.goalValue),baseline:bip.baseline||''});
-  bip.name=document.getElementById('eb-n').value.trim()||bip.name;
-  bip.description=document.getElementById('eb-d').value.trim();
-  const eMeasIdMap={frequency:'eb-mfreq',duration:'eb-mdur',rate:'eb-mrate'};
-  const newMeas=['frequency','duration','rate'].filter(m=>{const el=document.getElementById(eMeasIdMap[m]);return el&&el.checked;});
-  if(newMeas.length){bip.measurements=newMeas;bip.measurement=newMeas[0];}
-  const newFns=BIP_FUNCTIONS.map(f=>f.id).filter(id=>{const el=document.getElementById('eb-fn-'+id);return el&&el.checked;});
-  if(newFns.length)bip.functions=newFns;
-  bip.goal=document.getElementById('eb-goal').value.trim();
-  bip.goalDeadline=document.getElementById('eb-gdate').value||'';
-  const gvalEl=document.getElementById('eb-gval');
-  bip.goalValue=gvalEl&&gvalEl.value!==''?parseFloat(gvalEl.value):null;
-  bip.baseline=document.getElementById('eb-base').value.trim();
-  var _eai=[];if((document.getElementById('eb-ctx-1')||{}).checked)_eai.push('1:1');if((document.getElementById('eb-ctx-s')||{}).checked)_eai.push('shadow');bip.appearsIn=_eai.length?_eai:['1:1'];
-  /* plan-change is now manual (markBIPChange) */
-  saveData();render();closeModal();
+  const v={n:_plVal('eb-n'),d:_plVal('eb-d'),m:_bipForm.meas(),f:_bipForm.fns(),goal:_plVal('eb-goal'),gd:_plVal('eb-gdate'),gv:_plVal('eb-gval'),base:_plVal('eb-base'),cx:_bipCtxNew()};
+  return _bipSave(function(srv,has){ // only what was changed, on the fresh copy
+    if(has.bname&&v.n)srv.name=v.n;if(has.bdef)srv.description=v.d;
+    if(has.bmeas&&v.m.length){srv.measurements=v.m;srv.measurement=v.m[0];}
+    if(has.bfn&&v.f.length)srv.functions=v.f;
+    if(has.bgoal)srv.goal=v.goal;if(has.bgdl)srv.goalDeadline=v.gd;if(has.bgval)srv.goalValue=v.gv!==''?parseFloat(v.gv):null;
+    if(has.bbase)srv.baseline=v.base;if(has.bctx)srv.appearsIn=v.cx;
+  });
 }
 
 function deleteBIP(bipId){

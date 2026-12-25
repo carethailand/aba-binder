@@ -270,5 +270,5 @@ B7 done (FN + FO live, publish retry live). Next chat: training manual lines + r
 ### Hand-off 25 Dec 2026: phase lines, step 1 (lessons, SDs, targets)
 Built and kit-tested on the LOCAL branch `phase-lines` (on top of `progress-report`). Not pushed, no version number yet. Plan and answers: `~/Claude/handoff/HANDOVER-PHASE-LINES.md`. Rules: SAFEGUARDS-FEATURES.md, "Phase lines on lessons".
 - **At release:** version bump, CHANGELOG (general words), training lines, rebuild the practice file, then check live.
-- **Next:** step 2 = the same tick box for behaviour plans (BIP).
-- **Found, live today, look only:** on a phone a long behaviour graph leaves out some dates and its lines (plan edit, break, phase) then stand in the wrong place or are not drawn. Cause: `getPixelForTick` in js/90 (`_phaseX`, `_makeBreakPlugin`) and js/85 (`_makeModPlugin`). Use `getPixelForValue`.
+- **Step 2 (behaviour plans) built and kit-tested 25 Dec** on the LOCAL branch `bip-phase-lines` (on top of `behaviour-graph-lines`). Not pushed. Rules: SAFEGUARDS-FEATURES.md, "Phase lines on behaviour plans". Break / sick and Implement lines are unchanged on purpose.
+- **Found, live today, look only (fixed on `behaviour-graph-lines`):** on a phone a long behaviour graph leaves out some dates and its lines (plan edit, break, phase) then stand in the wrong place or are not drawn. Cause: `getPixelForTick` in js/90 (`_phaseX`, `_makeBreakPlugin`) and js/85 (`_makeModPlugin`). Use `getPixelForValue`.

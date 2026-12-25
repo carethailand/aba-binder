@@ -130,9 +130,9 @@ function _drBipCharts(b,logs,range){
   bipMeasList(b).forEach(function(meas){
     var byDate={},order=[];
     // v-EY: on the implemented date, logs saved before / after Implement are two points (Baseline / Intervention)
-    logs.forEach(function(x){var v=bipValForMeas(x,meas);if(v==null)return;var k=x.date+(_bipInterv(b,x)?'|i':'');if(!byDate[k]){byDate[k]=[];order.push(k);}byDate[k].push(v);});
+    logs.forEach(function(x){var v=bipValForMeas(x,meas);if(v==null)return;var k=x.date+(_bipInterv(b,x)?'|i':'|')+'|'+_bipSplit(b,x);if(!byDate[k]){byDate[k]=[];byDate[k].at=_bLogTs(x);order.push(k);}byDate[k].push(v);byDate[k].at=Math.min(byDate[k].at,_bLogTs(x));});
     if(!order.length)return;
-    var gp=order.map(function(k){var a=byDate[k];var s=a.reduce(function(p,q){return p+q;},0);return {date:k.split('|')[0],iv:k.indexOf('|i')>0,y:+(meas==='frequency'?s:s/a.length).toFixed(2)};});
+    var gp=order.map(function(k){var a=byDate[k];var s=a.reduce(function(p,q){return p+q;},0);return {date:k.split('|')[0],at:a.at,iv:k.indexOf('|i')>0,y:+(meas==='frequency'?s:s/a.length).toFixed(2)};}).sort(function(p,q){return p.date.localeCompare(q.date)||p.at-q.at;});
     var mx=Math.max.apply(null,gp.map(function(p){return p.y;}));if(goal!=null&&goal>mx)mx=goal;mx=(mx>0?mx*1.2:5);
     var suf=meas==='rate'?'/hr':meas==='duration'?'min':'';
     var evs=gp.map(function(pt){return {t:pt.iv?'pi':'p',date:pt.date,p:pt};});
@@ -141,9 +141,12 @@ function _drBipCharts(b,logs,range){
     if(_impD&&gp.some(function(q){return !q.iv;})&&(!range||!range.to||_impD<=range.to))evs.push({t:'ph',date:_impD,label:'Plan implemented '+_drFmtD(_impD)});
     var _rk={b:0,p:1,ph:2,pi:3}; // same day: break, Baseline point, the line, Intervention point
     evs.sort(function(a,c){if(a.date!==c.date)return a.date<c.date?-1:1;return _rk[a.t]-_rk[c.t];});
-    var cols=[];evs.forEach(function(e){if(e.t==='ph'){cols.push({brk:true,ph:true,label:e.label});return;}if(e.t==='b'){cols.push({brk:true,label:e.label});return;}var prev=cols[cols.length-1];if(prev&&!prev.brk){var gap=Math.round((new Date(e.date+'T00:00')-new Date(prev.date+'T00:00'))/864e5);if(gap>28)cols.push({brk:true,label:Math.round(gap/7)+'w'});}cols.push(e.p);});
+    var cols=[];evs.forEach(function(e){if(e.t==='ph'){cols.push({brk:true,ph:true,label:e.label});return;}if(e.t==='b'){cols.push({brk:true,label:e.label,date:e.date});return;}var prev=cols[cols.length-1];if(prev&&!prev.brk){var gap=Math.round((new Date(e.date+'T00:00')-new Date(prev.date+'T00:00'))/864e5);if(gap>28)cols.push({brk:true,label:Math.round(gap/7)+'w'});}cols.push(e.p);});
+    // phase lines of plan edits (js/88), up to the last day of the report
+    var G=_plGroups(_bipLines(b),gp,{from:(range&&range.from)||'',to:(range&&range.to)||''});
+    G.slice().reverse().forEach(function(g){cols.splice(_bipCol(cols,g.idx,function(c){return !c.brk;},g.items[g.items.length-1].date),0,{brk:true,ph:true,label:_plTwo(g.label),title:g.label,col:g.col});});
     out+='<p style="margin:6px 0 0;font-size:.8rem;font-weight:600;color:'+colors[meas]+'">'+names[meas]+'</p>'
-      +_svgChart(cols,{min:0,max:mx,ticks:[0,+(mx/2).toFixed(1),+mx.toFixed(1)],suffix:suf,color:colors[meas],mastery:(goal!=null&&!isNaN(goal))?goal:null});
+      +_svgChart(cols,Object.assign({min:0,max:mx,ticks:[0,+(mx/2).toFixed(1),+mx.toFixed(1)],suffix:suf,color:colors[meas],mastery:(goal!=null&&!isNaN(goal))?goal:null},G.length?{pl:1,phFit:1}:{}));
   });
   return out;
 }
@@ -198,11 +201,12 @@ function _drStepLbl(t,sd,i){var st=(t.teachingSteps&&t.teachingSteps.length)?t.t
 function _drBipTrend(b,inCx,D,from){
   var ms=bipMeasList(b),meas=ms.indexOf('rate')>=0?'rate':ms[0];
   var suf=meas==='rate'?'/hr':meas==='duration'?' min':'';
-  var cut=from,cutWhy='';
+  var cut=from,cutWhy='',cutTs=0;
   (Array.isArray(b.breaks)?b.breaks:[]).forEach(function(k){if(k.date&&k.date>cut&&k.date<=D){cut=k.date;cutWhy='break';}});
-  (b.modHistory||[]).forEach(function(m){if(m.date&&m.date>cut&&m.date<=D){cut=m.date;cutWhy='plan change';}});
+  // a line with a time (ts) counts once there is a log after it; until then the trend shows the days that led to the change
+  (b.modHistory||[]).slice().sort(function(p,q){return (p.ts||0)-(q.ts||0);}).forEach(function(m){if(!m.date||m.date>D||!(m.date>cut||(m.date===cut&&cutWhy==='plan change')))return;if(m.ts&&!inCx.some(function(x){return x.date<=D&&_plAfter(x.date,_bLogTs(x),m);}))return;cut=m.date;cutWhy='plan change';cutTs=m.ts||0;});
   var _impD=_bipImplDate(b);if(_impD&&_impD>cut&&_impD<=D){cut=_impD;cutWhy='plan implemented';} // v-EX
-  var byDate={};inCx.forEach(function(x){if(x.date<cut||x.date>D)return;if(cutWhy==='plan implemented'&&!_bipInterv(b,x))return;/* v-EY */var v=bipValForMeas(x,meas);if(v==null)return;(byDate[x.date]=byDate[x.date]||[]).push(v);});
+  var byDate={};inCx.forEach(function(x){if(x.date<cut||x.date>D)return;if(cutWhy==='plan change'&&cutTs&&!_plAfter(x.date,_bLogTs(x),{date:cut,ts:cutTs}))return;if(cutWhy==='plan implemented'&&!_bipInterv(b,x))return;/* v-EY */var v=bipValForMeas(x,meas);if(v==null)return;(byDate[x.date]=byDate[x.date]||[]).push(v);});
   var days=Object.keys(byDate).sort();
   var pts=days.map(function(d){var a=byDate[d],t=a.reduce(function(p,q){return p+q;},0);return {d:d,y:meas==='frequency'?t:t/a.length};});
   var r1=function(v){return Math.round(v*10)/10;};

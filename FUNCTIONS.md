@@ -89,7 +89,6 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_bipCtxWarnTxt` | js/90-behavior.js |
 | `_bipCtxWarn` | js/90-behavior.js |
 | `_bipDraftDrop` | js/82-save-mastery.js |
-| `_bipEdTog` | js/90-behavior.js |
 | `_bipFns` | js/90-behavior.js |
 | `_bipFreshEdit` | js/90-behavior.js |
 | `_bipImplDate` | js/90-behavior.js |
@@ -320,7 +319,6 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_logoutClick` | js/05-housekeeping.js |
 | `_logoutGo` | js/05-housekeeping.js |
 | `_makeBreakPlugin` | js/90-behavior.js |
-| `_makeModPlugin` | js/85-lessons-view.js |
 | `_makePhaseLines` | js/88-phase-lines.js |
 | `_makePhasePlugin` | js/90-behavior.js |
 | `_maybeAutoUpdate` | js/05-housekeeping.js |
@@ -891,7 +889,6 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_workKind` | js/20-state-sessions.js |
 | `abcToRow` | js/10-data-layer.js |
 | `addBIPBreak` | js/90-behavior.js |
-| `addBIPChange` | js/90-behavior.js |
 | `addBehaviorNote` | js/85-lessons-view.js |
 | `addCommNote` | js/92-abc-notes-report.js |
 | `addLessonNoteBox` | js/86-lesson-actions.js |
@@ -951,7 +948,6 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `deactivateUser` | js/95-admin.js |
 | `defaultData` | js/99-helpers.js |
 | `delBIPBreak` | js/90-behavior.js |
-| `delBIPChange` | js/90-behavior.js |
 | `deleteABCEntry` | js/92-abc-notes-report.js |
 | `deleteBIP` | js/90-behavior.js |
 | `deleteLastSession` | js/20-state-sessions.js |
@@ -1002,7 +998,6 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `logBIP` | js/90-behavior.js |
 | `makeSVGSparkline` | js/30-supervision.js |
 | `markBIPBreak` | js/90-behavior.js |
-| `markBIPChange` | js/90-behavior.js |
 | `modal` | js/99-helpers.js |
 | `normFTCol` | js/99-helpers.js |
 | `normFT` | js/99-helpers.js |
@@ -1060,7 +1055,6 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `saveAddSDTarget` | js/86-lesson-actions.js |
 | `saveAddTarget` | js/86-lesson-actions.js |
 | `saveBIPDraft` | js/82-save-mastery.js |
-| `saveBIPField` | js/90-behavior.js |
 | `saveBIP` | js/90-behavior.js |
 | `saveData` | js/10-data-layer.js |
 | `saveEditBIP` | js/90-behavior.js |
@@ -1148,3 +1142,15 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `updateSessState` | js/20-state-sessions.js |
 | `updateSupState` | js/30-supervision.js |
 | `userToRow` | js/10-data-layer.js |
+| `_bipP` | js/88-phase-lines.js |
+| `_bipLines` | js/88-phase-lines.js |
+| `_bipSplit` | js/88-phase-lines.js |
+| `_bipCol` | js/88-phase-lines.js |
+| `_bipSave` | js/88-phase-lines.js |
+| `showBipChanges` | js/88-phase-lines.js |
+| `_bipLnForm` | js/88-phase-lines.js |
+| `_bipLnSave` | js/88-phase-lines.js |
+| `_bipLnRemove` | js/88-phase-lines.js |
+| `_bipLnWrite` | js/88-phase-lines.js |
+| `editBIPText` | js/90-behavior.js |
+| `saveBIPText` | js/90-behavior.js |

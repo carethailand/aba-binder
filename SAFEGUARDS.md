@@ -70,6 +70,7 @@ Each feature below has its own must-keep rules. **Before you change a feature or
 - Fonts (v-CY)
 - Breaks (v-CZ)
 - Phase lines on lessons, one Edit + tick box (not released yet) — js/80, js/82, js/85, js/86, js/88
+- Phase lines on behaviour plans, same Edit + tick box (not released yet) — js/10, js/15, js/40, js/88, js/90, js/93
 - Cover days (v-CN)
 - Stimuli Checklist (v-AY): therapists never write the lesson.
 - BIP tab follows the session's setting (v-BR).

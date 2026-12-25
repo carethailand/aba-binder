@@ -70,7 +70,7 @@ function snapshotClient(){
       id:b.id,name:b.name,description:b.description,functions:b.functions,
       antecedent:b.antecedent,competing:b.competing,replacement:b.replacement,
       teachingStrategy:b.teachingStrategy,consequence:b.consequence,
-      extinction:b.extinction,safety:b.safety,goal:b.goal,baseline:b.baseline
+      extinction:b.extinction,safety:b.safety,goal:b.goal,baseline:b.baseline,ln:(b.modHistory||[]).map(m=>m.id)
     }))
   }));
 }
@@ -287,6 +287,7 @@ async function finishSupervision(){
           bItems.push({label:bipLabels[f]||f,value:nvs,html:html});
         }
       });
+      if(snapB.ln)(b.modHistory||[]).forEach(m=>{if(m.id&&snapB.ln.indexOf(m.id)<0)bItems.push({label:'Phase line: '+(m.label||'Plan changed'),value:''});});
     }
     if(bItems.length){
       // Any BIP change → include full current BIP

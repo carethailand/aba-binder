@@ -12,15 +12,20 @@ var _PL_F={ // key: [name, short label for the graph, plain words for parents / 
   lname:['Lesson name','Name','name',0],purpose:['Purpose / Goal','Purpose','goal',1],rule:['Mastery','Mastery','level needed to move on',1],
   sd:['SD text','SD','instruction',1],r:['Response','R','expected response',1],style:['Teaching style','Style','teaching style',1],steps:['Teaching steps','Steps','teaching steps',1],
   name:['Name','Name','name',0],trials:['Trial count','Trials','number of tries',1],status:['Status','Status','status',0],scale:['Rating labels / mastery','Rating','rating scale',1],
-  goal:['Tally goal','Goal','goal',1],note:['Target notes','Notes','teaching notes',1],tasteps:['TA steps','TA steps','steps of the task',1],taov:['TA current step','TA step','step being taught',1],stim:['Stimulus list','Stimuli','teaching items',1]};
+  goal:['Tally goal','Goal','goal',1],note:['Target notes','Notes','teaching notes',1],tasteps:['TA steps','TA steps','steps of the task',1],taov:['TA current step','TA step','step being taught',1],stim:['Stimulus list','Stimuli','teaching items',1],
+  // behaviour plans (BIP)
+  bname:['Behavior name','Name','name',0],bdef:['Definition','Definition','what is counted as this behavior',1],bfn:['Functions','Functions','reason for the behavior',1],bmeas:['Measurement','Measurement','way of measuring',1],
+  bgoal:['Goal','Goal','goal',1],bgval:['Goal value','Goal','goal',1],bgdl:['Goal deadline','Deadline','goal date',0],bbase:['Baseline','Baseline','starting level',0],bctx:['Appears in','Setting','setting',0],
+  competing:['Environment Setup','Environment','set-up of the room and materials',1],antecedent:['Antecedent Modification','Antecedent','ways to prevent the behavior',1],replacement:['Replacement Behavior','Replacement','skill taught instead',1],
+  consequence:['Consequence Manipulation','Consequence','way of responding to the behavior',1],safety:['Safety Plan','Safety','safety plan',1]};
 var _PL=null;
 function _plVal(id){var e=document.getElementById(id);return e?String(e.value==null?'':e.value).trim():'';}
 function _plLines(id){return _plVal(id).split('\n').map(function(s){return s.trim();}).filter(Boolean);}
 function _plSup(){return ['supervisor','director'].includes(currentUser&&currentUser.role);}
 function _plCan(){return _plSup()&&!isViewOnly()&&!_coverSupLimited();}
 function _plJoin(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
-function _plWords(keys){var s=_plJoin(keys.map(function(k){return _PL_F[k][2];}));return s?s.charAt(0).toUpperCase()+s.slice(1)+' changed':'Teaching plan changed';}
-function _plLabel(keys){return keys.map(function(k){return _PL_F[k][1];}).join(' + ')+' changed';}
+function _plWords(keys){var s=_plJoin(keys.map(function(k){return _PL_F[k][2];}).filter(function(w,i,a){return a.indexOf(w)===i;}));return s?s.charAt(0).toUpperCase()+s.slice(1)+' changed':'Teaching plan changed';}
+function _plLabel(keys){return keys.map(function(k){return _PL_F[k][1];}).filter(function(w,i,a){return a.indexOf(w)===i;}).join(' + ')+' changed';}
 function _plKeys(ch){return ch.map(function(x){return x.k;}).filter(function(k){return _PL_F[k]&&_PL_F[k][3];});}
 
 // ---------- the box above Save ----------
@@ -48,6 +53,7 @@ function _plDraw(){
   document.getElementById('pl-more').hidden=!on;document.getElementById('pl-no').hidden=on;
   if(!_PL.typed)lab.value=_plLabel(ks).slice(0,40);
   document.getElementById('pl-par').textContent=_plWords(ks);
+  if(_PL.ctx.lv==='bip'){document.getElementById('pl-where').textContent='Goes on the graphs of this plan, before the next saved log.';return;}
   var c=_PL.ctx,T=_plTargets(DB.lessons.find(function(x){return x.id===c.lid;}),c),n=T.length,f=T.filter(function(t){return t.status==='flagged';}).length;
   document.getElementById('pl-where').textContent='Goes on '+(c.lv==='target'?'this target':(n===1?'the 1 target':'all '+n+' targets')+' in this '+(c.lv==='sd'?'SD':'lesson'))+', before the next saved session. The criteria count starts again from there.'+(f?' '+(f===1&&c.lv==='target'?'It':f)+(f===1?' goes':' go')+' from Ready to master back to teaching.':'');
 }
@@ -133,7 +139,7 @@ function _makePhaseLines(pid,G,n){
   return {id:pid,afterDraw:function(ch){
     if(!G.length)return;var c=ch.ctx,xA=ch.scales.x,yA=ch.scales.y,px=function(i){return xA.getPixelForValue(i);},half=n>1?(px(1)-px(0))/2:xA.width/2,last=-1e9,up=0;
     G.forEach(function(g){
-      var x=g.idx===0?px(0)-half:g.idx>=n?px(n-1)+half:(px(g.idx-1)+px(g.idx))/2;x=Math.min(Math.max(x,xA.left+1),xA.right-1);
+      var x=g.idx===0?px(0)-half:g.idx>=n?px(n-1)+half:(px(g.idx-1)+px(g.idx))/2;x=Math.min(Math.max(x+(g.dx||0),xA.left+1),xA.right-1);
       var s=g.label.length>30?g.label.slice(0,29)+'…':g.label;c.save();c.font='bold 10px sans-serif';
       var w=c.measureText(s).width+10,bx=Math.min(Math.max(x-w/2,xA.left),xA.right-w);
       up=bx<last+3&&!up?1:0;last=Math.max(last,bx+w);var y=yA.top-17-up*16;
@@ -230,3 +236,84 @@ async function _plWrite(lid,fn){
 }
 // supervision visit list (js/30): edits and lines that were not there when the visit started, once each
 function _plVisit(l,seen){return _plRecs(l).filter(function(r){return seen.indexOf(r.id)<0;}).map(function(r){return {_sd:r.lv==='lesson'?-1:r.si,label:(r.lv==='lesson'?'Lesson':'SD'+(r.si+1)+(r.lv==='target'?' · '+r.where:''))+(r.ch?': edited '+_plNames(r.ch):': line added'),value:[r.ch?_plDiff(r.ch):'',r.line?'Phase line: '+(r.line.label||''):''].filter(Boolean).join('\n')};});}
+
+// ── Behaviour plans (BIP): the same Edit, Save, tick box and Changes list ──────────────────────────────────
+// A plan keeps its own `edits` and `modHistory` (js/10: both inside sup_note). `{sds:[bip]}` lets the lesson helpers above work on a plan as if it were one SD.
+// Point = one date + therapist. Its place against a line uses the time a log was SAVED (_bLogTs); logs of one day before / after a line are two points (_bipSplit),
+// the same rule as Implement. A behaviour plan has no criteria, so a line restarts nothing. Break / sick lines and the Implement line are NOT drawn here (js/90, unchanged).
+function _bipP(b){return {sds:[b]};}
+function _bipLines(b){return ((b&&b.modHistory)||[]).filter(function(m){return m&&m.date;}).map(function(m){return {k:'c',date:m.date,ts:m.ts,label:m.label||'Plan changed',w:m.w||'Behavior plan changed'};});}
+function _bipSplit(b,x){var t=_bLogTs(x),n=0;((b&&b.modHistory)||[]).forEach(function(m){if(m&&m.ts&&m.date===x.date&&t>m.ts)n++;});return n;}
+// column of a line: before session point i, and before a dated break that is later than the line
+function _bipCol(cols,i,isPt,date){var k=0,c=cols.length;for(var j=0;j<cols.length;j++)if(isPt(cols[j])){if(k===i){c=j;break;}k++;}while(c>0&&!isPt(cols[c-1])&&cols[c-1].date&&cols[c-1].date>date)c--;return c;}
+// one save for a plan form: a fresh copy of the plan (_bipFreshEdit), only the changed fields. The box stays open when a save fails.
+var _bipSaveBusy=false;
+async function _bipSave(set){
+  if(!_PL||_PL.ctx.lv!=='bip'||_bipSaveBusy)return;
+  var bid=_PL.ctx.bid,ch=_plCh(),ks=_plKeys(ch),box=document.getElementById('pl-on'),btn=document.getElementById('bed-save');
+  if(!ch.length){closeModal();return;}
+  var line=!!(box&&box.checked&&ks.length&&_plCan()),lab=line?(_plVal('pl-lab')||_plLabel(ks)):'',has={};ch.forEach(function(x){has[x.k]=1;});
+  var base={id:uid(),kind:_workKind(),date:_workDate(),ts:Date.now(),by:currentUser.id,byName:currentUser.name,lv:'bip'},c={lv:'sd',sid:bid},res='fail';
+  if(btn){btn.disabled=true;btn.textContent='Saving…';}
+  _bipSaveBusy=true;
+  try{res=await _bipFreshEdit(bid,function(srv){
+    set(srv,has);
+    _plPut(_bipP(srv),c,'edits',Object.assign({},base,{ch:ch.map(function(x){return {k:x.k,o:x.o.slice(0,1500),n:x.n.slice(0,1500)};})}));
+    if(line)_plPut(_bipP(srv),c,'modHistory',Object.assign({},base,{label:lab,w:_plWords(ks)}));
+  });}finally{_bipSaveBusy=false;}
+  if(btn){btn.disabled=false;btn.textContent='Save';}
+  if(res==='ok'){closeModal();render();toast(line?'Saved ✓ Phase line drawn':'Saved ✓');return true;}
+  if(res==='gone'){closeModal();render();toast('This was removed on another device. Nothing was changed.','error',6000);return false;}
+  toast('⚠ Could not save. Nothing was changed, and your text is still here. Check the connection and press Save again.','error',6000);return false;
+}
+function showBipChanges(bid){
+  if(!_plSup())return;
+  var b=(DB.bips||[]).find(function(x){return x.id===bid;});if(!b)return;
+  var can=_plCan(),R=_plRecs(_bipP(b)),plain=function(s){return String(s).replace(/\[\/?[bugy]\]/gi,'');};
+  modal('<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h3 style="flex:1">Changes</h3>'+(can?'<button class="btn btn-sm btn-outline" onclick="_bipLnForm(\''+bid+'\',\'\')">+ Add a line</button>':'')+'</div>'
+    +'<p class="pl-h" style="margin:0 0 8px">'+esc(b.name)+'. Only supervisors and directors see this list. Breaks and Implement plan have their own buttons.</p>'
+    +(R.length?R.map(function(r){var a='\''+bid+'\',\''+esc(r.id)+'\'';
+      return '<div class="pl-li"><div><strong>'+esc(fmtDateShort(r.date))+'</strong> · '+esc(r.ch?_plNames(r.ch):(r.line.label||'Plan changed'))
+        +(r.ch?'<small>'+esc(plain(_plDiff(r.ch)))+'</small>':'')+'<small>'+(r.line&&r.ch?'Label: '+esc(r.line.label||'')+' · ':'')+esc(r.byName||'')+'</small></div>'
+        +'<span class="pl-tag'+(r.line?' on':'')+'">'+(r.line?'Line on graph':'No line')+'</span>'
+        +(can?(r.line?'<span class="pl-bt"><button class="btn btn-xs btn-outline" onclick="_bipLnForm('+a+')">Edit line</button> <button class="btn btn-xs pl-rm" onclick="_bipLnRemove('+a+',this)">Remove line</button></span>'
+          :(_plKeys(r.ch||[]).length?'<button class="btn btn-xs btn-outline" onclick="_bipLnForm('+a+')">Draw a line</button>':'')):'')+'</div>';}).join('')
+      :'<p class="pl-h">No changes recorded yet.</p>')
+    +'<div style="margin-top:14px;text-align:right"><button class="btn btn-outline" onclick="closeModal()">Close</button></div>');
+}
+function _bipLnForm(bid,id){
+  if(!requireActiveSession()||!_plCan())return;
+  var b=(DB.bips||[]).find(function(x){return x.id===bid;});if(!b)return;
+  var r=id?_plRecs(_bipP(b)).find(function(x){return x.id===id;}):null;if(id&&!r)return;
+  var seen={},S=(DB.behaviors||[]).filter(function(x){return x.bipId===bid&&x.date;}).sort(function(p,q){return p.date.localeCompare(q.date)||_bLogTs(p)-_bLogTs(q);}).filter(function(x){var k=x.date+'|'+(x.txName||'')+'|'+_ctx(x.setting);if(seen[k])return false;return seen[k]=1;}).reverse().slice(0,40);
+  modal('<h3 style="margin-bottom:10px">'+(r?(r.line?'Edit line':'Draw a line'):'Add a line')+'</h3>'
+    +'<label>Label on the graph<input type="text" id="pl-flab" maxlength="40" placeholder="e.g. new room" value="'+esc(r?(r.line?(r.line.label||''):_plLabel(_plKeys(r.ch||[])).slice(0,40)):'')+'"></label>'
+    +'<label style="margin-top:8px">Place<select id="pl-pl">'+(r?'<option value="keep">'+(r.line?'Where it is now':'When the edit was made, '+esc(fmtDateShort(r.date)))+'</option>':'')+'<option value="now">After the last saved log, before the next one</option>'
+      +S.map(function(x){return '<option value="'+esc(x.id)+'">Before '+esc(fmtDateShort(x.date))+(x.txName?', '+esc(x.txName.split(' ')[0]):'')+'</option>';}).join('')+'</select></label>'
+    +(r&&(r.ch||(r.line&&r.line.w))?'':'<p class="pl-h">Parents and school read this label on the Progress Report. Use plain words, no names.</p>')
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" onclick="_bipLnSave(\''+bid+'\',\''+esc(id)+'\',this)">Save</button><button class="btn btn-outline" onclick="showBipChanges(\''+bid+'\')">Back</button></div>');
+}
+async function _bipLnSave(bid,id,btn){
+  if(!requireActiveSession()||!_plCan())return;
+  var b=(DB.bips||[]).find(function(x){return x.id===bid;}),r=id&&b?_plRecs(_bipP(b)).find(function(x){return x.id===id;}):null;if(!b||(id&&!r))return;
+  var lab=_plVal('pl-flab'),pl=_plVal('pl-pl');if(!lab){toast('Type a short label first','error');return;}
+  var e=r&&r.line?JSON.parse(JSON.stringify(r.line)):{id:r?r.id:uid(),kind:_workKind(),by:currentUser.id,byName:currentUser.name,lv:'bip'};
+  if(r&&!r.line){e.date=r.date;e.ts=r.ts;e.w=_plWords(_plKeys(r.ch||[]));}
+  if(!r)e.w=lab;else if(r.line&&!r.ch&&r.line.w)e.w=lab;
+  e.label=lab;
+  if(pl==='now'){e.date=_workDate();e.ts=Date.now();}
+  else if(pl!=='keep'){var x=DB.behaviors.find(function(q){return q.id===pl;});if(!x)return;e.date=x.date;e.ts=_bLogTs(x)-1;}
+  if(!e.id)e.id=id;
+  btn.disabled=true;var ok=await _bipLnWrite(bid,function(srv){if(r&&r.line)_plDrop(_bipP(srv),id);_plPut(_bipP(srv),{lv:'sd',sid:bid},'modHistory',e);});btn.disabled=false;
+  if(ok)showBipChanges(bid);
+}
+async function _bipLnRemove(bid,id,btn){
+  if(!requireActiveSession()||!_plCan())return;
+  if(!confirm('Remove this line from the graphs and reports?'))return;
+  btn.disabled=true;var ok=await _bipLnWrite(bid,function(srv){_plDrop(_bipP(srv),id);});btn.disabled=false;if(ok)showBipChanges(bid);
+}
+async function _bipLnWrite(bid,fn){
+  var res=await _bipFreshEdit(bid,fn);
+  if(res==='ok'){render();toast('Saved ✓');return true;}
+  toast(res==='gone'?'This was removed on another device. Nothing was changed.':'⚠ Could not save. Nothing was changed. Check the connection and try again.','error',6000);return false;
+}

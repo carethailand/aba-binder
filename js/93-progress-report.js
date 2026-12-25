@@ -21,7 +21,7 @@ function _prR1(v){return Math.round(v*10)/10;}
 // sg = number of phase lines before it: points on two sides of a line are never averaged together
 function _prGroup(rows,key,sum){
   var by={},ord=[];
-  rows.forEach(function(r){var k=key(r.date)+(r.sg?'|'+('00'+r.sg).slice(-3):'')+(r.iv?'|i':'');if(!by[k]){by[k]=[];ord.push(k);}by[k].push(r);});
+  rows.forEach(function(r){var k=key(r.date)+(r.iv?'|i':'')+(r.sg?'|'+('00'+r.sg).slice(-3):'');if(!by[k]){by[k]=[];ord.push(k);}by[k].push(r);});
   ord.sort();
   return ord.map(function(k){var a=by[k],n=sum?1:a.length,t=function(f){return a.reduce(function(x,p){return x+p[f];},0)/n;};
     var o={date:k.split('|')[0],y:t('y')};if(a[0].y2!=null)o.y2=t('y2');if(a[0].iv)o.iv=true;if(a[0].sg!=null)o.sg=a[0].sg;return o;});
@@ -130,8 +130,13 @@ function _prBehavior(c,B,print){
     var base=_bipIsBase(b)?' \u00b7 still measuring, plan not started yet':'',imp=_bipImplDate(b);
     bipMeasList(b).forEach(function(m){
       var M=_PR_MEAS[m]||_PR_MEAS.frequency,rows=[];
-      logs.forEach(function(x){var v=bipValForMeas(x,m);if(v!=null&&isFinite(v))rows.push({date:x.date,y:+v,iv:_bipInterv(b,x)});});
+      logs.forEach(function(x){var v=bipValForMeas(x,m);if(v!=null&&isFinite(v))rows.push({date:x.date,at:_bLogTs(x),y:+v,iv:_bipInterv(b,x)});});
       if(!rows.length)return;any=true;
+      // phase lines in plain words (w), never the staff label
+      rows.sort(function(p,q){return p.date.localeCompare(q.date)||p.at-q.at;});
+      var G=_plGroups(_bipLines(b),rows,{from:_PR.from,to:_PR.to}),gi=0,ln=function(sg){for(;gi<G.length&&gi<sg;gi++)cols.push({brk:true,ph:true,label:_plTwo(G[gi].w),title:G[gi].w,col:'#5b3fa8'});},L=[];
+      rows.forEach(function(p,i){p.sg=G.filter(function(g){return g.idx<=i;}).length;});
+      G.forEach(function(g){g.items.forEach(function(q){L.push('<span><b>'+_drFmtD(q.date)+'</b> '+esc(q.w)+'</span>');});});
       var days=_prByDay(rows,m==='frequency'),pts=_prDots(days,_prR1);
       var top=Math.max.apply(null,pts.map(function(p){return p.y;}).concat([goal||0,1]))*1.2,cols=[],put=false,bk=(Array.isArray(b.breaks)?b.breaks:[]).filter(function(k){return k&&k.date;});
       pts.forEach(function(p,i){
@@ -139,9 +144,10 @@ function _prBehavior(c,B,print){
         if(prev){bk.forEach(function(k){if(k.date>prev.date&&k.date<=p.date)cols.push({brk:true,label:k.reason||'break'});});
           var gap=Math.round((new Date(p.date+'T00:00')-new Date(prev.date+'T00:00'))/864e5);if(gap>28&&!(cols[cols.length-1]||{}).brk)cols.push({brk:true,label:Math.round(gap/7)+' weeks'});}
         if(imp&&!put&&p.iv){put=true;if(prev)cols.push({brk:true,ph:true,label:'Plan started '+_drFmtD(imp)});}
-        cols.push(p);});
+        ln(p.sg||0);cols.push(p);});
+      ln(G.length);
       var fmt=function(v){return _prR1(v)+(M[2]?(M[2]==='min'?' min':' / hr'):'');};
-      h+=_prRow(b.name,M[0]+' \u00b7 '+where+base,_prChange(days,fmt,Math.max(.2,top*.05),-1),_prSvg(cols,{min:0,max:top,ticks:[0,_prR1(top/2),_prR1(top)],suffix:M[2],color:M[1],mastery:goal,phFit:1},print));
+      h+=_prRow(b.name,M[0]+' \u00b7 '+where+base,_prChange(days,fmt,Math.max(.2,top*.05),-1),_prSvg(cols,{min:0,max:top,ticks:[0,_prR1(top/2),_prR1(top)],suffix:M[2],color:M[1],mastery:goal,phFit:1,pl:G.length?1:0},print),L.length?'<p class="pr-m pr-why">'+L.join('')+'</p>':'');
     });
     if(!any)h+=_prRow(b.name,where+base,_prChange([]),'');
     else if(b.goal||goal!=null)h+='<p class="pr-p"><strong>Goal:</strong> '+(b.goal?_rtInl(String(b.goal)):goal)+'</p>';
