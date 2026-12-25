@@ -270,38 +270,24 @@ async function saveSession(){
             if(sel){entry.rating=parseInt(sel.dataset.val);entry.pct=_rsPct(target,entry.rating);}
             else {entry._skipped=true;}
           } else if(target.dataType==='ta'){
-            const mode=target.chainingMode||'total';
-            const teachIdx=getCurrentStepIndex(target);
-            entry.chainingMode=mode;entry.teachIdx=teachIdx;
+            // focus steps and met steps count, the other steps are only recorded (js/83)
+            const Z=_taState(lesson,target);
+            entry.chainingMode=target.chainingMode||'total';entry.focus=Z.all?'all':Z.focus;entry.teachIdx=Z.all?-1:Z.focus[0];
             entry.steps=target.taSteps.map((s,i)=>{
-              const isMastered=isStepMastered(target,i);
-              if(isMastered)return{step:s,stepIdx:i,mastered:true};
               // v-EF: the step's pick pair. C = '+', I and NR = '-' (NR also gets nr:true), a prompt = 'P' (also pc:<code>)
               const pk=_pkParse(_pkGet('ta_'+id+'_'+i));
               const res=pk.r==='C'?'+':pk.r==='I'?'-':pk.r==='P'?'P':'';
-              const st={step:s,stepIdx:i,result:res,isTeaching:mode!=='total'&&i===teachIdx};
+              const st={step:s,stepIdx:i,result:res,isTeaching:Z.focus.indexOf(i)>=0};
+              if(Z.S[i].met)st.mastered=true;
               if(pk.nr)st.nr=true;
               if(pk.pc)st.pc=pk.pc;
               return st;
             });
             // percent = C steps / total — only record if at least one step was scored
             const cCount=entry.steps.filter(x=>x.result==='+').length;
-            const anyScored=entry.steps.some(x=>!!x.result); // a mastered step has no result of its own: alone it is not data (it used to save a false 0%)
+            const anyScored=entry.steps.some(x=>!!x.result); // nothing recorded is not data (it used to save a false 0%)
             if(anyScored&&target.taSteps.length>0)entry.pct=Math.round(cCount/target.taSteps.length*100);
             else entry._skipped=true;
-            // update chaining records
-            if(mode!=='total'&&teachIdx>=0){
-              const teachRes=entry.steps[teachIdx]&&entry.steps[teachIdx].result;
-              if(teachRes==='+'){
-                if(!target.stepMasteryRecords)target.stepMasteryRecords={};
-                if(!target.stepMasteryRecords[teachIdx])target.stepMasteryRecords[teachIdx]=[];
-                target.stepMasteryRecords[teachIdx].push({txId:currentUser.id,date,result:'+'});
-                if(isStepMastered(target,teachIdx)){
-                  const allDone=target.taSteps.every((_,i)=>isStepMastered(target,i));
-                  if(allDone&&!_keepActiveHold(target))target.status='flagged';
-                }
-              }
-            }
           } else if(target.dataType==='tally'){
             const tallyEl=document.getElementById('tally_'+id);
             const tallyRaw=tallyEl?tallyEl.value.trim():'';
@@ -331,7 +317,7 @@ async function saveSession(){
           if(!entry._skipped){
             ld.targets.push(entry);
             // check mastery for percent/rating
-            if(entry.pct!=null)checkMastery(lesson,target,date,entry.pct,entry.rating);
+            if(entry.pct!=null&&target.dataType!=='ta')checkMastery(lesson,target,date,entry.pct,entry.rating); // Task Analysis: by its steps, after the session is saved
           }
         });
         // maintenance checklist
@@ -424,6 +410,12 @@ async function saveSession(){
         });
       });
     });
+    // Task Analysis: step counts read the saved sessions, this one included (js/83)
+    lessonData.forEach(function(ld){
+      const _l=DB.lessons.find(function(l){return l.id===ld.lessonId;});if(!_l)return;
+      (ld.targets||[]).forEach(function(te){if(te.dataType!=='ta'||te.na)return;
+        _l.sds.forEach(function(sd2){const tgt=sd2.targets.find(function(t){return t.id===te.targetId;});if(tgt)_taAfterSave(_l,tgt,date);});});
+    });
     clearSessState();
     clearSessionDraft();
     try{_stimDraftClear(newSess.clientId);}catch(e){}
@@ -469,18 +461,18 @@ function checkMastery(lesson,target,date,pct,rating){
   if(scores.length>=rule.sessions){
     const recent=scores.slice(0,rule.sessions);
     if(recent.every(x=>isRt?_rsMet(lesson,target,x.rating):x.pct>=rule.pct)&&new Set(recent.map(x=>x.txId)).size>=rule.therapists){
-      target.status='flagged';
-      // Auto-advance: activate next not_started target in same SD
-      const sd=lesson.sds.find(sd=>sd.targets.some(t=>t.id===target.id));
-      if(sd){
-        const idx=sd.targets.findIndex(t=>t.id===target.id);
-        const next=sd.targets.slice(idx+1).find(t=>t.status==='not_started');
-        if(next){next.status='in_progress';next.introducedDate=date;toast('✅ '+target.name+' mastered → '+next.name+' now active',4000);}
-        else{toast('✅ '+target.name+' mastered! All targets in this SD complete.',3000);}
-      }
+      target.status='flagged';_critNext(lesson,target,date);
       saveData();
     }
   }
+}
+// Auto-advance: activate the next not_started target in the same SD
+function _critNext(lesson,target,date){
+  const sd=lesson.sds.find(sd=>sd.targets.some(t=>t.id===target.id));if(!sd)return;
+  const idx=sd.targets.findIndex(t=>t.id===target.id);
+  const next=sd.targets.slice(idx+1).find(t=>t.status==='not_started');
+  if(next){next.status='in_progress';next.introducedDate=date;toast('✅ '+target.name+' mastered → '+next.name+' now active',4000);}
+  else{toast('✅ '+target.name+' mastered! All targets in this SD complete.',3000);}
 }
 
 function _backtrackFirstTrial(){
@@ -562,11 +554,13 @@ function _critBanner(lesson,sd,t,where){
   if(!lesson||!sd||!t||t.status==='mastered'||t.status==='on_hold')return '';
   var isSup=['supervisor','director'].includes(currentUser&&currentUser.role);
   var a='\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\'';
+  var pre=t.dataType==='ta'?_taBanner(lesson,t,a):''; // step met / may be lost (js/83)
   if(t.status==='flagged'){
     var sub=(where==='edit'&&isSup)?'Press Mastered beside Edit when you agree, or Keep active.':'Waiting for a supervisor to check and master it.';
     var keep=(where==='edit'&&isSup)?'<button class="btn btn-xs btn-outline no-print unlock-exempt crit-btn" onclick="rejectMastery('+a+')">Keep active</button>':'';
-    return '<div class="crit-b crit-m">'+ic('flag',16)+'<div class="crit-t"><strong>Ready to master</strong><span>'+sub+'</span></div>'+keep+'</div>';
+    return pre+'<div class="crit-b crit-m">'+ic('flag',16)+'<div class="crit-t"><strong>Ready to master</strong><span>'+sub+'</span></div>'+keep+'</div>';
   }
+  if(pre)return pre;
   var e=_mcStepReady(lesson,t);if(!e)return '';
   var btn=_mcCan()?'<button class="btn btn-xs no-print unlock-exempt crit-btn crit-go" onclick="showMeetCriteria('+a+')">'+ic('target',15)+' Meet criteria</button>':'';
   var sub2='Ready for Step '+(e.cur+2)+': '+esc(e.steps[e.cur+1]||'')+(btn?'':' — a senior therapist or supervisor moves it on.');

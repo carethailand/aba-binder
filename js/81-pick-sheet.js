@@ -87,11 +87,12 @@ function _pkSame(id){
   if(!v){toast('Pick the first trial first.');return;}
   _pkSet('lt_'+id,v);
 }
-// Mark every EMPTY step in one go (steps that already have a value are never touched). Clear all has a one-tap Undo.
+// Mark every EMPTY step in one go (steps that already have a value are never touched). A prompt never goes on a focus or met step
+// (.pk-own, js/80) unless all steps are in focus: those are tried by the child and recorded one by one. Clear all has a one-tap Undo.
 var _pkUndo={};
 function _pkMarkAll(gk,v){
   var g=document.getElementById('pkg_'+gk);if(!g||!v)return;
-  g.querySelectorAll('.pk-pair').forEach(function(p){if(!p.getAttribute('data-pkv'))_pkSet(p.getAttribute('data-pk'),v,true);});
+  g.querySelectorAll('.pk-pair').forEach(function(p){if(!p.getAttribute('data-pkv')&&!(_pkIsCode(v)&&p.closest('.pk-own')))_pkSet(p.getAttribute('data-pk'),v,true);});
   _pkTaCount(g);
   if(typeof _scheduleDraftSave==='function'&&gk.indexOf('e_')!==0)_scheduleDraftSave();
 }
@@ -175,7 +176,7 @@ function _pkBuildLast(){
         var o=idx[te.targetId]||(idx[te.targetId]={});
         if(!o.last&&te.lastTrial){var _lv=_pkVal(te.lastTrial,te.lastNR,te.lastPrompt);if(te.lastTrial==='P'&&_lv!=='P')_lv='P ('+_lv+')';o.last={v:_lv,date:s.date,tx:s.txName||''};} // v-EL: C / I / NR / P / P (code)
         if(!o.ta&&te.steps){
-          var pr=[];te.steps.forEach(function(st,i){if(st&&st.result==='P')pr.push('step '+(i+1)+' <b>'+esc(st.pc||'P')+'</b>');});
+          var pr=[];te.steps.forEach(function(st,i){if(st&&st.result==='P'&&(!Array.isArray(te.focus)||st.isTeaching||st.mastered))pr.push('step '+(i+1)+' <b>'+esc(st.pc||'P')+'</b>');});
           if(pr.length)o.ta={txt:pr.join(' · '),date:s.date,tx:s.txName||''};
         }
       });

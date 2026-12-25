@@ -1231,6 +1231,12 @@ details.tl-trip[open]>summary .tl-rm{display:none;}
 .session-locked .pr-free button:not([disabled]),.view-only-mode .pr-free.pr-look button{pointer-events:auto!important;opacity:1!important;}
 .session-locked .pr-free .pr-chip.on,.view-only-mode .pr-free .pr-chip.on{background:var(--primary)!important}
 @media(max-width:640px){.pr-slide{display:block;font-size:.78rem;color:var(--muted);margin:0 2px 10px}.pr-tiles{grid-template-columns:1fr 1fr}.pr-ch{margin-left:0;flex-basis:100%}.pr-lab{width:100%}.pr-b{padding:4px 12px 12px}.pr-ml li{flex-wrap:wrap}}
+/* Task Analysis focus step (js/83) */
+.ta-m{display:inline-flex;align-items:center;gap:2px;font-size:.7rem;font-weight:700;border-radius:8px;padding:1px 7px;margin-left:6px;white-space:nowrap}.ta-g{background:#e6f4e4;color:#2f6b2c}.ta-w{background:#fbeecb;color:#8a6410}
+.ta-tags{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-top:2px}.ta-tags>*{margin-left:0!important}
+.ta-tw{display:inline-block;margin-left:6px;font-size:.72rem;font-weight:500;color:var(--muted)}
+.taf-r{display:flex!important;align-items:center;gap:10px;min-height:44px;margin:0;padding:6px 2px;border-bottom:1px solid var(--border);font-size:.92rem;font-weight:500;cursor:pointer}.taf-r>span{flex:1;min-width:0;overflow-wrap:anywhere}.taf-r input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--primary)}
+.taf-all{border-bottom:0;font-weight:600}.taf-w{background:#e2f0f7;color:#234b63;border-radius:10px;padding:10px 12px;font-size:.86rem;margin-top:8px}
 /* Phase lines (js/88): the box above Save, the list under a graph, the Changes list */
 .pl-box{border:1px solid #d3c4f7;background:#f6f2fe;border-radius:10px;padding:12px;margin-top:14px;font-size:.86rem}
 .pl-box[hidden],.pl-box [hidden]{display:none}

@@ -125,7 +125,7 @@ function saveReintroduce(){if(!requireActiveSession())return;
       t.status='in_progress';
       t.dtStepIndex=stepIdx;
       // clear step mastery records so advancement tracking restarts
-      t.stepMasteryRecords={};
+      t.stepMasteryRecords={};_taRestart(t);
     });
   });
   if(!anySelected){toast('Select at least one target to reintroduce.','error');return;}
@@ -519,7 +519,7 @@ function editTarget(lId,sId,tId){if(!requireActiveSession())return;
   modal('<h3 style="margin-bottom:12px">Edit Target</h3>'+
   '<label>Name<input id="et-n" type="text" value="'+esc(t.name)+'"></label>'+
   '<div class="form-row" style="margin-top:8px"><div class="fg-sm"><label>Trial count<input id="et-tr" type="number" value="'+t.trialCount+'"></label></div><div class="fg"><label>Status<select id="et-st"><option value="not_started"'+(t.status==='not_started'?' selected':'')+'>Not started</option><option value="in_progress"'+(t.status==='in_progress'?' selected':'')+'>In progress</option><option value="mastered"'+(t.status==='mastered'?' selected':'')+'>Mastered</option>'+(['not_started','in_progress','mastered'].includes(t.status)?'':'<option value="'+esc(t.status||'')+'" selected>'+(t.status==='flagged'?'Ready to master':t.status==='on_hold'?'On hold':esc(t.status||''))+'</option>')+'</select></label></div></div>'
-  +(['supervisor','director'].includes(currentUser.role)?'<div class="form-row" style="margin-top:8px"><div class="fg"><label>Data type<select id="et-dtype" onchange="document.getElementById(\'et-rs\').style.display=this.value===\'rating\'?\'\':\'none\'"><option value="percent"'+(t.dataType==="percent"?' selected':'')+'>% Correct</option><option value="ta"'+(t.dataType==="ta"?' selected':'')+'>Task Analysis (Chaining)</option><option value="rating"'+(t.dataType==="rating"?' selected':'')+'>Rating Scale</option><option value="tally"'+(t.dataType==="tally"?' selected':'')+'>Tally (raw count)</option><option value="checklist"'+(t.dataType==="checklist"?' selected':'')+'>First Trial</option><option value="stimuli"'+(t.dataType==="stimuli"?' selected':'')+'>Stimuli checklist</option></select></label></div></div><div id="et-rs" style="display:'+(t.dataType==='rating'?'':'none')+'">'+_rsForm(t.dataType==='rating'?t:null,l)+'</div>':'')+(t.dataType==='ta'?'<label style="margin-top:8px">TA Steps<textarea id="et-st2" rows="5">'+esc(t.taSteps.join('\n'))+'</textarea></label>'+(['supervisor','director'].includes(currentUser.role)?'<label style="margin-top:8px;font-weight:600;font-size:.85rem">Override Current Step <span style="font-weight:400;color:var(--muted);font-size:.8rem">(overrides auto-advance)</span><select id="et-tastep" style="width:100%"><option value="">— auto (use mastery data) —</option>'+t.taSteps.map(function(s,i){return'<option value="'+i+'"'+(t.taStepOverride!=null&&t.taStepOverride===i?' selected':'')+'>Step '+(i+1)+': '+esc(s)+'</option>';}).join('')+'</select></label>':'')
+  +(['supervisor','director'].includes(currentUser.role)?'<div class="form-row" style="margin-top:8px"><div class="fg"><label>Data type<select id="et-dtype" onchange="document.getElementById(\'et-rs\').style.display=this.value===\'rating\'?\'\':\'none\'"><option value="percent"'+(t.dataType==="percent"?' selected':'')+'>% Correct</option><option value="ta"'+(t.dataType==="ta"?' selected':'')+'>Task Analysis (Chaining)</option><option value="rating"'+(t.dataType==="rating"?' selected':'')+'>Rating Scale</option><option value="tally"'+(t.dataType==="tally"?' selected':'')+'>Tally (raw count)</option><option value="checklist"'+(t.dataType==="checklist"?' selected':'')+'>First Trial</option><option value="stimuli"'+(t.dataType==="stimuli"?' selected':'')+'>Stimuli checklist</option></select></label></div></div><div id="et-rs" style="display:'+(t.dataType==='rating'?'':'none')+'">'+_rsForm(t.dataType==='rating'?t:null,l)+'</div>':'')+(t.dataType==='ta'?'<label style="margin-top:8px">TA Steps<textarea id="et-st2" rows="5">'+esc(t.taSteps.join('\n'))+'</textarea></label>'+(['supervisor','director'].includes(currentUser.role)?'<label style="margin-top:8px">Chaining label<select id="et-chain" style="width:100%">'+[['forward','Forward'],['backward','Backward'],['total','Total Task']].map(function(x){return '<option value="'+x[0]+'"'+((t.chainingMode||'total')===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></label><p class="pl-h">The label does not move the focus step. '+_taFocusTxt(t)+'. Change it with the Focus step button on the target.</p>':'')
     :'')+
   // v-FN: a tally target's goal (count + per minutes) can be changed after it is made (Songg 22 Dec); supervisors / directors, like Add target
   ((['supervisor','director'].includes(currentUser.role)&&t.dataType==='tally')?'<div class="form-row" style="margin-top:8px"><div class="fg-sm"><label>Goal count<input id="et-tally-goal" type="number" min="1" placeholder="e.g. 30" value="'+(t.tallyGoal!=null?esc(String(t.tallyGoal)):'')+'"></label></div><div class="fg-sm"><label>Per (min)<input id="et-tally-period" type="number" min="1" placeholder="e.g. 60" value="'+(t.tallyPeriod!=null&&!isNaN(parseInt(t.tallyPeriod))?esc(String(parseInt(t.tallyPeriod))):'')+'"></label></div></div>':'')+
@@ -531,7 +531,7 @@ function editTarget(lId,sId,tId){if(!requireActiveSession())return;
   if(E('et-tally-goal'))get.goal=()=>(_plVal('et-tally-goal')||'none')+(_plVal('et-tally-period')?' per '+_plVal('et-tally-period')+' min':'');
   if(E('et-note'))get.note=()=>_plVal('et-note');
   if(E('et-st2'))get.tasteps=()=>_plLines('et-st2').join('\n');
-  if(E('et-tastep'))get.taov=()=>_plVal('et-tastep')===''?'auto':'Step '+(+_plVal('et-tastep')+1);
+  if(E('et-chain'))get.chain=()=>_taLabel({chainingMode:_plVal('et-chain')});
   if(E('et-tsteps'))get.steps=()=>_plLines('et-tsteps').join('\n');
   if(E('et-stim-on'))get.stim=()=>(E('et-stim-on').checked?'on':'off')+(_plLines('et-stim-list').length?': '+_plLines('et-stim-list').join(', '):'');
   _plOpen({lv:'target',lid:lId,sid:sId,tid:tId},get);_PL.type=t.dataType;
@@ -542,7 +542,7 @@ function saveEditTarget(btn){if(!requireActiveSession()||!_PL)return;
   const dt=E('et-dtype')?E('et-dtype').value:'';let rs=null;
   if(dt==='rating'){rs=_rsRead();if(!rs)return;}
   // everything on the form is read now, before the save waits for the network
-  const v={name:_plVal('et-n'),tr:parseInt(_plVal('et-tr')),st:_plVal('et-st'),note:_plVal('et-note'),ta:_plLines('et-st2'),tov:_plVal('et-tastep'),steps:E('et-tsteps')?_plLines('et-tsteps'):null,
+  const v={name:_plVal('et-n'),tr:parseInt(_plVal('et-tr')),st:_plVal('et-st'),note:_plVal('et-note'),ta:_plLines('et-st2'),chain:_plVal('et-chain'),steps:E('et-tsteps')?_plLines('et-tsteps'):null,
     goal:parseInt(_plVal('et-tally-goal'))||null,per:parseInt(_plVal('et-tally-period')),stimOn:!!(E('et-stim-on')&&E('et-stim-on').checked),stim:_plLines('et-stim-list')};
   const l=DB.lessons.find(x=>x.id===lId),cur=l&&(l.sds||[]).flatMap(x=>x.targets||[]).find(x=>x.id===tId);if(!cur)return;
   const step0=cur.dtStepIndex||0,step1=E('et-dtstep')?(parseInt(E('et-dtstep').value)||0):step0;
@@ -560,8 +560,8 @@ function saveEditTarget(btn){if(!requireActiveSession()||!_PL)return;
     if(has.trials&&v.tr)t.trialCount=v.tr;
     if(has.status)t.status=v.st;
     if(has.note){t.note=v.note;t.noteDate=e.date;t.noteKind=e.kind;}
-    if(has.tasteps)t.taSteps=v.ta;
-    if(has.taov)t.taStepOverride=v.tov===''?null:parseInt(v.tov);
+    if(has.chain&&v.chain){t.taFocus=_taIsAll(t)?'all':_taFocus(t);t.chainingMode=v.chain;} // only the label: the focus stays where it is
+    if(has.tasteps){_taRemap(t,t.taSteps||[],v.ta);t.taSteps=v.ta;}
     if(v.steps&&(has.steps||!(t.teachingSteps&&t.teachingSteps.length)))t.teachingSteps=v.steps; // steps shown from the SD are kept on the target, as before
     if(has.goal){
       t.tallyGoal=v.goal;

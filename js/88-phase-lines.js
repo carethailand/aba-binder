@@ -12,7 +12,7 @@ var _PL_F={ // key: [name, short label for the graph, plain words for parents / 
   lname:['Lesson name','Name','name',0],purpose:['Purpose / Goal','Purpose','goal',1],rule:['Mastery','Mastery','level needed to move on',1],
   sd:['SD text','SD','instruction',1],r:['Response','R','expected response',1],style:['Teaching style','Style','teaching style',1],steps:['Teaching steps','Steps','teaching steps',1],
   name:['Name','Name','name',0],trials:['Trial count','Trials','number of tries',1],status:['Status','Status','status',0],scale:['Rating labels / mastery','Rating','rating scale',1],
-  goal:['Tally goal','Goal','goal',1],note:['Target notes','Notes','teaching notes',1],tasteps:['TA steps','TA steps','steps of the task',1],taov:['TA current step','TA step','step being taught',1],stim:['Stimulus list','Stimuli','teaching items',1],
+  goal:['Tally goal','Goal','goal',1],note:['Target notes','Notes','teaching notes',1],tasteps:['TA steps','TA steps','steps of the task',1],taov:['Focus step','Focus step','step being taught',1],chain:['Chaining label','Chaining','way of teaching the steps',1],stim:['Stimulus list','Stimuli','teaching items',1],
   // behaviour plans (BIP)
   bname:['Behavior name','Name','name',0],bdef:['Definition','Definition','what is counted as this behavior',1],bfn:['Functions','Functions','reason for the behavior',1],bmeas:['Measurement','Measurement','way of measuring',1],
   bgoal:['Goal','Goal','goal',1],bgval:['Goal value','Goal','goal',1],bgdl:['Goal deadline','Deadline','goal date',0],bbase:['Baseline','Baseline','starting level',0],bctx:['Appears in','Setting','setting',0],
@@ -54,8 +54,8 @@ function _plDraw(){
   if(!_PL.typed)lab.value=_plLabel(ks).slice(0,40);
   document.getElementById('pl-par').textContent=_plWords(ks);
   if(_PL.ctx.lv==='bip'){document.getElementById('pl-where').textContent='Goes on the graphs of this plan, before the next saved log.';return;}
-  var c=_PL.ctx,T=_plTargets(DB.lessons.find(function(x){return x.id===c.lid;}),c),n=T.length,f=T.filter(function(t){return t.status==='flagged';}).length;
-  document.getElementById('pl-where').textContent='Goes on '+(c.lv==='target'?'this target':(n===1?'the 1 target':'all '+n+' targets')+' in this '+(c.lv==='sd'?'SD':'lesson'))+', before the next saved session. The criteria count starts again from there.'+(f?' '+(f===1&&c.lv==='target'?'It':f)+(f===1?' goes':' go')+' from Ready to master back to teaching.':'');
+  var c=_PL.ctx,T=_plTargets(DB.lessons.find(function(x){return x.id===c.lid;}),c),n=T.length,ta=n>0&&T.every(function(t){return t.dataType==='ta';}),f=T.filter(function(t){return t.status==='flagged'&&t.dataType!=='ta';}).length;
+  document.getElementById('pl-where').textContent='Goes on '+(c.lv==='target'?'this target':(n===1?'the 1 target':'all '+n+' targets')+' in this '+(c.lv==='sd'?'SD':'lesson'))+', before the next saved session. '+(ta?'The step counts go on.':'The criteria count starts again from there.')+(f?' '+(f===1&&c.lv==='target'?'It':f)+(f===1?' goes':' go')+' from Ready to master back to teaching.':'');
 }
 
 // ---------- saving ----------
@@ -75,7 +75,7 @@ async function _plSave(btn,set,opt){
     if((c.sid&&!sd)||(c.tid&&!t))return false;
     if(set(srv,sd,t,has,base)===false)return false;
     if(ch.length)_plPut(srv,c,'edits',Object.assign({},base,{ch:ch.map(function(x){return {k:x.k,o:x.o.slice(0,1500),n:x.n.slice(0,1500)};})}));
-    if(line){_plPut(srv,c,'modHistory',Object.assign({},base,{label:lab,w:_plWords(ks)}));_plTargets(srv,c).forEach(function(x){if(x.status==='flagged')x.status='in_progress';});}
+    if(line){_plPut(srv,c,'modHistory',Object.assign({},base,{label:lab,w:_plWords(ks)}));_plTargets(srv,c).forEach(function(x){if(x.status==='flagged'&&x.dataType!=='ta')x.status='in_progress';});}
   });
   if(btn){btn.disabled=false;btn.textContent='Save';}
   if(res==='ok'){closeModal();render();toast(opt.msg||(line?'Saved ✓ Phase line drawn':'Saved ✓'));return true;}

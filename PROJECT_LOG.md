@@ -274,3 +274,6 @@ Built and kit-tested on the LOCAL branch `phase-lines` (on top of `progress-repo
 - **At release:** version bump, CHANGELOG (general words), training lines, rebuild the practice file, then check live.
 - **Step 2 (behaviour plans) built and kit-tested 25 Dec** on the LOCAL branch `bip-phase-lines` (on top of `behaviour-graph-lines`). Released in v2026-12-25-FQ. Rules: SAFEGUARDS-FEATURES.md, "Phase lines on behaviour plans". Break / sick and Implement lines are unchanged on purpose.
 - **Found in FP, fixed in v2026-12-25-FQ, look only:** on a phone a long behaviour graph leaves out some dates and its lines (plan edit, break, phase) then stand in the wrong place or are not drawn. Cause: `getPixelForTick` in js/90 (`_phaseX`, `_makeBreakPlugin`) and js/85 (`_makeModPlugin`). Use `getPixelForValue`.
+
+### Hand-off 25 Dec 2026: Task Analysis focus step (built, NOT released)
+Local branch `focus-step`, on top of `recording-fix`. One logic for forward / backward / total task, focus step set by hand, met and may-be-lost banners (js/83). No SQL, no new column. Rules: SAFEGUARDS-FEATURES.md, "Task Analysis focus step". Release steps: `~/Claude/handoff/HANDOVER-FOCUS-STEP.md`.

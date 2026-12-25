@@ -386,6 +386,13 @@ async function _arcCleanRun(){
   _arcBusy=true;_arcPending=null;closeModal();
   toast('Removing archived records from the database…');try{showSaveStatus('saving','Cleaning up…');}catch(e){}
   try{
+    // 0) Task Analysis steps that met criteria are read from the sessions: write "met" on the target first (js/83). Cannot be written = nothing is removed.
+    if(P.remS.length){
+      for(const l of DB.lessons.filter(function(x){return x.clientId===c.id&&_taUnkept(x);})){
+        const r=await _arcLessonEdit(l.id,function(srv){let n=0;(srv.sds||[]).forEach(function(sd){(sd.targets||[]).forEach(function(t){if(t.dataType==='ta')n+=_taKeep(srv,t,D.toDate);});});return n>0;});
+        if(r==='fail'){_arcBusy=false;try{showSaveStatus('error','Nothing was removed');}catch(e){}toast('⚠ Could not reach the database. Nothing was removed. Check the connection and start again.','error',8000);return;}
+      }
+    }
     // 1) record rows. Only rows that are in the file, only of this archive's side (1:1 or School); the database must confirm each one (v-CI).
     var kS={},kB={},kA={},bad=0;
     for(const x of P.remS){if(_arcSessIsSchool(x)!==sch){bad++;continue;}if(await _sbDel('sessions',x.id))kS[x.id]=1;else bad++;}
@@ -561,7 +568,7 @@ function _arcViewer(D){
   var val=function(te){if(te.na)return 'N/A';if(te._skipped)return 'skipped';var p=[];
     if(te.pct!=null&&te.rating==null)p.push(te.pct+'%'+(te.total!=null?' ('+(te.correct!=null?te.correct:'?')+'/'+te.total+')':''));
     if(te.rating!=null)p.push('rating '+te.rating);if(te.count!=null)p.push('count '+te.count);if(te.result)p.push(te.result);
-    if(te.steps&&te.steps.length)p.push('steps: '+te.steps.map(function(s,i){return (s.name||s.step||('Step '+(i+1)))+' '+(s.result?(s.nr?'NR':(s.result==='P'&&s.pc?s.pc:s.result)):'–');}).join(', ')+(te.teachIdx!=null?' (teaching step '+(te.teachIdx+1)+')':''));
+    if(te.steps&&te.steps.length)p.push('steps: '+te.steps.map(function(s,i){return (s.name||s.step||('Step '+(i+1)))+' '+(s.result?(s.nr?'NR':(s.result==='P'&&s.pc?s.pc:s.result)):'–');}).join(', ')+(te.focus==='all'?' (focus: all steps)':Array.isArray(te.focus)?' (focus: step '+te.focus.map(function(i){return i+1;}).join(', ')+')':te.teachIdx!=null&&te.teachIdx>=0?' (teaching step '+(te.teachIdx+1)+')':''));
     if(te.firstTrial)p.push('first trial '+(te.firstNR?'NR':(te.firstTrial==='P'&&te.firstPrompt?te.firstPrompt:te.firstTrial)));if(te.lastTrial)p.push('last trial '+(te.lastNR?'NR':(te.lastTrial==='P'&&te.lastPrompt?te.lastPrompt:te.lastTrial)));return p.join(' · ')||'—';};
   var tVal=function(te,t,s){if(te.na||te._skipped)return null;if(te.rating!=null)return +te.rating;if(te.pct!=null)return +te.pct;if(te.count!=null)return (t&&t.dataType==='tally'&&s.sessTime)?Math.round(te.count/s.sessTime*10)/10:+te.count;
     if(te.steps&&te.steps.length)return Math.round(te.steps.filter(function(x){return x.result==='+';}).length/te.steps.length*100);return null;};
@@ -623,7 +630,7 @@ function _arcViewer(D){
         body+=edt(sd.edits);
         (sd.targets||[]).forEach(function(t){var dates=[['Introduced',t.introducedDate,t.introducedKind],['Mastered',t.masteredDate,t.masteredKind],['Put on hold',t.heldDate,t.heldKind],['Resumed',t.resumedDate,t.resumedKind],['Added',t.addedDate,t.addedKind],['Keep active until',t.keepActiveUntil]].filter(function(x){return x[1];}).map(function(x){return x[0]+' '+FD(x[1])+(x[2]?' ('+x[2]+')':'');}).join(' · ');
           var tb='<div class="tg"><div class="tn">'+E(t.name)+' <span class="pill">'+E(t.dataType)+'</span> <span class="pill">'+E(stx(t.status))+'</span></div>';
-          tb+=kv([['Dates',dates],['Trials per session',t.trialCount],['Tally goal',t.tallyGoal!=null?t.tallyGoal+(t.tallyPeriod?' per '+t.tallyPeriod:''):''],['Rating scale',scaleTxt(t.ratingScale)],['TA steps',(t.taSteps||[]).join(' → ')],['Chaining',t.taSteps&&t.taSteps.length?t.chainingMode:''],['Teaching steps',(t.teachingSteps||[]).map(function(x){return typeof x==='string'?x:(x.name||x.text||txt(x));}).join(' → ')],['Note',t.note?t.note+(t.noteDate?' ('+FD(t.noteDate)+')':''):''],['Stimuli list',(t.stimuli||[]).map(function(x){return typeof x==='string'?x:(x.name||txt(x));}).join(', ')]]);
+          tb+=kv([['Dates',dates],['Trials per session',t.trialCount],['Tally goal',t.tallyGoal!=null?t.tallyGoal+(t.tallyPeriod?' per '+t.tallyPeriod:''):''],['Rating scale',scaleTxt(t.ratingScale)],['TA steps',(t.taSteps||[]).join(' → ')],['Chaining',t.taSteps&&t.taSteps.length?t.chainingMode:''],['Focus step',t.taFocus==='all'?'all steps':Array.isArray(t.taFocus)?t.taFocus.map(function(i){return (i+1)+'. '+((t.taSteps||[])[i]||'');}).join(', '):''],['Steps met',Object.keys(t.stepState||{}).filter(function(i){return t.stepState[i].met;}).map(function(i){return (+i+1)+'. '+((t.taSteps||[])[i]||'')+' ('+FD(t.stepState[i].met)+')';}).join(', ')],['Teaching steps',(t.teachingSteps||[]).map(function(x){return typeof x==='string'?x:(x.name||x.text||txt(x));}).join(' → ')],['Note',t.note?t.note+(t.noteDate?' ('+FD(t.noteDate)+')':''):''],['Stimuli list',(t.stimuli||[]).map(function(x){return typeof x==='string'?x:(x.name||txt(x));}).join(', ')]]);
           if((t.modHistory||[]).length)tb+='<h5>Changes</h5>'+table(['Date','Change','By','Visit'],t.modHistory.slice().sort(byDate).map(chg));
           tb+=edt(t.edits);
           var LN=(sd.modHistory||[]).concat(t.modHistory||[]).filter(function(m){return m.date;}).map(function(m){return {d:m.date+(m.ts?'~':''),t:m.label||'Plan change',ts:m.ts,x:m.date};}); // a line made after a session of the same day stands after it

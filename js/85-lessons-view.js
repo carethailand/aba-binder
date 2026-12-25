@@ -114,11 +114,9 @@ function renderLessonCard(lesson){
         const _cm=t.chainingMode||'total';
         const _cmLabel=_cm==='forward'?ic('arrow-down',14)+' Forward':_cm==='backward'?ic('arrow-up',14)+' Backward':ic('arrows-horizontal',14)+' Total Task';
         let _chainHeader='<span style="font-size:.77rem;background:#fbeecb;color:#8a6410;padding:2px 8px;border-radius:4px;font-weight:600">'+_cmLabel+'</span>';
-        if(_cm!=='total'){
-          const ci=getCurrentStepIndex(t);
-          const mCount=t.taSteps.filter((_,i)=>isStepMastered(t,i)).length;
-          _chainHeader+=' <span style="font-size:.77rem;color:var(--muted)">'+ic('pin',14)+' Step '+(ci+1)+'/'+t.taSteps.length+' &nbsp;|&nbsp; '+ic('check',13)+' '+mCount+' mastered</span>';
-        }
+        const Z=_taState(lesson,t); // js/83
+        if(Z.S.length)_chainHeader+=' <span style="font-size:.77rem;color:var(--muted)">'+ic('target',14)+' '+_taFocusTxt(t)+' &nbsp;|&nbsp; '+ic('check',13)+' '+Z.met+' of '+Z.S.length+' steps met</span>'
+          +(_plCan()&&!isTMast?' <button class="btn btn-xs btn-outline no-print" style="padding:2px 7px" onclick="showFocusStep(\''+lesson.id+'\',\''+sd.id+'\',\''+t.id+'\')" title="Choose the step to teach">'+ic('target',14)+' Focus step</button>':'');
         // Per-step history table — last 3 sessions oldest→newest
         const _taSess=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>a.date.localeCompare(b.date));
         const _taRecent=[];
@@ -136,9 +134,9 @@ function renderLessonCard(lesson){
         if(_taLast3.length&&t.taSteps&&t.taSteps.length){
           const _hdrCols=_taLast3.map(s=>'<th style="text-align:center;font-size:.68rem;color:var(--muted);padding:2px 6px;white-space:nowrap">'+fmtDateShort(s.date)+'<br>'+s.tx+'</th>').join('');
           const _rows=t.taSteps.map((step,si)=>{
-            const isMast=(t.stepMasteryRecords&&t.stepMasteryRecords[si]&&isStepMastered(t,si));
+            const isMast=Z.S[si].met,isLost=Z.S[si].lost,isFoc=!Z.all&&Z.focus.indexOf(si)>=0;
             const _cols=_taLast3.map(sess=>{
-              const sr=sess.steps&&sess.steps[si];
+              const sr=_taOf(sess,si,t.taSteps);
               const res=sr?sr.result:'';
               // v-EF: C / I / NR or the prompt code (old + / - / P results read the same: + = C, - = I, P = P)
               const _cc=res?_trCol(res,sr.nr,sr.pc):{c:'#94a0ae',bg:'#eef1f4'};
@@ -146,9 +144,9 @@ function renderLessonCard(lesson){
               const disp=res?_trLab(res,sr.nr,sr.pc):'—';
               return'<td style="text-align:center;padding:2px 6px;background:'+bg+';color:'+col+';font-weight:700;font-size:.78rem">'+disp+'</td>';
             }).join('');
-            const stepBg=isMast?'#f0faed':'';
-            const stepCol=isMast?'#4fa14a':'inherit';
-            return'<tr style="background:'+stepBg+'"><td style="font-size:.75rem;padding:2px 8px;color:'+stepCol+'">'+(isMast?ic('check',12)+' ':''+(si+1)+'. ')+esc(step)+'</td>'+_cols+'</tr>';
+            const stepBg=isLost?'#fdf3d6':isMast?'#f0faed':isFoc?'#fff8e6':'';
+            const stepCol=isLost?'#8a6410':isMast?'#3b7d37':'inherit';
+            return'<tr style="background:'+stepBg+'"><td style="font-size:.75rem;padding:2px 8px;color:'+stepCol+'">'+(isMast?ic(isLost?'alert-triangle':'check',12)+' ':'')+(si+1)+'. '+esc(step)+(isFoc?' <b class="pk-teach">FOCUS</b>':'')+(isLost?' <b class="ta-m ta-w">may be lost</b>':'')+'</td>'+_cols+'</tr>';
           }).join('');
           _stepTable='<div style="margin-top:6px;margin-bottom:8px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:6px;overflow:hidden"><thead><tr style="background:#f5f6f8"><th style="text-align:left;font-size:.72rem;padding:3px 8px;color:var(--muted)">Step</th>'+_hdrCols+'</tr></thead><tbody>'+_rows+'</tbody></table></div>';
         }

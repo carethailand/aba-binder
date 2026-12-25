@@ -449,7 +449,11 @@ function _lmTarget(out,dev,srv,base,mine){
   // step records are kept by place in the TA steps list: a place that holds another step now keeps the saved records (the result stays in its session)
   var bs=base.taSteps||[],ss=srv.taSteps||[],R=out.stepMasteryRecords,sr=srv.stepMasteryRecords||{};
   if(_lmObj(R)&&!_lmEq(bs,ss)){R=out.stepMasteryRecords=Object.assign({},R);Object.keys(R).forEach(function(i){if(bs[i]!==ss[i]){if(sr[i]===undefined)delete R[i];else R[i]=sr[i];}});}
+  // step states (js/83): the same, and a step put in focus again there starts from 0: a "met" from here does not come back
+  var P=out.stepState,sp=srv.stepState||{},bp=base.stepState||{};
+  if(_lmObj(P)){P=out.stepState=Object.assign({},P);Object.keys(P).forEach(function(i){if(bs[i]!==ss[i]||!_lmEq((sp[i]||{}).since,(bp[i]||{}).since)){if(sp[i]===undefined)delete P[i];else P[i]=sp[i];}});}
 }
+function _lmSince(t){var o={};Object.keys((t&&t.stepState)||{}).forEach(function(i){if(t.stepState[i].since)o[i]=t.stepState[i].since;});return o;}
 // "Ready to master" is counted by the device. If the plan changed meanwhile (phase line, step move, criteria, scale, Keep active), that count
 // is old: keep the saved status, and do not switch on the next target because of it (unless it already has data).
 function _lmFlags(out,dev,srv,base){
@@ -460,7 +464,7 @@ function _lmFlags(out,dev,srv,base){
     var D=find(dev,sd.id,t.id),S=find(srv,sd.id,t.id),B=find(base,sd.id,t.id);
     if(!D.t||!S.t||!B.t||D.t.status!=='flagged'||B.t.status==='flagged'||S.t.status==='flagged')return;
     if(!(more(S.sd.modHistory,B.sd.modHistory)||more(S.t.modHistory,B.t.modHistory)||more(S.t.dtStepChanges,B.t.dtStepChanges)||!_lmEq(S.t.dtStepIndex||0,B.t.dtStepIndex||0)
-      ||!_lmEq(srv.mastery_rule,base.mastery_rule)||!_lmEq(S.t.ratingScale,B.t.ratingScale)||!_lmEq(S.t.teachingSteps,B.t.teachingSteps)||!_lmEq(S.t.taSteps,B.t.taSteps)||!_lmEq(S.t.keepActiveUntil,B.t.keepActiveUntil)))return;
+      ||!_lmEq(srv.mastery_rule,base.mastery_rule)||!_lmEq(S.t.ratingScale,B.t.ratingScale)||!_lmEq(S.t.teachingSteps,B.t.teachingSteps)||!_lmEq(S.t.taSteps,B.t.taSteps)||!_lmEq(_lmSince(S.t),_lmSince(B.t))||!_lmEq(S.t.keepActiveUntil,B.t.keepActiveUntil)))return;
     t.status=S.t.status;
     var nx=sd.targets.slice(i+1).find(function(x){var d=find(dev,sd.id,x.id).t,b=find(base,sd.id,x.id).t;return d&&b&&b.status==='not_started'&&d.status==='in_progress';});
     var s=nx&&find(srv,sd.id,nx.id).t;

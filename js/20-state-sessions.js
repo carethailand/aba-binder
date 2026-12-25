@@ -341,7 +341,7 @@ function _doEditSession(sess){
           inputHtml=_seTrialPairs(_lid,te,tName);
         } else if(te.dataType==='ta'){
           const stepRows=(te.steps||[]).map(function(st,si){
-            if(st.mastered)return'<div style="font-size:.75rem;color:#4fa14a">✓ '+esc(st.step||'Step '+(si+1))+'</div>';
+            if(st.mastered&&st.result===undefined)return'<div style="font-size:.75rem;color:#4fa14a">✓ '+esc(st.step||'Step '+(si+1))+'</div>';
             // v-EF: the same pick pair as the Session screen (C / I / NR or a prompt code)
             return'<div style="font-size:.78rem;display:flex;align-items:center;gap:6px;margin:2px 0">'
               +'<span style="flex:1">'+esc(st.step||'Step '+(si+1))+'</span>'
@@ -514,10 +514,10 @@ async function _saveEditedSession(sessId){
         let _stCh=false;
         document.querySelectorAll('.se-ta-step[data-lid="'+ld.lessonId+'"][data-tid="'+te.targetId+'"]').forEach(function(sel){
           const si=parseInt(sel.dataset.si);
-          if(te.steps&&te.steps[si]&&!te.steps[si].mastered)te.steps[si].result=sel.value;
+          if(te.steps&&te.steps[si]&&!(te.steps[si].mastered&&te.steps[si].result===undefined))te.steps[si].result=sel.value;
         });
         (te.steps||[]).forEach(function(st,si){
-          if(!st||st.mastered)return;
+          if(!st||(st.mastered&&st.result===undefined))return; // before the focus step a met step had no boxes
           const pe=document.getElementById('pk_e_ta_'+ld.lessonId+'_'+te.targetId+'_'+si);if(!pe)return;
           if(pe.getAttribute('data-pkv')===_pkVal(st.result,st.nr,st.pc))return; // untouched: the saved value stays exactly as it is
           const pk=_pkParse(pe.getAttribute('data-pkv'));

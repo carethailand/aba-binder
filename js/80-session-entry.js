@@ -117,13 +117,8 @@ function renderTargetSessionEntry(lesson,sd,target){
   html+='<div class="tg-h"><strong class="tg-n">'+ic('target',18)+' '+esc(target.name)+'</strong>';
   // N/A checkbox removed — blank = not recorded
   if(target.dataType==='ta'){
-    const _cm=target.chainingMode||'total';
-    const _cmLabel=_cm==='forward'?'Forward chaining':_cm==='backward'?'Backward chaining':'Total task';
-    html+='<span class="tg-tag tg-tag-y">'+_cmLabel+'</span>';
-    if(_cm!=='total'){
-      const ci=getCurrentStepIndex(target);
-      html+='<span class="tg-tag tg-tag-y">'+ic('arrow-right',12)+' Step '+(ci+1)+'/'+target.taSteps.length+'</span>';
-    }
+    html+='<span class="tg-tag tg-tag-y">'+_taLabel(target)+'</span>';
+    if(_taN(target))html+='<span class="tg-tag tg-tag-y">'+ic('target',12)+' '+_taFocusTxt(target)+'</span>';
   }
   if(target.teachingSteps&&target.teachingSteps.length){
     const curStep=target.teachingSteps[target.dtStepIndex||0]||target.teachingSteps[0];
@@ -155,8 +150,7 @@ function renderTargetSessionEntry(lesson,sd,target){
     _hist=_ftStrip(lesson,target,target.firstTrialData||[],'Data recorded',sd);
 
   } else if(target.dataType==='ta'){
-    const mode=target.chainingMode||'total';
-    const teachIdx=getCurrentStepIndex(target);
+    const Z=_taState(lesson,target); // js/83: focus steps, met steps, steps that may be lost
     // Per-step history (last 2 sessions, oldest→newest), shown as small chips under each step
     const _sxSess=DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>a.date.localeCompare(b.date));
     const _sxRecent=[];
@@ -171,30 +165,27 @@ function renderTargetSessionEntry(lesson,sd,target){
     });
     const _sxLast2=_sxRecent.slice(-2);
     const gk='ta_'+id;
-    let nPairs=0;
     const rows=target.taSteps.map((s,i)=>{
-      const isMastered=isStepMastered(target,i);
-      const isTeach=mode!=='total'&&i===teachIdx&&!isMastered;
-      const teachLabel=isTeach?'<span class="pk-teach">TEACH</span>':'';
+      const st=Z.S[i],isTeach=Z.focus.indexOf(i)>=0,own=isTeach||st.met;
+      const teachLabel=(isTeach&&!Z.all?'<span class="pk-teach">FOCUS</span>':'')
+        +(st.lost?'<b class="ta-m ta-w">may be lost</b>':st.met?'<b class="ta-m ta-g">'+ic('check',13)+' met</b>':isTeach?'<small class="ta-tw">'+_taToward(lesson,st)+'</small>':'');
       const histCells=_sxLast2.map(sess=>{
-        const sr=sess.steps&&sess.steps[i];const res=sr?sr.result:'';
+        const sr=_taOf(sess,i,target.taSteps);const res=sr?sr.result:'';
         if(!res)return '<span class="pk-h pk-h0" title="'+esc(fmtDateShort(sess.date))+'">–</span>';
         const cc=_trCol(res,sr.nr,sr.pc);
         return '<span class="pk-h" title="'+esc(fmtDateShort(sess.date))+'" style="background:'+cc.bg+';color:'+cc.c+'">'+esc(_trLab(res,sr.nr,sr.pc))+'</span>';
       }).join('');
-      let ctrl='';
-      if(isMastered){ctrl='<span class="pk-mast">'+ic('check',14)+' mastered</span>';}
-      else{nPairs++;ctrl=_pkPair('ta_'+id+'_'+i,'','Step '+(i+1)+' · '+s);}
-      return '<div class="ta-row pk-row'+(isTeach?' teach':'')+'">'
+      const ctrl=_pkPair('ta_'+id+'_'+i,'','Step '+(i+1)+' · '+s);
+      return '<div class="ta-row pk-row'+(isTeach&&!Z.all?' teach':'')+(own&&!Z.all?' pk-own':'')+'">'
         +'<span class="pk-sn">'+(i+1)+'</span>'
-        +'<span class="pk-st">'+esc(s)+teachLabel+(histCells?'<span class="pk-hs">'+histCells+'</span>':'')+'</span>'
+        +'<span class="pk-st">'+esc(s)+(teachLabel?'<span class="ta-tags">'+teachLabel+'</span>':'')+(histCells?'<span class="pk-hs">'+histCells+'</span>':'')+'</span>'
         +'<span class="pk-ctl">'+ctrl+'</span>'
         +'</div>';
     }).join('');
     html+='<div class="pk-group" id="pkg_'+gk+'">'
-      +'<div class="pk-cnt">0 of '+nPairs+' steps recorded</div>'
+      +'<div class="pk-cnt">0 of '+_taN(target)+' steps recorded</div>'
       +'<div class="pk-lab">Mark every empty step</div>'
-      +'<div class="pk-mk"><button type="button" class="pk pk-mkb" onclick="_pkOpenMark(\''+gk+'\',\'res\',\'Mark all steps\')"><span class="pk-ph">All C / I</span>'+ic('chevron-down',14)+'</button><button type="button" class="pk pk-mkb" onclick="_pkOpenMark(\''+gk+'\',\'prm\',\'Mark all steps prompted\')"><span class="pk-ph">All prompted</span>'+ic('chevron-down',14)+'</button></div>'
+      +'<div class="pk-mk"><button type="button" class="pk pk-mkb" onclick="_pkOpenMark(\''+gk+'\',\'res\',\'Mark all steps\')"><span class="pk-ph">All C / I</span>'+ic('chevron-down',14)+'</button><button type="button" class="pk pk-mkb" onclick="_pkOpenMark(\''+gk+'\',\'prm\',\''+(Z.all?'Mark all steps prompted':'Mark the other steps prompted')+'\')"><span class="pk-ph">'+(Z.all?'All prompted':'Other steps prompted')+'</span>'+ic('chevron-down',14)+'</button></div>'
       +'<div class="pk-clr"><button type="button" class="pk-mini no-print" onclick="_pkClearAll(\''+gk+'\',this)">Clear all steps</button></div>'
       +'<div class="pk-colh"><span class="pk-colh-n">Step'+(_sxLast2.length?' <small>(small boxes: last '+_sxLast2.length+' session'+(_sxLast2.length>1?'s':'')+')</small>':'')+'</span><span>Result</span><span>Prompt</span></div>'
       +rows+'</div>';
@@ -395,30 +386,6 @@ function toggleRating(btn){
   document.querySelectorAll('.cpi-btn[data-id="'+id+'"]').forEach(b=>{b.classList.remove('rating-sel');b.style.background='';b.style.color='';b.style.borderColor='';});
   btn.classList.add('rating-sel');
   btn.style.background='#1f8ec4';btn.style.color='#fff';btn.style.borderColor='#1f8ec4';
-}
-
-// ── Chaining helpers ──
-function getCurrentStepIndex(target){
-  if(!target.chainingMode||target.chainingMode==='total')return -1;
-  if(target.taStepOverride!=null)return target.taStepOverride;
-  const steps=target.taSteps||[];
-  if(target.chainingMode==='forward'){for(let i=0;i<steps.length;i++){if(!isStepMastered(target,i))return i;}return steps.length-1;}
-  else{for(let i=steps.length-1;i>=0;i--){if(!isStepMastered(target,i))return i;}return 0;}
-}
-function isStepMastered(target,stepIdx){
-  // Rule: 2 consecutive sessions with '+', across 2 different therapists
-  const arr=(target.stepMasteryRecords||{})[stepIdx]||[];
-  if(arr.length<2)return false;
-  // Find the last 2 consecutive '+' entries; a '-' resets the streak
-  let streak=[];
-  for(let i=arr.length-1;i>=0;i--){
-    if(arr[i].result==='+')streak.unshift(arr[i]);
-    else break; // '-' breaks streak going backwards
-  }
-  if(streak.length<2)return false;
-  // last 2 in streak must be from 2 different therapists
-  const last2=streak.slice(-2);
-  return last2[0].txId!==last2[1].txId;
 }
 
 // ── SAVE SESSION ──
