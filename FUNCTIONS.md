@@ -442,6 +442,16 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_rfKey` | js/92-abc-notes-report.js |
 | `_rfName` | js/92-abc-notes-report.js |
 | `_rfSame` | js/92-abc-notes-report.js |
+| `_rsChg` | js/86-lesson-actions.js |
+| `_rsForm` | js/86-lesson-actions.js |
+| `_rsGoal` | js/99-helpers.js |
+| `_rsLabRows` | js/86-lesson-actions.js |
+| `_rsMastOpts` | js/86-lesson-actions.js |
+| `_rsMet` | js/99-helpers.js |
+| `_rsOf` | js/99-helpers.js |
+| `_rsPct` | js/99-helpers.js |
+| `_rsRead` | js/86-lesson-actions.js |
+| `_rsTdPct` | js/99-helpers.js |
 | `_rtBar` | js/85-lessons-view.js |
 | `_rtCan` | js/85-lessons-view.js |
 | `_rtFmt` | js/85-lessons-view.js |

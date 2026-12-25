@@ -73,9 +73,9 @@ function _prTargetRow(x,ss,print){
   var st=_prIn(t.introducedDate)?' \u00b7 started '+_drFmtD(t.introducedDate):'';
   var val=function(f){var r=[];E.forEach(function(e){var v=f(e);if(v!=null&&isFinite(v))r.push({date:e.date,y:+v});});return _prByDay(r);};
   if(ty==='rating'){
-    var mn=(t.ratingScale&&t.ratingScale.min!=null)?+t.ratingScale.min:1,mx=(t.ratingScale&&+t.ratingScale.max)||5,tk=[];for(var i=mn;i<=mx;i++)tk.push(i);
+    var rs=_rsOf(t),mn=rs.min,mx=rs.max,tk=[];for(var i=mn;i<=mx;i++)tk.push(i);
     var dr=val(function(e){return e.td.rating;});
-    return _prRow(t.name,'Rating '+mn+' to '+mx+st,_prChange(dr,function(v){return _prR1(v)+' / '+mx;},(mx-mn)*.08,1),dr.length?_prSvg(_prDots(dr,_prR1),{min:mn,max:mx,ticks:tk,color:'#8b5cf6',mastery:mx},print):'');
+    return _prRow(t.name,'Rating '+mn+' to '+mx+st,_prChange(dr,function(v){return _prR1(v)+' / '+mx;},(mx-mn)*.08,1),dr.length?_prSvg(_prDots(dr,_prR1),{min:mn,max:mx,ticks:tk,color:'#8b5cf6',mastery:_rsGoal(l,t)},print):'');
   }
   if(ty==='tally'){
     var dt=val(function(e){return e.td.count==null?null:e.td.count/(e.h||1);}),g=_tallyGoalHr(t);

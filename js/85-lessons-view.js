@@ -156,7 +156,7 @@ function renderLessonCard(lesson){
       }
       let ratingInfo='';
       if(t.dataType==='tally'&&t.tallyGoal){ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Goal: '+t.tallyGoal+(t.tallyPeriod?' per '+t.tallyPeriod+' min':'')+'</p>';}
-      if(t.dataType==='rating'&&t.ratingScale){ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Scale: '+Object.entries(t.ratingScale.labels).map(([k,v])=>k+'='+v).join(' · ')+'</p>';}
+      if(t.dataType==='rating'){const _rs=_rsOf(t);ratingInfo='<p style="font-size:.75rem;color:var(--muted);margin-bottom:4px">Scale: '+[_rs.min+'–'+_rs.max].concat(Object.entries(_rs.labels).filter(([k,v])=>v&&String(v)!==k).map(([k,v])=>k+'='+esc(String(v)))).join(' · ')+' · Mastery: '+(_rsGoal(lesson,t)<_rs.max?_rsGoal(lesson,t)+' or above':_rs.max)+'</p>';}
       return '<div class="target-block" style="margin-bottom:8px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px"><span style="flex:1;min-width:170px;font-weight:600;font-size:.87rem">'+esc(t.name)+'</span><span class="badge badge-'+(t.dataType==='ta'?'green':t.dataType==='rating'?'purple':t.dataType==='tally'?'orange':'blue')+'">'+dtLabel(t.dataType)+'</span>'+(t.teachingSteps&&t.teachingSteps.length?'<span class="badge" style="background:#e2f0f7;color:#1a6f94;font-size:.72rem" title="Current teaching step">'+ic('pin',13)+' Step '+((t.dtStepIndex||0)+1)+': '+(t.teachingSteps[t.dtStepIndex||0]||'')+'</span>':'')+'<span class="target-status status-'+t.status+'">'+t.status.replace(/_/g,' ')+'</span>'+editBtn+'</div>'+chainInfo+ratingInfo+(t.note?'<div style="background:#fdf6e3;border-left:3px solid #e6a71f;padding:5px 10px;font-size:.8rem;color:#8a6410;border-radius:0 4px 4px 0;margin-bottom:6px">'+ic('pin',14)+' '+esc(t.note)+'</div>':'')+_critBanner(lesson,sd,t,'edit')+(t.introducedDate?'<p style="font-size:.75rem;color:var(--muted)">Introduced: '+fmtDateShort(t.introducedDate)+(t.masteredDate?' | Mastered: '+fmtDateShort(t.masteredDate):'')+'</p>':'')+_ftStrip(lesson,t,t.firstTrialData||[],'Data recorded',sd)
       +(t.dataType!=='checklist'?'<div class="chart-wrap" id="wrap_lch_'+lesson.id+'_'+sd.id+'_'+t.id+'" style="height:140px"><canvas id="'+chartId+'" style="height:140px"></canvas></div>':'')+'</div>';
     }).join('');
@@ -629,8 +629,8 @@ const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(target.dataTy
   if(wrapEl)wrapEl.style.border='1px solid #1f8ec4';
   const isRating=target.dataType==='rating';
   const isTally=target.dataType==='tally';
-  const maxY=isRating?((target.ratingScale&&target.ratingScale.max||5)+0.5):isTally?Math.max(10,_tallyGoalHr(target)||0,...(vals.length?vals:[10]))*1.2:108;
-  const masteryLine=isRating?(target.ratingScale&&target.ratingScale.max||5):isTally?_tallyGoalHr(target):lesson.masteryRule.pct||80;
+  const maxY=isRating?(_rsOf(target).max+0.5):isTally?Math.max(10,_tallyGoalHr(target)||0,...(vals.length?vals:[10]))*1.2:108;
+  const masteryLine=isRating?_rsGoal(lesson,target):isTally?_tallyGoalHr(target):lesson.masteryRule.pct||80;
   // Phase change lines: find indices where dtStepChanges happened
   const stepChanges=(target.dtStepChanges||[]).filter(c=>c.date);
   const phaseLines=stepChanges.map(c=>{

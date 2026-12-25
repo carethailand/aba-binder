@@ -92,7 +92,7 @@ function _drParas(txt,rich){return rich&&_rtHas(txt)?_rtFmt(txt,'print'):_ssFmt(
 function _drWho(n){return n?' <span style="color:#6b7280;font-size:.85em">— '+esc(n)+'</span>':'';}
 function _drUserName(id){var u=(DB.users||[]).find(function(x){return x.id===id;});return u?u.name:'';}
 function _drFmtD(d){if(!d)return'';var p=String(d).slice(0,10).split('-');if(p.length<3)return String(d);return ('0'+parseInt(p[2])).slice(-2)+'.'+('0'+parseInt(p[1])).slice(-2)+'.'+p[0].slice(2);} // v-DH: dd.mm.yy everywhere, same as notes (fmtDateShort)
-function _drTdVal(t,td){if(td.rating!=null)return 'rating '+td.rating+'/'+((t.ratingScale&&t.ratingScale.max)||5);if(td.pct!=null)return Math.round(td.pct)+'%';if(td.firstTrial)return _trLab(td.firstTrial,td.firstNR,td.firstPrompt)+(td.lastTrial?' (last trial '+_trLab(td.lastTrial,td.lastNR,td.lastPrompt)+')':'');if(td.count!=null)return td.count+'';return '';}
+function _drTdVal(t,td){if(td.rating!=null)return 'rating '+td.rating+'/'+_rsOf(t).max;if(td.pct!=null)return Math.round(td.pct)+'%';if(td.firstTrial)return _trLab(td.firstTrial,td.firstNR,td.firstPrompt)+(td.lastTrial?' (last trial '+_trLab(td.lastTrial,td.lastNR,td.lastPrompt)+')':'');if(td.count!=null)return td.count+'';return '';}
 function _drCtxLabel(cx){return cx==='shadow'?'School Shadow':'1:1';}
 // One target's graph from session entries [{date,sessTime,td}] (already limited to the date window)
 function _drTargetChart(l,t,entries){
@@ -101,9 +101,9 @@ function _drTargetChart(l,t,entries){
     return pp.length?_svgChart(pp,{min:0,max:100,ticks:[0,50,100],suffix:'%',mastery:(l.masteryRule&&l.masteryRule.pct)||80,color:'#1f8ec4'}):'';
   }
   if(t.dataType==='rating'){
-    var rmax=(t.ratingScale&&t.ratingScale.max)||5;var rp=[];entries.forEach(function(e){if(e.td.rating!=null)rp.push({date:e.date,y:e.td.rating});});
-    var rt=[];for(var r=1;r<=rmax;r++)rt.push(r);
-    return rp.length?_svgChart(rp,{min:1,max:rmax,ticks:rt,color:'#8b5cf6',mastery:rmax}):'';
+    var rs=_rsOf(t);var rp=[];entries.forEach(function(e){if(e.td.rating!=null)rp.push({date:e.date,y:e.td.rating});});
+    var rt=[];for(var r=rs.min;r<=rs.max;r++)rt.push(r);
+    return rp.length?_svgChart(rp,{min:rs.min,max:rs.max,ticks:rt,color:'#8b5cf6',mastery:_rsGoal(l,t)}):'';
   }
   if(t.dataType==='tally'){
     var tp=[];entries.forEach(function(e){if(e.td.count!=null)tp.push({date:e.date,y:+(e.td.count/(e.sessTime||1)).toFixed(1)});});

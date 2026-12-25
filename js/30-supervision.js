@@ -197,10 +197,10 @@ async function finishSupervision(){
             if(!ld)return;
             (ld.targets||[]).forEach(td=>{
               if(td.targetId===t2.id&&td.pct!=null&&!td.na)
-                scores.push({date:s.date,pct:Math.round(td.pct)});
+                scores.push({date:s.date,pct:Math.round(_rsTdPct(t2,td))});
             });
           });
-          if(scores.length) sessLines.push({name:t2.name,scores:scores.slice(-8),masteryPct:l.masteryRule&&l.masteryRule.pct||80});
+          if(scores.length) sessLines.push({name:t2.name,scores:scores.slice(-8),masteryPct:t2.dataType==='rating'?_rsPct(t2,_rsGoal(l,t2)):(l.masteryRule&&l.masteryRule.pct||80)});
         });
       });
       // Build HTML detail with note text + sparkline charts
@@ -224,7 +224,7 @@ async function finishSupervision(){
           DB.sessions.filter(s=>s.clientId===selectedClientId).forEach(s=>{
             const ld=s.lessonData&&s.lessonData.find(x=>x.lessonId===l.id);
             if(!ld)return;
-            (ld.targets||[]).forEach(td=>{if(td.targetId===t.id&&td.pct!=null&&!td.na)tScores.push(s.date.slice(5)+' '+Math.round(td.pct)+'%');});
+            (ld.targets||[]).forEach(td=>{if(td.targetId===t.id&&td.pct!=null&&!td.na)tScores.push(s.date.slice(5)+' '+Math.round(_rsTdPct(t,td))+'%');});
           });
           const scoreStr=tScores.length?'\nRecent data: '+tScores.slice(-5).join(', '):'';
           lItems.push({_sd:si,label:'SD'+(si+1)+' · '+t.name+': status '+snapT.status+' → '+t.status,value:'SD: '+(sd.sd||'—')+'\nR: '+(sd.response||'—')+scoreStr});
@@ -242,7 +242,7 @@ async function finishSupervision(){
           if(t.dataType)tl+=' \u2014 '+t.dataType+(t.dataType==='percent'&&t.trialCount?' ('+t.trialCount+' trials)':'');
           if(t.teachingSteps&&t.teachingSteps.length){var ci=t.dtStepIndex||0;tl+=' \u00b7 Step '+(ci+1)+': '+(t.teachingSteps[ci]||t.teachingSteps[0]);}
           var es=[];
-          DB.sessions.filter(function(s){return s.clientId===selectedClientId;}).forEach(function(s){var ld=s.lessonData&&s.lessonData.find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&td.pct!=null&&!td.na)es.push(s.date.slice(5)+' '+Math.round(td.pct)+'%');});});
+          DB.sessions.filter(function(s){return s.clientId===selectedClientId;}).forEach(function(s){var ld=s.lessonData&&s.lessonData.find(function(x){return x.lessonId===l.id;});if(!ld)return;(ld.targets||[]).forEach(function(td){if(td.targetId===t.id&&td.pct!=null&&!td.na)es.push(s.date.slice(5)+' '+Math.round(_rsTdPct(t,td))+'%');});});
           if(es.length)tl+=' \u00b7 recent: '+es.slice(-5).join(', ');
           _nl.push(tl);
         });

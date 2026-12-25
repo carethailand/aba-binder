@@ -45,6 +45,12 @@ function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(
 function _sessSavedAt(s){if(s&&s.createdAt){var t=Date.parse(s.createdAt);if(!isNaN(t))return t;}var id=String((s&&s.id)||'');if(id.length>=9){var n=parseInt(id.slice(-8),36);if(n>1.5e12&&n<4.1e12)return n;}return 0;}
 function _sessCmp(a,b){return a.date.localeCompare(b.date)||(_sessSavedAt(a)-_sessSavedAt(b))||String(a.id).localeCompare(String(b.id));}
 function dtLabel(dt){return dt==='percent'?'% Correct':dt==='ta'?'Task Analysis':dt==='rating'?'Rating Scale':dt==='tally'?'Tally':dt==='checklist'?'First Trial':dt==='stimuli'?'Stimuli checklist':dt||'';}
+// 1:1 rating targets: the ONE place that reads a scale. ratingScale = {min:0|1, max, labels, mastery?}; no mastery = the lesson's Mastery %.
+function _rsOf(t){var r=(t&&t.ratingScale)||{},mn=r.min!=null?+r.min:1,mx=r.max!=null?+r.max:5;return {min:mn,max:mx>mn?mx:mn+1,labels:r.labels||{},mastery:r.mastery!=null?+r.mastery:null};}
+function _rsPct(t,v){var s=_rsOf(t);return Math.round((v-s.min)/(s.max-s.min)*100);}
+function _rsTdPct(t,td){return t&&t.dataType==='rating'&&td.rating!=null?_rsPct(t,td.rating):td.pct;}
+function _rsMet(lesson,t,v){var s=_rsOf(t);return s.mastery!=null?v>=s.mastery:_rsPct(t,v)>=((lesson&&lesson.masteryRule&&lesson.masteryRule.pct)||80);}
+function _rsGoal(lesson,t){var s=_rsOf(t);for(var v=s.min;v<=s.max;v++)if(_rsMet(lesson,t,v))return v;return s.max;} // the lowest rating that counts for mastery (graph line)
 function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function normFT(r){return r==='+'?'C':r==='-'?'I':r||'?';}
 function normFTCol(r){const n=normFT(r);return n==='C'?{c:'#2f6b2c',bg:'#e2f2df'}:n==='P'?{c:'#8a6410',bg:'#fbeecb'}:n==='I'?{c:'#b23a2a',bg:'#fbe0da'}:{c:'#6b7280',bg:'#eef1f4'};}

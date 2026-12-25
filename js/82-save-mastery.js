@@ -267,7 +267,7 @@ async function saveSession(){
             } else {entry._skipped=true;}
           } else if(target.dataType==='rating'){
             const sel=document.querySelector('.cpi-btn[data-id="rt_'+id+'"].rating-sel');
-            if(sel){entry.rating=parseInt(sel.dataset.val);entry.pct=Math.round((entry.rating-1)/((target.ratingScale&&target.ratingScale.max||5)-1)*100);}
+            if(sel){entry.rating=parseInt(sel.dataset.val);entry.pct=_rsPct(target,entry.rating);}
             else {entry._skipped=true;}
           } else if(target.dataType==='ta'){
             const mode=target.chainingMode||'total';
@@ -331,7 +331,7 @@ async function saveSession(){
           if(!entry._skipped){
             ld.targets.push(entry);
             // check mastery for percent/rating
-            if(entry.pct!=null)checkMastery(lesson,target,date,entry.pct);
+            if(entry.pct!=null)checkMastery(lesson,target,date,entry.pct,entry.rating);
           }
         });
         // maintenance checklist
@@ -453,20 +453,22 @@ async function saveSession(){
   }
 }
 
-function checkMastery(lesson,target,date,pct){
+// A rating target is judged on the ratings themselves (_rsMet), never on a stored pct (an edited rating could leave an old pct behind).
+function checkMastery(lesson,target,date,pct,rating){
   if(target.status==='mastered'||target.status==='flagged'||_keepActiveHold(target))return;
   const rule=lesson.masteryRule||{pct:80,sessions:3,therapists:2};
+  const isRt=target.dataType==='rating';
   const scores=[];
   DB.sessions.filter(s=>s.clientId===selectedClientId).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,rule.sessions*3).forEach(s=>{
     s.lessonData&&s.lessonData.forEach(ld=>{
       if(ld.lessonId!==lesson.id)return;
-      ld.targets&&ld.targets.forEach(t=>{if(t.targetId===target.id&&t.pct!=null)scores.push({pct:t.pct,txId:s.txId,date:s.date});});
+      ld.targets&&ld.targets.forEach(t=>{if(t.targetId!==target.id)return;if(isRt?(t.rating!=null&&!t.na):t.pct!=null)scores.push({pct:t.pct,rating:t.rating,txId:s.txId,date:s.date});});
     });
   });
-  scores.unshift({pct,txId:currentUser.id,date});
+  scores.unshift({pct,rating,txId:currentUser.id,date});
   if(scores.length>=rule.sessions){
     const recent=scores.slice(0,rule.sessions);
-    if(recent.every(x=>x.pct>=rule.pct)&&new Set(recent.map(x=>x.txId)).size>=rule.therapists){
+    if(recent.every(x=>isRt?_rsMet(lesson,target,x.rating):x.pct>=rule.pct)&&new Set(recent.map(x=>x.txId)).size>=rule.therapists){
       target.status='flagged';
       // Auto-advance: activate next not_started target in same SD
       const sd=lesson.sds.find(sd=>sd.targets.some(t=>t.id===target.id));

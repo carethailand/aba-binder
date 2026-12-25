@@ -328,8 +328,10 @@ function _doEditSession(sess){
             +'<span class="se-pct" style="margin-left:8px;font-weight:700;color:var(--primary);min-width:40px">'+(te.pct!=null?te.pct+'%':'')+'</span>';
         } else if(te.dataType==='rating'){
           const _rLesson=DB.lessons.find(l=>l.id===_lid);
-          const max=(_rLesson&&_rLesson.ratingScale&&_rLesson.ratingScale.max)||5;
-          const opts=Array.from({length:max},(_,i)=>i+1).map(v=>'<option value="'+v+'"'+(te.rating===v?' selected':'')+'>'+v+'</option>').join('');
+          const _rs=_rsOf(_rLesson&&(_rLesson.sds||[]).flatMap(x=>x.targets||[]).find(x=>x.id===te.targetId));
+          const _rv=[];for(let v=_rs.min;v<=_rs.max;v++)_rv.push(v);
+          if(te.rating!=null&&_rv.indexOf(te.rating)<0)_rv.push(te.rating); // a saved value is always shown
+          const opts=_rv.map(v=>'<option value="'+v+'"'+(te.rating===v?' selected':'')+'>'+v+'</option>').join('');
           inputHtml='<select class="se-rating" data-lid="'+_lid+'" data-tid="'+te.targetId+'"><option value="">—</option>'+opts+'</select>';
         } else if(te.dataType==='tally'){
           inputHtml='<input type="number" class="se-tally" data-lid="'+_lid+'" data-tid="'+te.targetId+'" min="0" style="width:70px" value="'+(te.count!=null?te.count:'')+'">';
@@ -494,7 +496,11 @@ async function _saveEditedSession(sessId){
       // rating
       if(te.dataType==='rating'){
         const rEl=document.querySelector('.se-rating[data-lid="'+ld.lessonId+'"][data-tid="'+te.targetId+'"]');
-        if(rEl&&rEl.value)te.rating=parseInt(rEl.value);
+        if(rEl&&rEl.value!==''&&parseInt(rEl.value)!==te.rating){ // changed on screen only; the percent always follows the rating
+          te.rating=parseInt(rEl.value);
+          const _rl=DB.lessons.find(function(l){return l.id===ld.lessonId;});
+          te.pct=_rsPct(_rl&&(_rl.sds||[]).flatMap(function(x){return x.targets||[];}).find(function(x){return x.id===te.targetId;}),te.rating);
+        }
       }
       // tally
       if(te.dataType==='tally'){

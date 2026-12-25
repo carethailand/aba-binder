@@ -199,7 +199,7 @@ function renderTargetSessionEntry(lesson,sd,target){
       +rows+'</div>';
 
   } else if(target.dataType==='rating'){
-    const rs=target.ratingScale||{min:1,max:5,labels:{}};
+    const rs=_rsOf(target);
     html+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">';
     for(let v=rs.min;v<=rs.max;v++){
       const lbl=rs.labels&&rs.labels[v]?rs.labels[v]:'';
@@ -283,8 +283,8 @@ function drawSessionGraph(lesson,sd,target,canvasId){
   if(!labels.length)return;
   const isRating=target.dataType==='rating';
   const isTally=target.dataType==='tally';
-  const maxY=isRating?((target.ratingScale&&target.ratingScale.max||5)+0.5):isTally?Math.max(10,_tallyGoalHr(target)||0,...(vals.length?vals:[10]))*1.2:108;
-  const masteryLine=isRating?(target.ratingScale&&target.ratingScale.max||5):isTally?_tallyGoalHr(target):lesson.masteryRule.pct||80;
+  const maxY=isRating?(_rsOf(target).max+0.5):isTally?Math.max(10,_tallyGoalHr(target)||0,...(vals.length?vals:[10]))*1.2:108;
+  const masteryLine=isRating?_rsGoal(lesson,target):isTally?_tallyGoalHr(target):lesson.masteryRule.pct||80;
   // phase change lines
   const sgStepChanges=(target.dtStepChanges||[]).filter(c=>c.date);
   const sgPhaseLines=sgStepChanges.map(c=>{
