@@ -602,6 +602,14 @@ function _chWin(canvas,n){
   if(wide){var txt=ic('chevron-left',12)+' Newest '+_CH_WIN+' of '+n+' shown, scroll back for older';if(has)hint.innerHTML=txt;else p.insertAdjacentHTML('afterend','<div class="chw-hint no-print">'+txt+'</div>');}
   else if(has)hint.remove();
 }
+// v-FQ: the goal of a tally target as a number PER HOUR, because every tally graph is per hour. The goal is typed as a count per N minutes
+// (5 per 30 min = 10 per hour). No minutes typed = the goal is read as per hour, as before. Text other than 'hour' (very old records) = no line.
+// Used by the graphs in js/80, js/85 and the Progress Report (js/93). Look only.
+function _tallyGoalHr(t){
+  var g=t&&+t.tallyGoal,p=t&&t.tallyPeriod;if(!(g>0))return null;
+  if(p==null||p===''||p==='hour')return g;
+  var m=parseInt(p,10);return m>0?Math.round(g*600/m)/10:null;
+}
 function drawLessonChart(lesson,sd,target){
   if(target.dataType==='checklist')return; // no graph for First Trial targets
   const chartId='lch_'+lesson.id+'_'+sd.id+'_'+target.id;
@@ -621,8 +629,8 @@ const v=t.pct!=null?t.pct:(t.rating!=null?t.rating:(t.count!=null?(target.dataTy
   if(wrapEl)wrapEl.style.border='1px solid #1f8ec4';
   const isRating=target.dataType==='rating';
   const isTally=target.dataType==='tally';
-  const maxY=isRating?((target.ratingScale&&target.ratingScale.max||5)+0.5):isTally?Math.max(10,...(vals.length?vals:[10]))*1.2:108;
-  const masteryLine=isRating?(target.ratingScale&&target.ratingScale.max||5):isTally?(target.tallyGoal||null):lesson.masteryRule.pct||80;
+  const maxY=isRating?((target.ratingScale&&target.ratingScale.max||5)+0.5):isTally?Math.max(10,_tallyGoalHr(target)||0,...(vals.length?vals:[10]))*1.2:108;
+  const masteryLine=isRating?(target.ratingScale&&target.ratingScale.max||5):isTally?_tallyGoalHr(target):lesson.masteryRule.pct||80;
   // Phase change lines: find indices where dtStepChanges happened
   const stepChanges=(target.dtStepChanges||[]).filter(c=>c.date);
   const phaseLines=stepChanges.map(c=>{

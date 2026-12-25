@@ -78,7 +78,7 @@ function _prTargetRow(x,ss,print){
     return _prRow(t.name,'Rating '+mn+' to '+mx+st,_prChange(dr,function(v){return _prR1(v)+' / '+mx;},(mx-mn)*.08,1),dr.length?_prSvg(_prDots(dr,_prR1),{min:mn,max:mx,ticks:tk,color:'#8b5cf6',mastery:mx},print):'');
   }
   if(ty==='tally'){
-    var dt=val(function(e){return e.td.count==null?null:e.td.count/(e.h||1);}),pm=t.tallyPeriod==='hour'?60:parseInt(t.tallyPeriod,10),g=(+t.tallyGoal>0&&pm>0)?_prR1(+t.tallyGoal*60/pm):null; // the goal is a count per N minutes; the graph is per hour
+    var dt=val(function(e){return e.td.count==null?null:e.td.count/(e.h||1);}),g=_tallyGoalHr(t);
     var top=Math.max.apply(null,dt.map(function(p){return p.y;}).concat([g||0,1]))*1.2;
     return _prRow(t.name,'Times per hour'+st,_prChange(dt,function(v){return _prR1(v)+' / hr';},Math.max(.2,top*.05),0),dt.length?_prSvg(_prDots(dt,_prR1),{min:0,max:top,ticks:[0,_prR1(top/2),_prR1(top)],suffix:'/hr',color:'#e6a71f',mastery:g},print):'');
   }
@@ -262,7 +262,8 @@ var _PR_PRINT_CSS='.rbody .pr-tiles{display:flex;gap:8px;margin-bottom:6px}.rbod
   +'.rbody .pr-leg,.rbody .pr-leg *{font-size:9pt!important;color:#5d6470}.pr-leg{display:flex;gap:14px;flex-wrap:wrap}.pr-leg i{display:inline-block;width:18px;border-top:2.5px solid;vertical-align:middle;margin-right:5px}.pr-how{margin-top:18px;border:1px solid #d5dbe1;border-radius:8px;padding:8px 12px;break-inside:avoid}.rbody .pr-how *{font-size:9pt!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
 function _prHtml(c){
   var safe=String(c.name||'').replace(/[^A-Za-z0-9\u0E00-\u0E7F _-]/g,'').trim()||'client',pdf='CARE '+safe+' progress report '+_PR.from+' to '+_PR.to;
-  var meta='<tr><td>Client:</td><td>'+esc(c.name)+'</td></tr><tr><td>Period:</td><td>'+_drFmtD(_PR.from)+' to '+_drFmtD(_PR.to)+'</td></tr><tr><td>Report date:</td><td>'+_drFmtD(_todayLocal())+'</td></tr><tr><td>By:</td><td>'+esc(currentUser.name)+'</td></tr>';
+  // Full name: an empty line to fill in by hand on paper (the binder holds only the short name; nothing is typed or saved here)
+  var meta='<tr><td>Client:</td><td>'+esc(c.name)+'</td></tr><tr><td style="padding-top:12px">Full name:</td><td style="padding-top:12px"><span style="display:inline-block;width:100%;max-width:380px;height:1.3em;border-bottom:1px solid #6b7280"></span></td></tr><tr><td>Period:</td><td>'+_drFmtD(_PR.from)+' to '+_drFmtD(_PR.to)+'</td></tr><tr><td>Report date:</td><td>'+_drFmtD(_todayLocal())+'</td></tr><tr><td>By:</td><td>'+esc(currentUser.name)+'</td></tr>';
   return {html:_reportShell(pdf,'Progress Report',meta,'<style>'+_PR_PRINT_CSS+'</style>'+_prBody(c,true)),pdf:pdf};
 }
 async function _prPrint(){

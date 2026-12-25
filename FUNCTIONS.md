@@ -714,6 +714,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_svcRowHtml` | js/72-school-info.js |
 | `_svgChart` | js/40-reports-print.js |
 | `_taRows` | js/99-helpers.js |
+| `_tallyGoalHr` | js/85-lessons-view.js |
 | `_tlAFClose` | js/94-toilet.js |
 | `_tlAFDraw` | js/94-toilet.js |
 | `_tlAFPlan` | js/94-toilet.js |

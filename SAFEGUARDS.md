@@ -109,6 +109,7 @@ Each feature below has its own must-keep rules. **Before you change a feature or
 - Load an archive back (v-DV)
 - One archive system, Close / Reopen / Delete a case (v-FP) — js/10, js/15, js/16, js/55
 - Progress Report, read-only, plain words (v-FQ) — js/40, js/55, js/93
+- Tally goal line per hour (v-FQ) — js/80, js/85, js/93
 - File split (v-DE)
 
 
