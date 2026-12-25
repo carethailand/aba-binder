@@ -545,13 +545,14 @@ function fmtDateShort(d){
   const parts=d.split('-');if(parts.length<3)return d;
   return parts[2]+'.'+parts[1]+'.'+parts[0].slice(2);
 }
+// Place lines by POINT number (getPixelForValue + data.labels), never by tick: a small screen leaves out some dates, and a tick number is then not a point number
 function _makeModPlugin(pid,lines){
   return {id:pid,afterDraw:function(chart){
     if(!lines||!lines.length)return;
     const c2=chart.ctx,xA=chart.scales.x,yA=chart.scales.y;
     lines.forEach(function(pl){
-      if(pl.idx>=xA.ticks.length)return;
-      const x=xA.getPixelForTick(pl.idx);
+      if(pl.idx>=chart.data.labels.length)return;
+      const x=xA.getPixelForValue(pl.idx);
       c2.save();
       c2.strokeStyle='#8b5cf6';c2.lineWidth=2;c2.setLineDash([2,3]);
       c2.beginPath();c2.moveTo(x,yA.top);c2.lineTo(x,yA.bottom);c2.stroke();

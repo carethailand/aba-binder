@@ -535,18 +535,19 @@ function _makePhasePlugin(pid,ph){
     c2.restore();
   }};
 }
+// Points, not ticks: a small screen leaves out some dates, so a tick number is not a point number (same rule as _makePhaseLines, js/88)
 function _phaseX(xA,a,ph){
-  var n=xA.ticks.length;if(!n)return a.right;
-  if(ph.idx>=n){var last=xA.getPixelForTick(n-1),step=n>1?last-xA.getPixelForTick(n-2):(a.right-a.left);return Math.min(last+step/2,a.right-1);}
-  return (xA.getPixelForTick(ph.idx-1)+xA.getPixelForTick(ph.idx))/2;
+  var n=xA.chart.data.labels.length;if(!n)return a.right;
+  if(ph.idx>=n){var last=xA.getPixelForValue(n-1),step=n>1?last-xA.getPixelForValue(n-2):(a.right-a.left);return Math.min(last+step/2,a.right-1);}
+  return (xA.getPixelForValue(ph.idx-1)+xA.getPixelForValue(ph.idx))/2;
 }
 function _makeBreakPlugin(pid,breaks){
   return {id:pid,afterDraw:function(chart){
     if(!breaks||!breaks.length)return;
     var c2=chart.ctx,xA=chart.scales.x,yA=chart.scales.y;
     breaks.forEach(function(bk){
-      if(bk.idx>=xA.ticks.length)return;
-      var x=xA.getPixelForTick(bk.idx);
+      if(bk.idx>=chart.data.labels.length)return;
+      var x=xA.getPixelForValue(bk.idx);
       c2.save();
       c2.strokeStyle='#9aa3ad';c2.lineWidth=2;c2.setLineDash([2,3]);
       c2.beginPath();c2.moveTo(x,yA.top);c2.lineTo(x,yA.bottom);c2.stroke();
