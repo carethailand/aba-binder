@@ -26,7 +26,12 @@ function _svgChart(points,opts){
   // v-FQ: opts.tidy (Progress Report): a break / plan label close to the one before it goes one line higher, and a date too close to the last date is left out. Without tidy nothing changes.
   // opts.pl (phase lines, js/88): same label step, line colour from p.col, and the last DATA point keeps its date when a line stands after it.
   var _ld=n-1;if(opts.pl)while(_ld>0&&points[_ld].brk)_ld--;
-  var _up={};if(opts.tidy||opts.pl){var _lx=-999,_lu=0;points.forEach(function(p,i){if(!p.brk)return;var _x=pad+i*xStep;_lu=(_x-_lx<110&&!_lu)?1:0;_up[i]=_lu*11;_lx=_x;});}
+  // Labels that would touch go one to three rows higher (a two-line label fills two rows); _tp = extra room on top so the highest row is never cut off.
+  var _up={},_tp=0;if(opts.tidy||opts.pl){var _re=[-999,-999,-999,-999,-999];points.forEach(function(p,i){if(!p.brk)return;
+    var _x=pad+i*xStep,_t=p.ph?String(p.label||'Plan implemented').split('\n').slice(0,2):['\u27CB '+(p.label||'break')],_k=_t.length,_fit=p.ph&&opts.phFit;
+    var _w=Math.max.apply(null,_t.map(function(q){return q.length;}))*(p.ph?5.4:4.8),_a=(_fit&&_x<pad+52)?_x+3:(_fit&&_x>W-pad-52)?_x-3-_w:_x-_w/2,_r=0,_free=function(r){for(var q=r;q<r+_k;q++)if(_a<_re[q]+4)return false;return true;};
+    while(_r<3&&!_free(_r))_r++;for(var _q=_r;_q<_r+_k;_q++)_re[_q]=Math.max(_re[_q],_a+_w);
+    _up[i]=_r*11;_tp=Math.max(_tp,21+_r*11+(_k-1)*9-pad);});}
   const brks=points.map(function(p,i){if(!p.brk)return '';var x=(pad+i*xStep).toFixed(1);var _u=_up[i]||0;
     if(p.ph&&(opts.phFit||String(p.label||'').indexOf('\n')>=0)){ // v-FM: phase label on one or two lines (\n); phFit keeps it inside the graph at the left / right edge; p.title = full text on hover
       var _ln=String(p.label||'Plan implemented').split('\n').slice(0,2),_xv=+x,_an='middle',_dx=0;
@@ -37,10 +42,10 @@ function _svgChart(points,opts){
   const dots=points.map(function(p,i){if(p.brk)return '';return '<circle cx="'+(pad+i*xStep).toFixed(1)+'" cy="'+yS(p.y).toFixed(1)+'" r="3" fill="'+(p.color||color)+'" stroke="white" stroke-width="1.5"/>';}).join('');
   const stp=(opts.readable&&xStep>=30)?1:Math.max(1,Math.ceil(n/(9*_f))); // v-FM: readable graph = a date under every point when there is room
   const labels=points.map(function(p,i){if(p.brk)return '';if(opts.tidy&&i>0&&i<n-1&&(n-1-i)*xStep<34)return '';if(n<=6||i===0||i===_ld||i%stp===0){return '<text x="'+(pad+i*xStep).toFixed(1)+'" y="'+(H-9)+'" text-anchor="middle" font-size="9" fill="#6b7280">'+esc(_mmmD(p.date))+'</text>';}return'';}).join('');
-  const _svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="width:100%;height:auto;display:block;margin:6px 0"><rect width="'+W+'" height="'+H+'" fill="#f9fafb" rx="4"/>'+grid+mastery+brks+poly+poly2+dots+dots2+labels+'</svg>';
+  const _svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 '+(-_tp)+' '+W+' '+(H+_tp)+'" preserveAspectRatio="none" style="width:100%;height:auto;display:block;margin:6px 0"><rect'+(_tp?' y="'+(-_tp)+'"':'')+' width="'+W+'" height="'+(H+_tp)+'" fill="#f9fafb" rx="4"/>'+grid+mastery+brks+poly+poly2+dots+dots2+labels+'</svg>';
   if(_f===1&&!opts.readable)return _svg;   // v-FM: opts.readable (Toilet tab on a phone) = never smaller than its own size, the box scrolls sideways (newest end first)
   // the left axis numbers stay in view while the graph scrolls (same scale: viewBox width pad = pad/680 of the box)
-  const _yax='<svg class="chw-yax" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+pad+' '+H+'" preserveAspectRatio="none" style="width:'+(opts.readable?'max('+pad+'px,'+(Math.round(pad/680*10000)/100)+'%)':(Math.round(pad/680*10000)/100)+'%')+';height:auto;display:block;margin:6px 0" aria-hidden="true"><rect width="'+pad+'" height="'+(opts.readable?H-pad+8:H)+'" fill="#f9fafb"/>'+ticks.map(function(v){var y=yS(v).toFixed(1);var lab=opts.tickLabel?opts.tickLabel(v):(v+suffix);return '<text x="'+(pad-4)+'" y="'+y+'" text-anchor="end" dominant-baseline="middle" font-size="9" fill="#94a0ae">'+lab+'</text>';}).join('')+'</svg>';
+  const _yax='<svg class="chw-yax" xmlns="http://www.w3.org/2000/svg" viewBox="0 '+(-_tp)+' '+pad+' '+(H+_tp)+'" preserveAspectRatio="none" style="width:'+(opts.readable?'max('+pad+'px,'+(Math.round(pad/680*10000)/100)+'%)':(Math.round(pad/680*10000)/100)+'%')+';height:auto;display:block;margin:6px 0" aria-hidden="true"><rect'+(_tp?' y="'+(-_tp)+'"':'')+' width="'+pad+'" height="'+((opts.readable?H-pad+8:H)+_tp)+'" fill="#f9fafb"/>'+ticks.map(function(v){var y=yS(v).toFixed(1);var lab=opts.tickLabel?opts.tickLabel(v):(v+suffix);return '<text x="'+(pad-4)+'" y="'+y+'" text-anchor="end" dominant-baseline="middle" font-size="9" fill="#94a0ae">'+lab+'</text>';}).join('')+'</svg>';
   return '<div class="chw-box"><div class="chw-scroll"><div class="chw-in" style="width:'+(Math.round(_f*1000)/10)+'%'+(opts.readable?';min-width:'+W+'px':'')+'">'+_svg+'</div></div>'+_yax+'</div><div class="chw-hint no-print">'+ic('chevron-left',12)+(opts.readable?' On a small screen slide sideways, the newest days are at the right':' Newest 15 of '+_dN+' shown, scroll back for older')+'</div>';
 }
 function _printHtml(html,pdfName){
