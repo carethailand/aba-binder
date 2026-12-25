@@ -1209,3 +1209,4 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `keepStepMet` | js/83-ta-steps.js |
 | `_critNext` | js/82-save-mastery.js |
 | `_lmSince` | js/10-data-layer.js |
+| `_taWhole` | js/83-ta-steps.js |

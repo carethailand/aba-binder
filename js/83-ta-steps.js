@@ -4,7 +4,8 @@
 //   met      = N counted results in a row were all correct, from at least M therapists (N, M = Sessions, Therapists of the lesson's mastery rule).
 //              Once met it stays met, until a supervisor puts the focus on it again.
 //   may be lost = a met step whose last 3 counted results in a row are not correct (incorrect, no response or prompted).
-//   Ready to master = every step met and none lost. The percent of a Task Analysis target never masters it.
+//   Ready to master = every step met, none lost, AND the whole task done: the last N sessions had every step correct, from at least M therapists.
+//              (Steps may be met on different days; the whole task must be correct together.) The percent of a Task Analysis target never masters it.
 // Results are read from the saved sessions (lessonData[].targets[].steps), so a corrected session counts as corrected.
 // On the target: taFocus = [step places] or 'all'; stepState = {place:{met:'date', metS:session id, since:{date,ts}, kept:{date,ts}}}.
 //   met is written at End & Save and before a Clean up, so removing old sessions cannot take it back. metS = the session it was met in: when that
@@ -72,11 +73,24 @@ function _taStep(lesson,t,i,R){
   var w=st.kept?h.filter(function(x){return _plAfter(x.date,x.at,st.kept);}):h;w=w.slice(-_TA_LOST);
   return {met:met,by:by,fixed:!!fixed,lost:met&&w.length>=_TA_LOST&&w.every(function(x){return !x.ok;}),streak:k,needTx:!met&&k>=r.n};
 }
-// everything about a target at once: {focus,all,S:[per step],lost,open,met,ready}
+// the whole task: sessions in a row with EVERY step correct. A session with an empty step and nothing wrong changes nothing (same as a blank on a step).
+function _taWhole(lesson,t,R){
+  var r=_taRule(lesson),k=0,tx={},L=[];
+  R.forEach(function(x){
+    var v=_taAll(t).map(function(i){var y=_taOf(x.te,i,t.taSteps);return y?y.result:'';});
+    if(v.some(function(z){return z==='-'||z==='P';}))L.push({ok:false});
+    else if(v.length&&v.every(function(z){return z==='+';}))L.push({ok:true,txId:x.txId});
+  });
+  for(var j=L.length-1;j>=0&&L[j].ok;j--)k++;
+  if(k)L.slice(-Math.min(k,r.n)).forEach(function(x){tx[x.txId]=1;});
+  var ok=k>=r.n&&Object.keys(tx).length>=r.m;
+  return {ok:ok,streak:k,needTx:!ok&&k>=r.n};
+}
+// everything about a target at once: {focus,all,S:[per step],lost,open,met,whole,ready}
 function _taState(lesson,t){
-  var R=_taRecs(lesson,t),S=_taAll(t).map(function(i){return _taStep(lesson,t,i,R);}),f=_taFocus(t),pick=function(fn){return _taAll(t).filter(function(i){return fn(S[i]);});};
+  var R=_taRecs(lesson,t),S=_taAll(t).map(function(i){return _taStep(lesson,t,i,R);}),w=_taWhole(lesson,t,R),f=_taFocus(t),pick=function(fn){return _taAll(t).filter(function(i){return fn(S[i]);});};
   var lost=pick(function(x){return x.lost;}),open=pick(function(x){return !x.met;});
-  return {focus:f,all:_taIsAll(t),S:S,lost:lost,open:open,met:S.length-open.length,ready:S.length>0&&!open.length&&!lost.length,
+  return {focus:f,all:_taIsAll(t),S:S,lost:lost,open:open,met:S.length-open.length,whole:w,ready:S.length>0&&!open.length&&!lost.length&&w.ok,
     done:f.filter(function(i){return S[i].met&&!S[i].lost;})};
 }
 // what to do when a focus step met criteria: go on with the other focus steps that are not met yet, or else take the next step in the
@@ -97,7 +111,7 @@ function _taKeep(lesson,t,date){
   });
   return n;
 }
-// after a session is saved (js/82): keep "met", and all steps met = Ready to master. A step that may be lost takes Ready to master back.
+// after a session is saved (js/82): keep "met", and look at Ready to master. A step that may be lost takes Ready to master back.
 function _taAfterSave(lesson,t,date){
   if(!_taN(t))return;
   _taKeep(lesson,t,date);var Z=_taState(lesson,t);
@@ -139,6 +153,7 @@ function _taBanner(lesson,t,a){
   if(nx)h+='<div class="crit-b crit-s">'+ic('flag',16)+'<div class="crit-t"><strong>'+_taCap(_taNums(Z.done))+' criteria met</strong><span>'
     +(Z.focus.length>Z.done.length?'Go on with '+_taNums(nx):'Ready for '+_taNums(nx)+': '+esc(t.taSteps[nx[0]]))+(_mcCan()?'':' — a senior therapist or supervisor moves it on.')+'</span></div>'
     +(_mcCan()?'<button class="btn btn-xs no-print unlock-exempt crit-btn crit-go" onclick="showFocusStep('+a+')">'+ic('target',15)+' '+(can?'Choose focus step':'Move focus')+'</button>':'')+'</div>';
+  if(t.status!=='flagged'&&Z.S.length&&!Z.open.length&&!Z.lost.length&&!Z.whole.ok)h+='<div class="crit-b crit-s">'+ic('flag',16)+'<div class="crit-t"><strong>All steps met</strong><span>Now the whole task: every step correct, '+_taToward(lesson,Z.whole)+'.</span></div></div>';
   return h;
 }
 
