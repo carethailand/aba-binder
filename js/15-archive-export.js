@@ -306,16 +306,17 @@ function _arcFtPlan(F,N,from,to,keep,K){
   return {total:total,groups:groups,changed:changed};
 }
 // change one lesson on a FRESH copy read from the database (same safe pattern as _lessonNoteEdit); fn(lesson) returns false when it found nothing to do
-async function _arcLessonEdit(lid,fn){
+function _arcLessonEdit(lid,fn){return _lesTurn(lid,function(){return _arcLessonEditNow(lid,fn);});}
+async function _arcLessonEditNow(lid,fn){
   const l=DB.lessons.find(function(x){return x.id===lid;});if(!l)return 'gone';
-  const adopt=function(srv){const k=DB.lessons.findIndex(function(x){return x.id===srv.id;});if(k>=0)DB.lessons[k]=srv;_recBaseline['lessons:'+srv.id]=JSON.stringify(lessonToRow(srv));};
+  const adopt=function(srv){_lesAdopt(lessonToRow(srv));};
   try{
-    if(_recBaseline['lessons:'+l.id]!==JSON.stringify(lessonToRow(l))){const f=await sbSaveLesson(l);if(f===null)return 'fail';}
+    if(_recBaseline['lessons:'+l.id]!==JSON.stringify(lessonToRow(l))){const f=await _lesSaveNow(l,{redraw:true});if(f===null)return 'fail';}
     const rows=await sbFetch('lessons','GET',null,'select=*&id=eq.'+encodeURIComponent(l.id));
     if(!Array.isArray(rows)||rows.length!==1)return 'fail';
     const srv=rowToLesson(rows[0]);
     if(fn(srv)===false){adopt(srv);return 'gone';}
-    const res=await sbSaveLesson(srv);if(res===null)return 'fail';
+    const res=await _lesPut(lessonToRow(srv));if(res===null)return 'fail';
     adopt(srv);return 'ok';
   }catch(e){return 'fail';}
 }

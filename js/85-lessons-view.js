@@ -489,19 +489,20 @@ async function _clientListEdit(cid,key,fn){
     return 'ok';
   }catch(e){return 'fail';}
 }
-async function _lessonNoteEdit(r,fn){
+function _lessonNoteEdit(r,fn){return _lesTurn(r.ctx.lid,function(){return _lessonNoteEditNow(r,fn);});}
+async function _lessonNoteEditNow(r,fn){
   var l=DB.lessons.find(function(x){return x.id===r.ctx.lid;});if(!l)return 'gone';
-  var adopt=function(srv){var k=DB.lessons.findIndex(function(x){return x.id===srv.id;});if(k>=0)DB.lessons[k]=srv;_recBaseline['lessons:'+srv.id]=JSON.stringify(lessonToRow(srv));};
+  var adopt=function(srv){_lesAdopt(lessonToRow(srv));};
   try{
     // save any unsaved local change first, so nothing is lost when we continue from the saved copy
-    if(_recBaseline['lessons:'+l.id]!==JSON.stringify(lessonToRow(l))){var f=await sbSaveLesson(l);if(f===null)return 'fail';}
+    if(_recBaseline['lessons:'+l.id]!==JSON.stringify(lessonToRow(l))){var f=await _lesSaveNow(l,{redraw:true});if(f===null)return 'fail';}
     var rows=await sbFetch('lessons','GET',null,'select=*&id=eq.'+encodeURIComponent(l.id));
     if(!Array.isArray(rows)||rows.length!==1)return 'fail';
     var srv=rowToLesson(rows[0]),list;
     if(r.kind==='lsn'){if(!srv.supNotes)srv.supNotes=[];list=srv.supNotes;}
     else{var sd=(srv.sds||[]).find(function(x){return x.id===r.ctx.sid;});if(!sd)return 'gone';if(!sd.notes)sd.notes=[];list=sd.notes;}
     if(fn(list)===false){adopt(srv);return 'gone';}
-    var res=await sbSaveLesson(srv);if(res===null)return 'fail';
+    var res=await _lesPut(lessonToRow(srv));if(res===null)return 'fail';
     adopt(srv);return 'ok';
   }catch(e){return 'fail';}
 }

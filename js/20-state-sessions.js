@@ -595,14 +595,14 @@ async function _saveEditedSession(sessId){
   });
   // Save updated lessons to Supabase
   const editedLessonIds=new Set((sess.lessonData||[]).map(function(ld){return ld.lessonId;}));
-  DB.lessons.filter(function(l){return editedLessonIds.has(l.id);}).forEach(function(l){
-    sbUpsert('lessons',lessonToRow(l));
-  });
+  // only lessons this edit really changed, and only the change, on a fresh copy (js/10 sbSaveLesson)
+  const _lesSaves=Promise.all(DB.lessons.filter(function(l){return editedLessonIds.has(l.id)&&_recBaseline['lessons:'+l.id]!==JSON.stringify(lessonToRow(l));}).map(function(l){return sbSaveLesson(l,{redraw:true});}));
 
   // Upsert — keep same id, just update fields
   const _rowToSave=sessionToRow(sess);
   const result=await sbSaveSession(_rowToSave);
   if(result===null){toast('⚠ Save failed — check connection','error',5000);return;}
+  await _lesSaves; // before the redraw, so it shows the lesson as saved
   // Reload this client's sessions from Supabase so the graph reflects the edit
   // (guards against any in-memory vs. DB mismatch)
   const _freshSess=await _sbFetchAll('sessions','select=*&client_id=eq.'+encodeURIComponent(sess.clientId)+'&order=date.asc,id.asc'); // full history, no cap

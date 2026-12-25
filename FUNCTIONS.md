@@ -1,7 +1,7 @@
 # FUNCTIONS - which file holds which function
 
 Generated 7 Dec 2026 from v2026-12-07-DE (the split release). Search this file (do not read it all): find the function,
-then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for v-FQ: phase lines (js/88, new file); Updated for v-FQ: Progress Report (js/93, new file); Updated for v2026-12-24-FP: case file, close / reopen / delete (js/16), `sbBlankClosedClient` (js/10); Updated for v2026-12-22-FO: Load back first-trial results `_arcFtClean` / `_arcFtHas` / `_arcFtWant` / `_arcFtMissing` / `_arcFtApply` (js/15); Updated for v2026-12-22-FN: B7 fixes, toilet day memory `_tlDayKey` / `_tlDayGet` / `_tlDaySet` (js/94); Updated for v2026-12-19-FM: toilet success graph (js/94, js/15 `_arcChartJs`); Updated for v2026-12-18-FG: Toilet tab summary + Remark log (js/94); Updated for v2026-12-18-FF: Toilet tab screen (js/94), shared Reinforcer card (js/92); Updated for v2026-12-17-FE: toilet tab data (js/94, new file); Updated for v2026-12-17-FD: one running session, no other child; Updated for v2026-12-17-FC: session draft guards; Updated for v2026-12-17-FA: Add BIP start choice; Updated for v2026-12-17-EZ: Sup Notes by day; Updated for v2026-12-17-EY: same-day Baseline / Intervention split; Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
+then open only that file and read about 40 lines around it. Re-generate it when functions are added, renamed or moved. (Updated for the safe lesson save, not released yet: js/10; Updated for v-FQ: phase lines (js/88, new file); Updated for v-FQ: Progress Report (js/93, new file); Updated for v2026-12-24-FP: case file, close / reopen / delete (js/16), `sbBlankClosedClient` (js/10); Updated for v2026-12-22-FO: Load back first-trial results `_arcFtClean` / `_arcFtHas` / `_arcFtWant` / `_arcFtMissing` / `_arcFtApply` (js/15); Updated for v2026-12-22-FN: B7 fixes, toilet day memory `_tlDayKey` / `_tlDayGet` / `_tlDaySet` (js/94); Updated for v2026-12-19-FM: toilet success graph (js/94, js/15 `_arcChartJs`); Updated for v2026-12-18-FG: Toilet tab summary + Remark log (js/94); Updated for v2026-12-18-FF: Toilet tab screen (js/94), shared Reinforcer card (js/92); Updated for v2026-12-17-FE: toilet tab data (js/94, new file); Updated for v2026-12-17-FD: one running session, no other child; Updated for v2026-12-17-FC: session draft guards; Updated for v2026-12-17-FA: Add BIP start choice; Updated for v2026-12-17-EZ: Sup Notes by day; Updated for v2026-12-17-EY: same-day Baseline / Intervention split; Updated for v2026-12-17-EX: BIP baseline -> Implement; Updated for v2026-12-17-EW: BIP log one row per function; Updated for v2026-12-16-EV: Sup Notes + BIP text styling; Updated for v2026-12-16-EU: criteria banner + senior Meet criteria; Updated for v2026-12-16-ET: Case Info DOB / diagnosis edit, medicine start date, reinforcer edit; Updated for v2026-12-16-ES: supervisor feedback look batch; Updated for v2026-12-15-ER: School setup + School tab icons (no new functions); Updated for v2026-12-15-EQ: Admin pages look (no new functions); Updated for v2026-12-15-EP: Program Edit lesson row menu; Updated for v2026-12-15-EO: School Shadow pick sheet, box tags, Target by period, Overview dates; Updated for v2026-12-07-DG: shared notes look; v2026-12-07-DH: walkthrough fixes; v2026-12-08-DI: session hours; v2026-12-09-DJ: one session coverage count; v2026-12-10-DK: unsent BIP logs + Edit split by setting; v2026-12-10-DL: edit a past School day; v2026-12-10-DM: School day delete, ABC edit; v2026-12-10-DN: BIP ticks warning; v2026-12-10-DR: School Shadow sections; v2026-12-13-DT: two archives; v2026-12-13-DU: clean-up, archived terms; v2026-12-13-DV: load an archive back; v2026-12-14-DW: icons file + setting band.)
 
 | Function | File |
 |---|---|
@@ -44,6 +44,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_arcKeep` | js/15-archive-export.js |
 | `_arcLastDates` | js/15-archive-export.js |
 | `_arcLessonEdit` | js/15-archive-export.js |
+| `_arcLessonEditNow` | js/15-archive-export.js |
 | `_arcLoadFile` | js/15-archive-export.js |
 | `_arcLoadPlan` | js/16-case-file.js |
 | `_arcLoadRun` | js/16-case-file.js |
@@ -310,10 +311,25 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_lcClose` | js/85-lessons-view.js |
 | `_lcRow` | js/85-lessons-view.js |
 | `_lcSheet` | js/85-lessons-view.js |
+| `_lesAdopt` | js/10-data-layer.js |
+| `_lesBase` | js/10-data-layer.js |
+| `_lesJs` | js/10-data-layer.js |
+| `_lesPut` | js/10-data-layer.js |
+| `_lesRead` | js/10-data-layer.js |
 | `_lesRowSig` | js/10-data-layer.js |
+| `_lesSaveNow` | js/10-data-layer.js |
 | `_lessonCovUpdate` | js/80-session-entry.js |
 | `_lessonDriveHtml` | js/85-lessons-view.js |
 | `_lessonNoteEdit` | js/85-lessons-view.js |
+| `_lessonNoteEditNow` | js/85-lessons-view.js |
+| `_lesTurn` | js/10-data-layer.js |
+| `_lm3` | js/10-data-layer.js |
+| `_lmEq` | js/10-data-layer.js |
+| `_lmFlags` | js/10-data-layer.js |
+| `_lmList` | js/10-data-layer.js |
+| `_lmObj` | js/10-data-layer.js |
+| `_lmRank` | js/10-data-layer.js |
+| `_lmTarget` | js/10-data-layer.js |
 | `_logPhase` | js/86-lesson-actions.js |
 | `_loginErr` | js/50-login-shell.js |
 | `_logoutClick` | js/05-housekeeping.js |
@@ -329,6 +345,7 @@ then open only that file and read about 40 lines around it. Re-generate it when 
 | `_medRowHtml` | js/72-school-info.js |
 | `_mergeClientRow` | js/10-data-layer.js |
 | `_mergeField` | js/10-data-layer.js |
+| `_mergeLessonRow` | js/10-data-layer.js |
 | `_mergeSS` | js/70-school-shadow.js |
 | `_mmmD` | js/30-supervision.js |
 | `_nFind` | js/85-lessons-view.js |

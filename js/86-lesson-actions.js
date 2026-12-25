@@ -416,7 +416,8 @@ function deleteLesson(lId){if(!requireActiveSession())return;
 async function confirmDeleteLesson(lId){
   const inp=document.getElementById('dellsn-confirm');
   if(!inp||inp.value.trim().toUpperCase()!=='DELETE'){toast('Type DELETE to confirm.');return;}
-  if(!(await _sbDel('lessons',lId))){toast('⚠ Could not delete this lesson. Nothing was changed — please check your connection and try again.','error',6000);return;}
+  // after a save of this lesson that is still on its way
+  if(!(await _lesTurn(lId,function(){return _sbDel('lessons',lId);}))){toast('⚠ Could not delete this lesson. Nothing was changed — please check your connection and try again.','error',6000);return;}
   DB.lessons=DB.lessons.filter(function(x){return x.id!==lId;});
   saveData();closeModal();render();toast('Lesson deleted.');
 }

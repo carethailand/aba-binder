@@ -219,7 +219,7 @@ async function _ensureClientLoaded(cid){
     var cl=(DB.lessons||[]).filter(function(l){return l.clientId===cid;}),clean={};
     cl.forEach(function(l){clean[l.id]=_recBaseline['lessons:'+l.id]===JSON.stringify(lessonToRow(l));});
     try{reconcileFirstTrialData(cid);}catch(e){console.warn('FT reconcile failed',e);}
-    cl.forEach(function(l){if(clean[l.id])_recBaseline['lessons:'+l.id]=JSON.stringify(lessonToRow(l));});
+    cl.forEach(function(l){if(!clean[l.id])return;var k='lessons:'+l.id,js=JSON.stringify(lessonToRow(l));if(js!==_recBaseline[k])_lesHeal[l.id]={before:JSON.stringify(_lesBase(l.id)),after:js};_recBaseline[k]=js;});
     _clientLoaded[cid]=true;
   }catch(e){console.error('client load failed',e);_clientLoadErr[cid]=true;}
   finally{
@@ -301,7 +301,7 @@ function reconcileFirstTrialData(onlyClientId){
 }
 let _recBaseline={};
 function _captureBaselines(){
-  _recBaseline={};
+  _recBaseline={};_lesHeal={};
   (DB.clients||[]).forEach(function(c){_recBaseline['clients:'+c.id]=JSON.stringify(clientToRow(c));});
   (DB.lessons||[]).forEach(function(l){_recBaseline['lessons:'+l.id]=JSON.stringify(lessonToRow(l));});
   (DB.bips||[]).forEach(function(b){_recBaseline['bips:'+b.id]=JSON.stringify(bipToRow(b));});
@@ -392,13 +392,149 @@ async function sbBlankClosedClient(cid,expectSig,closed){
   _recBaseline['clients:'+cid]=JSON.stringify(clientToRow(rowToClient(row)));
   return 'ok';
 }
-// Snapshot what is sent BEFORE the network wait; mark saved only on success (v-BO) — see sbSaveClient.
-async function sbSaveLesson(lObj){
-  var _row=lessonToRow(lObj),_js=JSON.stringify(_row);
-  var _r=await sbUpsert('lessons',JSON.parse(_js));
-  if(_r!==null)_recBaseline['lessons:'+lObj.id]=_js;
-  return _r;
+// ── Safe lesson save: a lesson is never sent whole over somebody else's work ──
+// Like sbSaveClient: read the lesson as it is saved NOW, put only what THIS device changed since it loaded it (against the baseline) on
+// that fresh copy, then write. Nobody else changed the lesson = exactly the same row as before is sent. Cannot read = nothing is written,
+// the baseline stays, so the change stays pending and the next flushSave tries again. Unit tests: ~/Claude/.claude/lesson_merge_test.js
+function _lmEq(a,b){return _stableStr(a===undefined?null:a)===_stableStr(b===undefined?null:b);}
+function _lmObj(x){return !!x&&typeof x==='object'&&!Array.isArray(x);}
+var _LM_SETS={stimuli:1,stimHidden:1,sessIds:1}; // lists of words merged one by one; other word lists (teaching steps, TA steps) are one whole
+// Lists of records: matched by id; without an id (first-trial results, step records, step moves) by their whole content, counted.
+function _lmList(dev,srv,base,mine){
+  var key=function(x){return _lmObj(x)&&x.id?'i:'+x.id:'j:'+_stableStr(x);};
+  var one=function(a){var m={};a.forEach(function(x){var k=key(x);(m[k]=m[k]||[]).push(x);});return m;};
+  var D=one(dev),S=one(srv),B=one(base),n=function(m,k){return m[k]?m[k].length:0;},out=[],used={};
+  srv.concat(dev).forEach(function(x){
+    var k=key(x);if(used[k])return;used[k]=1;
+    var d=n(D,k),s=n(S,k),b=n(B,k),i;
+    if(k.charAt(0)==='i'&&d<2&&s<2&&b<2){
+      if(d&&s)out.push(_lm3(D[k][0],S[k][0],b?B[k][0]:undefined,mine,'',1));
+      else if(!b)out.push(x); // new on one side. In the baseline but gone on one side = deleted there: it stays deleted.
+      return;
+    }
+    var want=d>b?Math.max(s,d):Math.max(0,s-(b-d)); // max: a save that arrived although its answer was lost must not count twice
+    for(i=0;i<want;i++)out.push(x);
+  });
+  return out;
 }
+// dev = this device, srv = saved now, base = what this device loaded. mine = this person may decide when both changed the same single field.
+function _lm3(dev,srv,base,mine,k,item){
+  if(_lmEq(dev,base))return srv;
+  if(_lmEq(srv,base)||_lmEq(dev,srv))return dev;
+  if(Array.isArray(dev)&&Array.isArray(srv)){
+    var b=Array.isArray(base)?base:[],all=dev.concat(srv,b);
+    if(!all.every(_lmObj)&&!_LM_SETS[k])return mine?dev:srv;
+    var r=_lmList(dev,srv,b,mine);
+    if(k==='firstTrialData')r=r.map(function(x,i){return [x,i];}).sort(function(p,q){return String(p[0].date||'').localeCompare(String(q[0].date||''))||p[1]-q[1];}).map(function(p){return p[0];});
+    return r;
+  }
+  if(_lmObj(dev)&&_lmObj(srv)){
+    var bo=_lmObj(base)?base:{},out={};
+    Object.keys(Object.assign({},srv,dev)).forEach(function(kk){var v=_lm3(dev[kk],srv[kk],bo[kk],mine,kk);if(v!==undefined)out[kk]=v;});
+    if(item&&dev.dataType!==undefined&&srv.dataType!==undefined)_lmTarget(out,dev,srv,bo,mine);
+    return out;
+  }
+  return (dev===undefined||srv===undefined)?(dev===undefined?srv:dev):(mine?dev:srv);
+}
+// The status of a target and its dates belong together. Both changed it: a person's Mastered / On hold wins over the automatic
+// "in progress" and "Ready to master".
+var _LM_RANK={not_started:0,in_progress:1,flagged:2};
+function _lmRank(s){return !s?0:_LM_RANK[s]===undefined?3:_LM_RANK[s];}
+function _lmTarget(out,dev,srv,base,mine){
+  if(!_lmEq(dev.status,base.status)&&!_lmEq(srv.status,base.status)&&!_lmEq(dev.status,srv.status)){
+    var a=_lmRank(dev.status),b=_lmRank(srv.status),win=(a>b||(a===b&&mine))?dev:srv;
+    ['status','_prevStatus','masteredDate','masteredKind','heldDate','heldKind','resumedDate','resumedKind','keepActiveUntil'].forEach(function(k){if(win[k]===undefined)delete out[k];else out[k]=win[k];});
+  }
+  if(!_lmEq(dev.introducedDate,srv.introducedDate)&&!_lmEq(dev.introducedDate,base.introducedDate)&&dev.introducedDate&&srv.introducedDate)out.introducedDate=dev.introducedDate<srv.introducedDate?dev.introducedDate:srv.introducedDate;
+  // step records are kept by place in the TA steps list: a place that holds another step now keeps the saved records (the result stays in its session)
+  var bs=base.taSteps||[],ss=srv.taSteps||[],R=out.stepMasteryRecords,sr=srv.stepMasteryRecords||{};
+  if(_lmObj(R)&&!_lmEq(bs,ss)){R=out.stepMasteryRecords=Object.assign({},R);Object.keys(R).forEach(function(i){if(bs[i]!==ss[i]){if(sr[i]===undefined)delete R[i];else R[i]=sr[i];}});}
+}
+// "Ready to master" is counted by the device. If the plan changed meanwhile (phase line, step move, criteria, scale, Keep active), that count
+// is old: keep the saved status, and do not switch on the next target because of it (unless it already has data).
+function _lmFlags(out,dev,srv,base){
+  var find=function(l,sid,tid){var sd=(l.sds||[]).find(function(x){return x.id===sid;});return {sd:sd,t:sd&&(sd.targets||[]).find(function(x){return x.id===tid;})};};
+  var more=function(a,b){return !_lmEq(a||[],b||[]);};
+  (out.sds||[]).forEach(function(sd){(sd.targets||[]).forEach(function(t,i){
+    if(t.status!=='flagged')return;
+    var D=find(dev,sd.id,t.id),S=find(srv,sd.id,t.id),B=find(base,sd.id,t.id);
+    if(!D.t||!S.t||!B.t||D.t.status!=='flagged'||B.t.status==='flagged'||S.t.status==='flagged')return;
+    if(!(more(S.sd.modHistory,B.sd.modHistory)||more(S.t.modHistory,B.t.modHistory)||more(S.t.dtStepChanges,B.t.dtStepChanges)||!_lmEq(S.t.dtStepIndex||0,B.t.dtStepIndex||0)
+      ||!_lmEq(srv.mastery_rule,base.mastery_rule)||!_lmEq(S.t.ratingScale,B.t.ratingScale)||!_lmEq(S.t.teachingSteps,B.t.teachingSteps)||!_lmEq(S.t.taSteps,B.t.taSteps)||!_lmEq(S.t.keepActiveUntil,B.t.keepActiveUntil)))return;
+    t.status=S.t.status;
+    var nx=sd.targets.slice(i+1).find(function(x){var d=find(dev,sd.id,x.id).t,b=find(base,sd.id,x.id).t;return d&&b&&b.status==='not_started'&&d.status==='in_progress';});
+    var s=nx&&find(srv,sd.id,nx.id).t;
+    if(s&&s.status==='not_started'&&!(DB.sessions||[]).some(function(x){return (x.lessonData||[]).some(function(ld){return (ld.targets||[]).some(function(y){return y.targetId===nx.id&&!y.na;});});})){nx.status=s.status;if(s.introducedDate===undefined)delete nx.introducedDate;else nx.introducedDate=s.introducedDate;}
+  });});
+}
+function _mergeLessonRow(dev,srv,base,mine){
+  if(!srv)return dev;
+  var known=!!base;base=base||{};
+  if(known&&(_lmEq(srv,base)||_lmEq(dev,srv)))return dev;
+  var out=_lm3(dev,srv,base,mine);out=JSON.parse(JSON.stringify(out));
+  // both moved the lesson to another phase: the phase, its history and its schedule come from the same side
+  if(!_lmEq(dev.phase,base.phase)&&!_lmEq(srv.phase,base.phase)&&!_lmEq(dev.phase,srv.phase)&&!mine){out.phase=srv.phase;out.maintenance_schedule=srv.maintenance_schedule;if(srv.phase_log)out.phase_log=srv.phase_log;else delete out.phase_log;}
+  if(!(srv.sds||[]).length&&(dev.sds||[]).length)out.sds=dev.sds; // a lesson always has an SD: an empty list on the server is damage, never a wish
+  if(known)_lmFlags(out,dev,srv,base);
+  return out;
+}
+var _lesQ={},_lesHeal={};
+// One save at a time for each lesson, so two saves of this device never cross. fn runs when the earlier ones are finished.
+function _lesTurn(id,fn){var p=(_lesQ[id]||Promise.resolve()).then(fn,fn);_lesQ[id]=p.catch(function(){});return p;}
+function _lesJs(l){return JSON.stringify(lessonToRow(l));}
+// What this device loaded. First-trial points put back from the sessions when a client opens are not in the database yet: they count as changes.
+function _lesBase(id){var js=_recBaseline['lessons:'+id],h=_lesHeal[id];if(h&&h.after===js)js=h.before;try{return js?JSON.parse(js):null;}catch(e){return null;}}
+// Show a saved row (every fresh-copy save ends here). A change made on this device while the save was on its way stays on top, and stays pending.
+// l0 + dev = the lesson that was sent and what it held then; without them the baseline is what the screen lesson is compared with.
+function _lesAdopt(row,l0,dev){
+  var js=JSON.stringify(lessonToRow(rowToLesson(JSON.parse(JSON.stringify(row))))),l=DB.lessons.find(function(x){return x.id===row.id;});
+  if(l){
+    var now=JSON.parse(_lesJs(l)),was=l===l0?dev:JSON.parse(_recBaseline['lessons:'+row.id]||'null');
+    if(JSON.stringify(now)!==js)Object.assign(l,rowToLesson(JSON.parse(JSON.stringify(was&&!_lmEq(now,was)?_mergeLessonRow(now,JSON.parse(js),was,true):JSON.parse(js)))));
+  }
+  _recBaseline['lessons:'+row.id]=js;delete _lesHeal[row.id];
+}
+// Read one lesson as it is saved now: a row, null = could not read, 'deleted' = really gone. An empty answer alone is not proof (a lost login
+// also reads as empty), so the client must be readable first and the lesson still missing after that.
+async function _lesRead(id,cid,known){
+  for(var a=0;a<3;a++){
+    if(a)await new Promise(function(r){setTimeout(r,600*a);});
+    try{
+      var q='select=*&id=eq.'+encodeURIComponent(id),r=await sbFetch('lessons','GET',null,q);
+      if(!Array.isArray(r))continue;
+      if(r.length||!known)return r[0]||undefined;
+      var c=await sbFetch('clients','GET',null,'select=id&id=eq.'+encodeURIComponent(cid));
+      if(!Array.isArray(c)||!c.length)continue;
+      r=await sbFetch('lessons','GET',null,q);
+      if(Array.isArray(r))return r[0]||'deleted';
+    }catch(e){}
+  }
+  return null;
+}
+// Write one lesson row as it is. ONLY for a row that was just made from a fresh copy (here, _arcLessonEdit, _lessonNoteEdit).
+async function _lesPut(row){return await sbUpsert('lessons',JSON.parse(JSON.stringify(row)));}
+async function _lesSaveNow(lObj,opt){
+  var id=lObj.id,l=DB.lessons.find(function(x){return x.id===id;});if(!l)return []; // deleted here meanwhile
+  var js=_lesJs(l),dev=JSON.parse(js),base=_lesBase(id);
+  if(_recBaseline['lessons:'+id]===js)return [];
+  var got=await _lesRead(id,l.clientId,!!base);
+  if(got===null){toast('⚠ Could not save just now. Please keep this page open, check your connection and try again.','error',6000);return null;}
+  if(!DB.lessons.some(function(x){return x.id===id;}))return [];
+  var bar=function(){if(!(opt&&opt.redraw)&&currentView==='client'&&selectedClientId===l.clientId&&!_staleFlag){_staleFlag=true;_showStaleBanner();}};
+  if(got==='deleted'){
+    DB.lessons=DB.lessons.filter(function(x){return x.id!==id;});delete _recBaseline['lessons:'+id];delete _lesHeal[id];
+    toast('A lesson was deleted on another device, so it stays deleted. Results already saved stay in their sessions.','',6000);bar();return [];
+  }
+  var srv=got?JSON.parse(JSON.stringify(lessonToRow(rowToLesson(got)))):null,row=_mergeLessonRow(dev,srv,base,_plSup());
+  if(!srv||!_lmEq(row,srv)){if((await _lesPut(row))===null)return null;}
+  _lesAdopt(row,l,dev);
+  // someone else's change came in, and this screen may still show the old text: the yellow bar says so (not when the caller redraws)
+  if(srv&&base&&!_lmEq(srv,base))bar();
+  return [row];
+}
+// Returns null when the save failed (the change stays pending), like sbUpsert.
+function sbSaveLesson(lObj,opt){return _lesTurn(lObj.id,function(){return _lesSaveNow(lObj,opt);}).catch(function(e){console.error('lesson save failed',e);return null;});}
+// Snapshot what is sent BEFORE the network wait; mark saved only on success (v-BO) — see sbSaveClient.
 async function sbSaveBIP(bObj){
   var _row=bipToRow(bObj),_js=JSON.stringify(_row);
   var _r=await sbUpsert('bips',JSON.parse(_js));
@@ -444,9 +580,10 @@ let _saveTimer=null;
 function saveData(){
   // Immediate save — no debounce risk
   _saveTimer&&clearTimeout(_saveTimer);
-  _saveTimer=setTimeout(flushSave,300);
+  _saveTimer=setTimeout(function(){flushSave(true);},300);
 }
-async function flushSave(){
+// bg = the background save after a tap: the screen is not redrawn after it (see _lesSaveNow)
+async function flushSave(bg){
   showSyncStatus('saving');
   try{
     // Only push records THIS device actually changed since load (vs baseline).
@@ -456,7 +593,8 @@ async function flushSave(){
     // NEVER blind-overwrite another role's section (e.g. School Shadow setup). [URGENT #3 fix]
     for(var _ci=0;_ci<DB.clients.length;_ci++){var _fc=DB.clients[_ci];if(_recBaseline['clients:'+_fc.id]!==JSON.stringify(clientToRow(_fc))){await sbSaveClient(_fc);}}
     await Promise.all([
-      ...DB.lessons.map(l=>_push('lessons',lessonToRow(l))),
+      // lessons: only what this device changed, on a fresh copy, so a supervisor's edit made meanwhile stays
+      ...DB.lessons.map(l=>_recBaseline['lessons:'+l.id]===JSON.stringify(lessonToRow(l))?null:sbSaveLesson(l,{redraw:!bg})),
       ...(DB.bips||[]).map(b=>_push('bips',bipToRow(b))),
       // behaviors saved individually at log time — never bulk re-saved here
       ...(DB.abcData||[]).map(a=>_push('abc_data',abcToRow(a))),
